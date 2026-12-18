@@ -1,0 +1,16 @@
+.gradle/
+.kotlin/
+local.properties
+build/
+**/build/
+*.apk
+*.jks
+*.keystore
+.idea/
+*.iml
+*.log
+*.pk8
+*.p12
+*.pem
+*.key
+*Private-Update-Key*
