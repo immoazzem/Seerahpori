@@ -1,0 +1,202 @@
+package dev.mh.seerahpori
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun CoursePage(index: Int, saved: List<Page>, close: () -> Unit, open: (String) -> Unit, edit: (Page) -> Unit) {
+    val course = courses[index]
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp,vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            IconAction(Glyph.BACK,tr("ফিরুন","Back"), onClick = close)
+            Label(tr("কোর্স পরিচিতি","Course guide"),18,FontWeight.SemiBold,modifier = Modifier.weight(1f))
+            TextButton(onClick = { open(course.url) }) {
+                Label(tr("বিস্তারিত","Details"),14,FontWeight.SemiBold,Pine)
+                Spacer(Modifier.width(6.dp))
+                Mark(Glyph.GO,Pine,17)
+            }
+        }
+        LazyColumn(Modifier.fillMaxSize(),contentPadding = PaddingValues(horizontal = 20.dp,vertical = 10.dp)) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Cover(index,90)
+                    Column(Modifier.weight(1f).padding(start = 18.dp)) {
+                        Label(tr(course.bn,course.en),22,FontWeight.Bold)
+                        Spacer(Modifier.height(7.dp))
+                        Label(tr("বাংলায় ভিডিও ক্লাস","Video lessons in Bangla"),14,FontWeight.Medium,Muted)
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+                Action(tr("আমার কোর্স খুলুন","Open my courses"),Modifier.fillMaxWidth()) { open(Site.DASHBOARD) }
+                Spacer(Modifier.height(9.dp))
+                Label(tr("কোর্স কেনা থাকলে ড্যাশবোর্ড থেকে সব ক্লাস দেখুন।",
+                    "If you’ve enrolled, open your dashboard for the full course."),14,color = Muted)
+                Spacer(Modifier.height(25.dp))
+                Label(tr("ফ্রি ক্লাস","Free lessons"),20,FontWeight.Bold)
+                Spacer(Modifier.height(10.dp))
+            }
+            itemsIndexed(course.samples, key = { _, s -> s.id }) { i, s ->
+                val url = course.preview(s)
+                val page = saved.find { it.link == url }
+                val name = tr(s.bn,s.en)
+                Row(Modifier.fillMaxWidth().padding(bottom = 9.dp).clip(RoundedCornerShape(18.dp))
+                    .background(Paper).border(1.dp,Line,RoundedCornerShape(18.dp)),verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).testTag("lesson-$i").clickable { open(url) }
+                        .padding(start = 14.dp, top = 14.dp, bottom = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(40.dp).background(Soft,CircleShape),contentAlignment = Alignment.Center) {
+                            Mark(Glyph.PLAY,Pine,21,true)
+                        }
+                        Spacer(Modifier.width(13.dp))
+                        Column {
+                            Label(tr("ক্লাস "+(i+1).bangla(),"Lesson "+(i+1)),12,FontWeight.Medium,Muted)
+                            Spacer(Modifier.height(2.dp))
+                            Label(name,16,FontWeight.SemiBold)
+                        }
+                    }
+                    IconAction(Glyph.SAVE, if (page == null) tr("সংরক্ষণ","Save") else tr("নোট সম্পাদনা","Edit note"),
+                        if (page == null) Muted else Pine, page != null) {
+                        edit(page ?: Page(url,name))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RowItem(icon: Glyph, title: String, info: String? = null, action: () -> Unit) {
+    Surface(onClick = action,modifier = Modifier.fillMaxWidth(),shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, Line),color = Paper) {
+        Row(Modifier.padding(horizontal = 16.dp,vertical = 17.dp),verticalAlignment = Alignment.CenterVertically) {
+            Mark(icon,Pine)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Label(title,15,FontWeight.SemiBold)
+                if (!info.isNullOrBlank()) Label(info,13,FontWeight.Medium,Muted,Modifier.padding(top = 3.dp),2)
+            }
+            Spacer(Modifier.width(10.dp))
+            Mark(Glyph.NEXT,Muted,18)
+        }
+    }
+}
+
+@Composable
+fun SavedPage(saved: List<Page>, open: (String) -> Unit, edit: (Page) -> Unit, explore: () -> Unit) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Label(tr("সংরক্ষিত পাঠ","Saved lessons"),25,FontWeight.Bold) }
+        if (saved.isEmpty()) item {
+            Spacer(Modifier.height(46.dp))
+            Column(Modifier.fillMaxWidth().background(Paper,RoundedCornerShape(25.dp)).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.size(56.dp).background(Soft,CircleShape),contentAlignment = Alignment.Center) { Mark(Glyph.SAVE,Pine,27) }
+                Label(tr("পছন্দের পাঠগুলো রাখুন","Keep a lesson handy"),20,FontWeight.Bold)
+                Label(tr("ক্লাসের পাশে বুকমার্ক চিহ্নে চাপ দিন। চাইলে নিজের নোটও লিখতে পারেন।",
+                    "Tap the bookmark beside a lesson to save the page and add your own notes."),15,color = Muted)
+                Action(tr("কোর্স দেখুন","Explore courses"), onClick = explore)
+            }
+        }
+        items(saved, key = { it.link }) { page ->
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Paper)
+                .border(1.dp,Line,RoundedCornerShape(19.dp)).padding(15.dp)) {
+                Label(page.title,17,FontWeight.SemiBold)
+                if (page.note.isNotEmpty()) Label(page.note,15,color = Muted,modifier = Modifier.padding(top = 7.dp),lines = 5)
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp),verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { open(page.link) }) {
+                        Mark(Glyph.PLAY,Pine,16,true)
+                        Spacer(Modifier.width(6.dp))
+                        Label(tr("পাঠ খুলুন","Open page"),14,FontWeight.SemiBold,Pine)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    IconAction(Glyph.EDIT,tr("নোট সম্পাদনা","Edit note")) { edit(page) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun EditPage(page: Page, existing: Boolean, close: () -> Unit, commit: (Page, Boolean) -> Unit) {
+    var title by rememberSaveable(page.link) { mutableStateOf(page.title) }
+    var note by rememberSaveable(page.link) { mutableStateOf(page.note) }
+    var removing by rememberSaveable { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler {
+        if (removing) removing = false else close()
+    }
+    Surface(Modifier.fillMaxSize(),color = Backdrop) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth().background(Paper).padding(horizontal = 8.dp,vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                IconAction(Glyph.CLOSE,tr("বাতিল","Cancel"), onClick = close)
+                Label(tr("পাঠ ও নোট","Bookmark and notes"),17,FontWeight.Bold,modifier = Modifier.weight(1f))
+                Button(onClick = { commit(page.copy(title = title,note = note),false) },enabled = title.isNotBlank(),
+                    contentPadding = PaddingValues(horizontal = 16.dp,vertical = 9.dp)) {
+                    Label(tr("সংরক্ষণ","Save"),14,FontWeight.Bold, MaterialTheme.colorScheme.onPrimary)
+                }
+            }
+            HorizontalDivider(color = Line)
+            Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Label(tr("শিরোনাম","Title"),15,FontWeight.SemiBold)
+                OutlinedTextField(title,{ title = it.take(120) }, modifier = Modifier.fillMaxWidth(),
+                    maxLines = 3,shape = RoundedCornerShape(16.dp))
+                Label(tr("নিজের নোট","Personal notes"),15,FontWeight.SemiBold)
+                OutlinedTextField(note,{ note = it.take(5000) },
+                    modifier = Modifier.fillMaxWidth().testTag("notes"),minLines = 7,maxLines = 12,
+                    placeholder = { Label(tr("যা শিখলেন লিখে রাখুন…","What would you like to remember?"),15,color = Muted) },
+                    shape = RoundedCornerShape(16.dp))
+                Label(tr("শুধু এই ফোনে সংরক্ষিত থাকবে।","Saved on this device only."),13,color=Muted)
+                if (existing) {
+                    if (!removing) TextButton(onClick = { removing = true }) {
+                        Mark(Glyph.TRASH,MaterialTheme.colorScheme.error,18)
+                        Spacer(Modifier.width(8.dp))
+                        Label(tr("মুছে ফেলুন","Remove bookmark"),14,FontWeight.SemiBold,MaterialTheme.colorScheme.error)
+                    } else {
+                        Label(tr("এই পাতার নোটও মুছে যাবে।","This will also delete the note for this page."),15)
+                        Row {
+                            TextButton(onClick = { removing = false }) { Label(tr("বাতিল","Cancel"),15,FontWeight.Medium,Muted) }
+                            TextButton(onClick = { commit(page,true) }) {
+                                Label(tr("মুছুন","Delete"),15,FontWeight.Bold,MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun Settings(clearing: Boolean, toggle: () -> Unit, open: (String) -> Unit, clear: () -> Unit) {
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    LazyColumn(Modifier.fillMaxSize(),contentPadding = PaddingValues(20.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Label(tr("সেটিংস","Settings"),25,FontWeight.Bold) }
+        item { RowItem(Glyph.GLOBE,tr("অ্যাপের ভাষা","App language"),tr("Switch to English","বাংলা ব্যবহার করুন"),toggle) }
+        item { RowItem(Glyph.LOCK,tr("আমার অ্যাকাউন্ট","My account"),tr("মোবাইল নম্বর বা ইমেইল দিয়ে লগইন করুন","Sign in with your phone or email")) { open(Site.DASHBOARD) } }
+        item { RowItem(Glyph.EXIT,if (clearing) tr("মুছে ফেলা হচ্ছে…","Clearing…") else tr("সেশন মুছুন","Clear session"),
+            tr("এই অ্যাপ থেকে লগআউট করুন","Sign out on this device")) { if (!clearing) confirm = true } }
+        item { Spacer(Modifier.height(6.dp)); Label(tr("গোপনীয়তা","Privacy"),19,FontWeight.Bold) }
+        item { Label(tr("এটি ব্যক্তিগত ব্যবহারের জন্য তৈরি অনানুষ্ঠানিক অ্যাপ। লগইন ও ভিডিও সীরাহ পড়ির ওয়েবসাইটে এই অ্যাপের ভেতরেই খোলে। বুকমার্ক, নোট ও সর্বশেষ খোলা পাঠ এই ফোনেই থাকে।",
+            "This is an unofficial study app for personal use. Sign-in and playback use Seerahpori’s pages inside the app. Bookmarks, notes and the last study page stay on this phone."),15,color = Muted) }
+        item { RowItem(Glyph.LINK,tr("সীরাহ পড়ির গোপনীয়তা নীতি","Seerahpori privacy policy")) { open(Site.POLICY) } }
+        item { RowItem(Glyph.BOOK,tr("ব্যবহারের শর্তাবলি","Terms of use")) { open(Site.TERMS) } }
+        item { Label("Seerahpori Study  ·  0.1.0",13,FontWeight.Medium,Muted,Modifier.padding(vertical = 10.dp)) }
+    }
+    if (confirm) AlertDialog(onDismissRequest = { confirm = false },containerColor = Paper,
+        title = { Label(tr("সেশন মুছবেন?","Clear session?"),20,FontWeight.Bold) },
+        text = { Label(tr("এই অ্যাপের লগইন ও সর্বশেষ খোলা পাতা মুছে যাবে। সংরক্ষিত নোট থেকে যাবে।",
+            "This removes the app’s site data and last page. Saved pages and notes will remain.")) },
+        confirmButton = { TextButton(onClick = { confirm = false; clear() }) { Label(tr("মুছুন","Clear"),15,FontWeight.Bold,Pine) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Label(tr("বাতিল","Cancel")) } })
+}
