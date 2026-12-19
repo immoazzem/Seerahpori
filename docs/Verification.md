@@ -1,29 +1,26 @@
-# Android build verification
+# Verification for 0.2.0
 
-18 December 2026 · Seerahpori Study 0.1.0 · dev.mh.seerahpori · version code 1
+19 December 2026 · Android · dev.mh.seerahpori · version code 2
 
-The debug and release builds, release lint, and all 12 automated tests passed. The signed release passed apksigner v2 and v3 verification, a 16 KiB zip alignment check, and a check of the launcher, internal classroom and ARM64 library. The unit tests run against Android framework simulations. The screen captures in this directory are generated with Robolectric native graphics at a 412 × 892 dp viewport.
+The release build and Android release lint passed. All 23 automated tests passed.
 
-| Suite | Check | Result |
-| --- | --- | --- |
-| ClassroomTest | refusesAnExternalStart | Pass |
-| ClassroomTest | loadsDashboardWithNoLocalFilesAndHandlesFullScreenBack | Pass |
-| ClassroomTest | lessonLinkStaysInTheClassroomAndOutsideTopLevelIsBlocked | Pass |
-| NavigationTest | sampleStartsInternalPlayer | Pass |
-| NavigationTest | languageAndNotes | Pass |
-| NavigationTest | dashboardStartsOnlyInternalClassroom | Pass |
-| PolicyTest | restrictTopLevelToOfficialHttps | Pass |
-| PolicyTest | keepOnlyStableLessonIdentifiers | Pass |
-| PolicyTest | neverStoreLoginsOrCheckoutRoutes | Pass |
-| PolicyTest | allTwentySamplesUseOfficialPages | Pass |
-| StoreTest | clearingRecentKeepsBookmarks | Pass |
-| StoreTest | addEditReopenAndRemove | Pass |
+| Suite | Passed |
+| --- | ---: |
+| ClassroomTest | 5 |
+| NativeLessonTest | 3 |
+| NavigationTest | 3 |
+| PolicyTest | 4 |
+| StoreTest | 2 |
+| StudentTest | 6 |
 
-All 20 course-guide links were present in the three public course pages. Each returned a successful page containing an embedded player. The public Seerah introduction played and paused in a desktop browser. The dashboard sent a signed-out request to the provider’s login screen.
+The signed-in website was inspected to identify the enrolment cards, class links, module labels, completion states and embedded player. Automated tests use synthetic data and Robolectric, including a 62-lesson layout across nine modules, Bengali and Latin number searches, navigation across modules, authentication redirects, class bookmarks and playback state. The media adapter was also checked with the HTML of one public preview, a synthetic lesson layout and rejected origins. The Android screens in this folder use test data.
 
-The checks above do not establish live playback in Android WebView. Signing in with the purchaser’s phone or email, opening their enrolled course, confirming playback, rotating and reopening a real lesson remain device checks. No account or paid video was accessed.
+No account data, media URLs or paid content are in the test data. The checks do not establish that a live signed-in Android session will fetch every class, play a paid video or report its progress. Those still need verification on a phone. The app never simulates course completion.
 
-## File integrity
+## Release checks
 
-- APK SHA-256 `18073593985799cbce7206d055bb5665e1a80cb6f3b0dc07c7215258598a59f2`
+The signed APK passed Android v2/v3 signature checks and 16 KiB ZIP alignment. It has the same application ID and signing certificate as 0.1.0, with an incremented version code. The install ZIP contains one APK, identical to the standalone file.
+
 - Signing certificate SHA-256 `fd73ab29ad6cc88131cfaae101f74affe116bf46d3f166a08f83a96e2c650390`
+- Seerahpori-Study-0.2.0-install.zip SHA-256 `6f3b04d6cdc6c41ae7c5bf45c0c6890a86bae46d836e63dfe5b56c48e7aa6964`
+- Seerahpori-Study-0.2.0.apk SHA-256 `6b971d1f784e1b756b37c7c68a7abb9089d2dc32a01df640b1cb25bf68c40434`
