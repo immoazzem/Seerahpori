@@ -33,14 +33,14 @@ class NavigationTest {
         }
     }
 
-    @Test fun dashboardStartsOnlyInternalClassroom() {
+    @Test fun signedOutOpensIsolatedLogin() {
         ui.onNodeWithTag("my-courses").assertIsDisplayed()
         capture("Home")
         ui.onNodeWithTag("my-courses").performClick()
         ui.runOnIdle {
             val intent = shadowOf(ui.activity).nextStartedActivity
-            Assert.assertEquals(ClassroomActivity::class.java.name,intent.component?.className)
-            Assert.assertEquals(Site.DASHBOARD,intent.getStringExtra(ClassroomActivity.URL))
+            Assert.assertEquals(LoginActivity::class.java.name,intent.component?.className)
+            Assert.assertNull(intent.getStringExtra(ClassroomActivity.URL))
         }
     }
 

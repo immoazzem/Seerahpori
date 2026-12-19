@@ -29,15 +29,17 @@ class ClassroomTest {
         assertTrue(activity.get().isFinishing)
         activity.close()
     }
-    @Test fun loadsDashboardWithNoLocalFilesAndHandlesFullScreenBack() {
-        val controller = launch(Site.DASHBOARD)
+    @Test fun loadsMediaWithNoLocalFilesAndHandlesFullScreenBack() {
+        val route=courses.first().let { it.preview(it.samples.first()) }
+        val controller = launch(route)
         val activity = controller.get()
         shadowOf(android.os.Looper.getMainLooper()).idle()
         val view = requireNotNull(web(activity.window.decorView))
-        assertEquals(Site.DASHBOARD,shadowOf(view).lastLoadedUrl)
+        assertEquals(route,shadowOf(view).lastLoadedUrl)
         assertFalse(view.settings.allowFileAccess)
         assertFalse(view.settings.allowContentAccess)
         assertTrue(view.settings.javaScriptEnabled)
+        view.webViewClient.onPageStarted(view,route,null)
         val orientation = activity.requestedOrientation
         var hidden = false
         val movie = View(activity)
@@ -67,13 +69,34 @@ class ClassroomTest {
             override fun getMethod() = "GET"
             override fun getRequestHeaders() = emptyMap<String, String>()
         })
-        assertFalse(blocked(Site.DASHBOARD,true))
-        assertFalse(blocked(Site.ROOT + "/login?next=%2Fdashboard",true))
+        assertTrue(blocked(Site.DASHBOARD,true))
+        assertFalse(blocked(sample,true))
+        assertTrue(blocked(Site.ROOT + "/login?next=%2Fdashboard",true))
         assertFalse(blocked("https://iframe.mediadelivery.net/",false))
         assertTrue(blocked("https://other.example/",true))
         assertTrue(blocked("file:///local",true))
         assertTrue(blocked("http://www.seerahpori.com",true))
         assertNull(shadowOf(activity).nextStartedActivity)
         controller.close()
+    }
+
+    @Test fun noWebDashboardOrCatalog() {
+        listOf(Site.DASHBOARD,Student.MINE,Site.CATALOG,Site.ROOT,Student.LOGIN).forEach { url ->
+            val test=launch(url)
+            assertTrue(test.get().isFinishing)
+            test.close()
+        }
+    }
+    @Test fun loginClosesOnStudentRedirect() {
+        val owner=Robolectric.buildActivity(LoginActivity::class.java).setup()
+        val a=owner.get()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        val form=requireNotNull(web(a.window.decorView))
+        assertEquals(Student.LOGIN,shadowOf(form).lastLoadedUrl)
+        assertFalse(a.isFinishing)
+        form.webViewClient.doUpdateVisitedHistory(form,Student.MINE,false)
+        assertTrue(a.isFinishing)
+        assertEquals(android.app.Activity.RESULT_OK,shadowOf(a).resultCode)
+        owner.close()
     }
 }

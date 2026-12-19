@@ -1,56 +1,41 @@
 # Seerahpori Study for Android
 
-A personal, unofficial Kotlin and Jetpack Compose app for studying on Seerahpori. It opens the provider's sign-in, dashboard, and lesson pages in an embedded Android WebView. The provider controls enrolment, videos, course progress and account access.
+Personal, unofficial Android client for Seerahpori. The app uses Kotlin and Jetpack Compose for your enrolled courses, curriculum, progress, search, class switching and study notes. Videos stay on the provider’s service. Your account controls access.
 
-<p><img width="29%" alt="Bangla home" src="docs/Home.png"> <img width="29%" alt="Course guide" src="docs/Lessons.png"> <img width="29%" alt="English home" src="docs/English.png"></p>
+## Version 0.2.0
 
-The images above show the native app rendered in automated UI tests.
+Install the signed update over 0.1.0. The application ID is unchanged. Your local bookmarks and notes remain on the device. Use the APK from the release, or extract the APK from the install ZIP with Samsung My Files.
 
-## Start a class
+1. Open **আমার কোর্স**. If your previous session is valid, your enrolled course and progress appear on Home. Otherwise, use the official phone or email code form. It closes when the site returns to the student area.
+2. Tap **ক্লাস চালিয়ে যান** to go directly to the current class. Tap play inside the video panel. Press Back in full screen to return to the classroom.
+3. Use **পাঠ্যসূচি** to expand a module or **খুঁজুন** to search by lesson name or number. Bengali and Western numerals work. Previous and Next switch lessons across module boundaries.
+4. Bookmark a class or enter a personal note. Notes stay in Saved. When the embedded player reports timing, the app saves your last position locally and offers a resume control.
+5. Change the app controls with **EN** or **বাংলা**. Course content remains in the provider’s language.
 
-1. Open **আমার কোর্স → ড্যাশবোর্ড** on the home screen.
-2. Sign in on the official Seerahpori page using the phone number or email associated with your purchase. Enter the one-time code there. Google sign-in may be unavailable in the embedded view.
-3. Choose your course on the dashboard. Tap a video to play it. The player’s full-screen button requests landscape. Android Back closes full screen first, then navigates back through pages. The X closes the classroom.
-4. To try a public lesson, select the first course and tap **ভূমিকা**. There is no need to sign in for this preview.
+### What runs where
 
-The app starts in Bangla. Tap **EN** to change the app controls. The language of the provider's pages and classes stays the same.
+- Home and the course directory are native. The app requests regular first-party HTML pages over HTTPS and reads the dashboard cards and lesson outline using jsoup. The learner’s existing session is used only on fixed, validated Seerahpori routes. The HTTP reader does not follow redirects or send cookies to other domains.
+- The login form and the video rectangle use Android WebView. The video stays in its original lesson context for access checks and site progress handling. The app limits that surface to the embedded player and blocks top-level page navigation. No raw stream is extracted or downloaded. There is no native JavaScript bridge.
+- The app reads supported player events and can request seeking and speed changes via the player’s messaging protocol. Availability depends on the embed. The app does not mark activities complete on its own. Homework, group chat, quizzes and documents are outside the native classroom. Optional website links marked ↗ open separately.
+- This integration depends on the provider’s HTML and media player. Changes to either may require an app update. It needs an internet connection and an updated Android System WebView.
 
-## Features and boundaries
+### Privacy
 
-- Native course guides for three courses with 20 public preview links. This small index was checked on 18 December 2026. **See all** opens the live catalogue if a course or link changes.
-- Private study notes and bookmarks. Save from the course guide or from a recognized study path in the classroom. Editing a saved item replaces that note. Removing a bookmark deletes its note.
-- The last page shortcut restores a supported page, without a playback timestamp. A lesson selected inside a page with no distinct URL may reopen on the course overview. Sign-in, billing and account pages are excluded from study history.
-- Settings → Clear session clears app WebView data and the last study page. Saved notes and bookmarks stay on the device. All accounts on the installation can see the same saved notes. Keep the installation private. Uninstalling clears this local data.
-- An internet connection and an up-to-date Android System WebView are needed for classes. This build does not download lessons or PDFs. No background playback, automatic progress mirroring, reminders or Obsidian sync is included.
-- Sign-in and playback depend on the provider. Use a phone number or email code if Google sign-in is unavailable. No password or one-time code needs to be sent to the developer.
+Phone and email codes are entered on Seerahpori’s sign-in form. No credentials, student records, lecture files or signing keys are included in the repository. No analytics SDK is bundled. The app uses the Android INTERNET permission. App-private preferences hold bookmarks, notes, the recent class and local video positions. These are not separately encrypted. Clear session removes site data, positions and recent history. Bookmarks and notes remain available to anyone using this installation until you delete them. Uninstalling removes local data.
 
-## Architecture and privacy
+## Build
 
-- MainActivity.kt and Pages.kt implement the native home, course guides, saved lessons and settings. Design.kt and Illustration.kt provide the theme, vector icons and drawings.
-- ClassroomActivity.kt is an internal activity. The WebView accepts only HTTPS Seerahpori pages for top-level navigation. The website embeds its own player. The WebView allows JavaScript for the site, has no JavaScript-to-native bridge, denies file and content access, and rejects certificate failures. External HTTPS links require a user action and confirmation.
-- StudyStore.kt stores notes, language and page references in app-private preferences. Data is not separately encrypted. The official website manages session cookies inside the WebView. No analytics SDK, third-party login form, payment handler or custom playback server is included.
-- Course.kt contains the static public directory and page validation rules. No lecture media, course files or user credentials are included.
-- The only Android platform permission requested is INTERNET. No access to text messages, contacts, storage, microphone or camera is requested.
+Use JDK 21, Android SDK Platform 36, Build Tools 35.0.0 and the included Gradle wrapper. Minimum API 26, target API 36. Set ANDROID_HOME, then run
 
-## Build and test
+    ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:assembleRelease
 
-Use JDK 21, Android SDK Platform 36, Android SDK Build Tools 35.0.0 or the version requested by AGP, and the Gradle wrapper. The app targets API 36 and supports API 26 and later. No API keys are needed.
+Use gradlew.bat on Windows. Open the project root in Android Studio. The first build downloads dependencies. Robolectric downloads the Android test runtime unless ROBOLECTRIC_DEPS points to a local directory of instrumented SDK jars. See [verification](docs/Verification.md).
 
-From the project directory on macOS or Linux, with ANDROID_HOME set, run
-
-    ./gradlew :app:assembleDebug :app:testDebugUnitTest
-    ./gradlew :app:assembleRelease
-
-Use gradlew.bat on Windows. Android Studio can open this directory directly. The first build downloads dependencies. Robolectric downloads its Android test runtime automatically, unless ROBOLECTRIC_DEPS is set to a local directory containing the required instrumented SDK jars. UI tests produce PNGs in app/build/reports/screenshots.
-
-The unsigned package is built at app/build/outputs/apk/release/app-release-unsigned.apk. Signing keys are intentionally excluded from this project. For an update, increase versionCode and versionName, keep the application ID dev.mh.seerahpori, and use the same private key and certificate as the installed release. With the Android build tools on PATH and your private signing files outside the source tree, run
+The unsigned release is in app/build/outputs/apk/release/app-release-unsigned.apk. Increment versionCode for every update, preserve dev.mh.seerahpori and use the original signing key from outside the repository.
 
     apksigner sign --key "$KEY_DIR/study.pk8" --cert "$KEY_DIR/certificate.pem" --out study.apk app/build/outputs/apk/release/app-release-unsigned.apk
     apksigner verify --verbose --print-certs study.apk
-    adb install -r study.apk
 
-Debug builds use a different key. Do not use a debug package as an update to an installed signed release.
+### Sources and credits
 
-## Sources
-
-The directory points to [Seerahpori's public catalogue](https://www.seerahpori.com/courses), [Seerah](https://www.seerahpori.com/courses/seerah-shikkha), [Quran](https://www.seerahpori.com/courses/quran-shikhi) and [Mothers of the Believers](https://www.seerahpori.com/courses/ummul-muminin-11). For account and usage terms, see [Seerahpori’s policy](https://www.seerahpori.com/terms). This personal project has no affiliation with the provider. Noto Sans Bengali is included under the SIL Open Font License in app/src/main/assets/Noto-Bengali-OFL.txt.
+[Seerahpori](https://www.seerahpori.com) provides [course pages](https://www.seerahpori.com/courses) and [terms of use](https://www.seerahpori.com/terms). This project has no affiliation with the provider. [Bunny playback control API](https://bunny.net/docs/stream/playback-api) documents the supported embed controls. Noto Sans Bengali is distributed under the [SIL Open Font License](app/src/main/assets/Noto-Bengali-OFL.txt).

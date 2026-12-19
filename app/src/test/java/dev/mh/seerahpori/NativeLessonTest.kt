@@ -1,0 +1,84 @@
+package dev.mh.seerahpori
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
+import java.io.File
+import org.junit.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk=[35],qualifiers="en-rUS-w412dp-h892dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class NativeLessonTest {
+    @get:Rule val ui=createAndroidComposeRule<ComponentActivity>()
+    private fun capture(name:String) {
+        ui.waitForIdle()
+        ui.runOnIdle {
+            val view=ui.activity.window.decorView
+            val bitmap=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bitmap))
+            val file=File("build/reports/screenshots",name+".png")
+            file.parentFile?.mkdirs()
+            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
+            bitmap.recycle()
+        }
+    }
+    @Test fun enrollmentTargetsContinueLink() {
+        val item=Enrollment("সীরাহ শিক্ষা",fakeFirst,"প্রথম পাঠ",2,30)
+        var tapped=false
+        ui.setContent { StudyTheme(false) { Surface(color=Backdrop) {
+            Box(Modifier.fillMaxWidth().padding(16.dp)){ EnrolledCard(item) { tapped=true } }
+        } } }
+        ui.onNodeWithTag("enrolled-course").performClick()
+        ui.runOnIdle { Assert.assertTrue(tapped) }
+    }
+    @Test fun nativeControlsAndCrossModuleSearch() {
+        val book=testBook()
+        var command:MediaAction?=null
+        var saved:Page?=null
+        ui.setContent {
+            var link by remember { mutableStateOf(fakeFirst) }
+            StudyTheme(true) {
+                LessonScreen(link,book,false,null,Panel.Ready,Playback(15,600,1f,true),0,null,
+                    {},{link=it},{},{command=it},{p,_->saved=p})
+            }
+        }
+        ui.onNodeWithTag("previous").assertIsNotEnabled()
+        ui.onNodeWithTag("next").performClick()
+        ui.onNodeWithText("Lesson 2 of 62").assertIsDisplayed()
+        ui.onNodeWithText("+10 s").performClick()
+        ui.runOnIdle { Assert.assertEquals(MediaAction.ForwardTen,command) }
+        ui.onNodeWithContentDescription("Bookmark").performClick()
+        ui.runOnIdle { Assert.assertEquals(book.all[1].link,saved?.link) }
+        ui.onNodeWithTag("search-lessons").performClick()
+        ui.onNodeWithTag("search-field").performTextInput("Lesson 61")
+        capture("NativeSearch")
+        ui.onAllNodesWithText("Lesson 61").onLast().performClick()
+        ui.onNodeWithText("Lesson 61 of 62").assertIsDisplayed()
+        ui.onNodeWithTag("next").performClick()
+        ui.onNodeWithTag("next").assertIsNotEnabled()
+        ui.onNodeWithTag("previous").performClick()
+        ui.onNodeWithText("Lesson 61 of 62").assertIsDisplayed()
+    }
+    @Test fun timestampAndRecovery() {
+        val data=Playback.read("""{"seconds":103.6,"duration":1120,"rate":1.5,"connected":true}""")!!
+        Assert.assertEquals("1:43",clock(data.seconds))
+        val store=StudyStore(ui.activity)
+        store.savePosition(fakeFirst,data.seconds)
+        Assert.assertEquals(103,StudyStore(ui.activity).position(fakeFirst))
+        store.clearPosition()
+        Assert.assertEquals(0,store.position(fakeFirst))
+        Assert.assertNull(Playback.read("null"))
+    }
+}

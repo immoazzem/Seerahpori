@@ -54,8 +54,8 @@ object Student {
         if(doc.selectFirst("#login-page-title-contact,#login-page-title")!=null) throw SignInNeeded()
         val cards=doc.select("article.my-course")
         val enrolled=cards.mapNotNull { item ->
-            val link=item.select("a.my-course__cta, .my-course__title a, a.my-course__media")
-                .firstNotNullOfOrNull { lesson(it.attr("href")) } ?: return@mapNotNull null
+            val link=listOf("a.my-course__cta",".my-course__title a","a.my-course__media")
+                .firstNotNullOfOrNull { lesson(item.selectFirst(it)?.attr("href")) } ?: return@mapNotNull null
             val name=item.label(".my-course__title").ifBlank { return@mapNotNull null }
             val nums=count.find(item.label(".my-course__progress-row").western())?.groupValues
             val total=nums?.get(2)?.toIntOrNull() ?: 0

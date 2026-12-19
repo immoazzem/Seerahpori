@@ -1,0 +1,211 @@
+package dev.mh.seerahpori
+
+import android.webkit.WebView
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import java.util.Locale
+
+fun clock(seconds:Int):String=String.format(Locale.ROOT,"%d:%02d",seconds/60,seconds%60)
+
+@Composable
+private fun VideoTile(web:WebView?,panel:Panel,retry:()->Unit,modifier:Modifier) {
+    Box(modifier.background(Color.Black).testTag("video-panel"),contentAlignment=Alignment.Center) {
+        web?.let { surface -> key(surface) { AndroidView(factory={surface},modifier=Modifier.fillMaxSize()) } }
+        if(panel!=Panel.Ready) Surface(Modifier.fillMaxSize(),color=Color(0xFF102A25)) {
+            Column(Modifier.fillMaxSize().padding(10.dp),verticalArrangement=Arrangement.Center,
+                horizontalAlignment=Alignment.CenterHorizontally) {
+                if(panel==Panel.Loading) {
+                    CircularProgressIndicator(Modifier.size(29.dp),color=Gold,strokeWidth=3.dp)
+                    Label(tr("ভিডিও লোড হচ্ছে…","Loading lesson…"),14,color=Color.White,modifier=Modifier.padding(top=10.dp))
+                } else {
+                    Label(if(panel==Panel.Login) tr("ক্লাস দেখতে লগইন করুন","Sign in to view this lesson")
+                        else tr("ভিডিও লোড করা যায়নি","Video unavailable"),15,color=Color.White)
+                    TextButton(onClick=retry) { Label(if(panel==Panel.Login) tr("লগইন","Sign in")
+                        else tr("আবার চেষ্টা করুন","Retry"),15,FontWeight.Bold,Gold) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,web:WebView?,panel:Panel,p:Playback,
+                 resumeAt:Int,saved:Page?,close:()->Unit,select:(String)->Unit,retry:()->Unit,
+                 action:(MediaAction)->Unit,save:(Page,Boolean)->Unit) {
+    val english=Lang.current
+    val pos=book?.at(link) ?: -1
+    val active=book?.all?.getOrNull(pos)
+    val chapter=book?.sections?.indexOfFirst { it.lessons.contains(active) } ?: -1
+    val course=courses.find { it.slug==Student.slug(link) }
+    val name=active?.name ?: localizedTitle(link,english) ?: tr("ক্লাস","Lesson")
+    var editing by remember(link) { mutableStateOf(false) }
+    var filter by rememberSaveable(link) { mutableStateOf("") }
+    var searching by rememberSaveable(link) { mutableStateOf(false) }
+    val focus=LocalFocusManager.current
+    val wide=LocalConfiguration.current.screenWidthDp>LocalConfiguration.current.screenHeightDp
+    val showPlayer=!searching
+    BackHandler(searching && !editing) { searching=false;filter="";focus.clearFocus() }
+    fun edit() { action(MediaAction.Pause);editing=true }
+    Box(Modifier.fillMaxSize().background(Backdrop)) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+            Row(Modifier.fillMaxWidth().background(Paper).padding(horizontal=4.dp),
+                verticalAlignment=Alignment.CenterVertically) {
+                IconAction(Glyph.BACK,tr("ফিরুন","Back"),onClick=close)
+                Label(course?.let { tr(it.bn,it.en) } ?: tr("আমার কোর্স","My course"),16,FontWeight.SemiBold,
+                    modifier=Modifier.weight(1f),lines=1)
+                IconAction(Glyph.SAVE,tr("সংরক্ষণ","Bookmark"),fill=saved!=null) {
+                    if(saved==null) save(Page(link,name),false) else edit()
+                }
+            }
+            val content:@Composable ColumnScope.()->Unit = {
+                if(!searching) {
+                    Column(Modifier.fillMaxWidth().background(Paper).padding(horizontal=17.dp,vertical=10.dp)) {
+                        if(active!=null) {
+                            Label(tr("ক্লাস "+(pos+1).bangla()+" / "+book.all.size.bangla(),"Lesson "+(pos+1)+" of "+book.all.size),
+                                12,FontWeight.SemiBold,Pine)
+                        }
+                        Label(name,18,FontWeight.Bold,modifier=Modifier.padding(top=2.dp),lines=2)
+                        if(p.connected) {
+                            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween,
+                                modifier=Modifier.fillMaxWidth()) {
+                                if(resumeAt>3 && p.seconds<resumeAt) {
+                                    TextButton(onClick={ action(MediaAction.Resume) },contentPadding=PaddingValues(4.dp)) {
+                                        Label(tr("চালান ","Resume ")+clock(resumeAt),13,FontWeight.Bold,Pine)
+                                    }
+                                } else Label(clock(p.seconds)+" / "+clock(p.duration),12,FontWeight.Medium,Muted)
+                                TextButton(onClick={action(MediaAction.BackTen)},contentPadding=PaddingValues(2.dp)) { Label("−10 s",13,FontWeight.SemiBold,Pine) }
+                                TextButton(onClick={action(MediaAction.ForwardTen)},contentPadding=PaddingValues(2.dp)) { Label("+10 s",13,FontWeight.SemiBold,Pine) }
+                                TextButton(onClick={action(MediaAction.Speed)},contentPadding=PaddingValues(2.dp)) {
+                                    Label(p.rate.toString().removeSuffix(".0")+"×",13,FontWeight.Bold,Pine)
+                                }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth().padding(top=7.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                            val prev=book?.neighbor(link,-1)
+                            val next=book?.neighbor(link,1)
+                            Move(Modifier.weight(1f).testTag("previous"),prev!=null,false,tr("আগের","Previous")) {prev?.let{select(it.link)}}
+                            Move(Modifier.weight(1f).testTag("take-note"),true,false,tr("নোট","Notes")) {edit()}
+                            Move(Modifier.weight(1f).testTag("next"),next!=null,true,tr("পরের","Next")) {next?.let{select(it.link)}}
+                        }
+                    }
+                }
+                if(book!=null) {
+                    if(!searching) {
+                        Row(Modifier.fillMaxWidth().padding(start=16.dp,end=8.dp,top=4.dp),
+                            verticalAlignment=Alignment.CenterVertically) {
+                            Label(tr("পাঠ্যসূচি","Curriculum"),18,FontWeight.Bold,modifier=Modifier.weight(1f))
+                            TextButton(onClick={searching=true;action(MediaAction.Pause)},modifier=Modifier.testTag("search-lessons")) {
+                                Mark(Glyph.SEARCH,Pine,18)
+                                Label(tr(" খুঁজুন"," Search"),14,FontWeight.SemiBold,Pine)
+                            }
+                        }
+                    } else {
+                        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),
+                            verticalAlignment=Alignment.CenterVertically) {
+                            OutlinedTextField(filter,{filter=it.take(80)},singleLine=true,shape=RoundedCornerShape(18.dp),
+                                modifier=Modifier.weight(1f).testTag("search-field"),
+                                placeholder={Label(tr("ক্লাসের নাম বা নম্বর","Lesson name or number"),14,color=Muted)})
+                            IconAction(Glyph.CLOSE,tr("বন্ধ করুন","Close search")) {filter="";searching=false;focus.clearFocus()}
+                        }
+                    }
+                    CourseOutline(book,link,chapter,filter,Modifier.weight(1f)) {
+                        focus.clearFocus()
+                        searching=false;filter=""
+                        if(it!=link) select(it)
+                    }
+                } else if(listError || panel==Panel.Failed) {
+                    TextButton(onClick=retry,modifier=Modifier.padding(15.dp)) {
+                        Label(tr("পাঠ্যসূচি আবার লোড করুন","Retry curriculum"),15,FontWeight.SemiBold,Pine)
+                    }
+                } else if(panel!=Panel.Login) {
+                    Label(tr("পাঠ্যসূচি লোড হচ্ছে…","Loading curriculum…"),14,color=Muted,modifier=Modifier.padding(20.dp))
+                }
+            }
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val side=wide && showPlayer
+                val playerWidth=if(side) maxWidth*.48f else minOf(maxWidth,620.dp)
+                val playerHeight=if(showPlayer) minOf(playerWidth*9/16,if(side) maxHeight else maxHeight*.43f) else 1.dp
+                VideoTile(web,panel,retry,Modifier.align(if(side) Alignment.CenterStart else Alignment.TopCenter)
+                    .width(if(showPlayer) playerWidth else 1.dp).height(playerHeight))
+                Column(Modifier.fillMaxSize().padding(start=if(side) playerWidth else 0.dp,
+                    top=if(!side && showPlayer) playerHeight else 0.dp).background(Backdrop),content=content)
+            }
+        }
+        if(editing) EditPage(saved ?: Page(link,name),saved!=null,{editing=false}) { item,remove ->
+            save(item,remove);editing=false
+        }
+    }
+}
+
+@Composable
+private fun Move(mod:Modifier,enabled:Boolean,accent:Boolean,label:String,onClick:()->Unit) {
+    val color=if(!enabled) Muted.copy(alpha=.62f) else if(accent) MaterialTheme.colorScheme.onPrimary else Pine
+    Box(mod.heightIn(min=45.dp).clip(RoundedCornerShape(14.dp)).background(
+        if(!enabled) Backdrop else if(accent) Pine else Soft).clickable(enabled=enabled,onClick=onClick),
+        contentAlignment=Alignment.Center) {
+        Label(label,14,FontWeight.SemiBold,color,Modifier.padding(horizontal=3.dp),1)
+    }
+}
+
+@Composable
+private fun CourseOutline(book:Syllabus,current:String,chapter:Int,filter:String,modifier:Modifier,select:(String)->Unit) {
+    val matching=remember(book,filter) {book.search(filter)}
+    var expanded by remember(current,chapter) {mutableIntStateOf(chapter)}
+    val list=rememberLazyListState()
+    LaunchedEffect(current,chapter,filter) {
+        if(filter.isBlank() && chapter>=0) {
+            val offset=book.sections[chapter].lessons.indexOfFirst {it.link==current}
+            list.scrollToItem(chapter+(offset-1).coerceAtLeast(0))
+        } else list.scrollToItem(0)
+    }
+    LazyColumn(modifier.fillMaxWidth().testTag("curriculum"),state=list,
+        contentPadding=PaddingValues(start=14.dp,end=14.dp,bottom=25.dp)) {
+        if(matching.isEmpty()) item { Label(tr("কোনো ক্লাস পাওয়া যায়নি","No lessons found"),modifier=Modifier.padding(18.dp)) }
+        matching.forEach { group ->
+            val idx=book.sections.indexOfFirst { original-> original.lessons.any { it.link==group.lessons.first().link } }
+            val showing=filter.isNotBlank() || expanded==idx
+            item(key="section-"+idx) {
+                Row(Modifier.fillMaxWidth().padding(top=7.dp).clip(RoundedCornerShape(14.dp)).background(Soft)
+                    .testTag("chapter-"+idx).clickable(enabled=filter.isBlank()) {expanded=if(showing) -1 else idx}
+                    .padding(13.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        if(book.sections.size>1) Label(tr("মডিউল "+(idx+1).bangla(),"Module "+(idx+1)),12,FontWeight.Medium,Pine)
+                        Label(group.title,15,FontWeight.SemiBold,lines=2)
+                    }
+                    val completed=group.lessons.count {it.done}
+                    Label(tr(completed.bangla()+"/"+group.lessons.size.bangla(),
+                        completed.toString()+"/"+group.lessons.size),13,FontWeight.Medium,Pine,Modifier.padding(start=8.dp))
+                    Label(if(showing) " −" else " +",20,FontWeight.Medium,Pine)
+                }
+            }
+            if(showing) items(group.lessons,key={it.link}) { row ->
+                val selected=row.link==current
+                Row(Modifier.fillMaxWidth().padding(top=5.dp).clip(RoundedCornerShape(14.dp)).background(if(selected) Forest else Paper)
+                    .clickable { select(row.link) }.padding(horizontal=13.dp,vertical=11.dp), verticalAlignment=Alignment.CenterVertically) {
+                    Mark(if(row.done)Glyph.CHECK else Glyph.PLAY,if(selected)Gold else Pine,19,!row.done)
+                    Column(Modifier.weight(1f).padding(start=11.dp)) {
+                        val n=tr(row.number,row.number.western())
+                        val status=when {selected->tr("চলছে","Current");row.done->tr("সম্পন্ন","Completed");else->""}
+                        Label(listOf(n,status).filter{it.isNotEmpty()}.joinToString("  ·  "),12,FontWeight.Medium,if(selected)Gold else Muted)
+                        Label(row.name,15,FontWeight.Medium,if(selected)Color.White else Ink,lines=3)
+                    }
+                }
+            }
+        }
+    }
+}
