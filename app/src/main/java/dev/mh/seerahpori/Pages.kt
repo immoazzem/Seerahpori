@@ -22,7 +22,7 @@ fun CoursePage(index: Int, saved: List<Page>, close: () -> Unit, open: (String) 
             IconAction(Glyph.BACK,tr("ফিরুন","Back"), onClick = close)
             Label(tr("কোর্স পরিচিতি","Course guide"),18,FontWeight.SemiBold,modifier = Modifier.weight(1f))
             TextButton(onClick = { open(course.url) }) {
-                Label(tr("বিস্তারিত","Details"),14,FontWeight.SemiBold,Pine)
+                Label(tr("বিস্তারিত ↗","Details ↗"),14,FontWeight.SemiBold,Pine)
                 Spacer(Modifier.width(6.dp))
                 Mark(Glyph.GO,Pine,17)
             }
@@ -40,8 +40,8 @@ fun CoursePage(index: Int, saved: List<Page>, close: () -> Unit, open: (String) 
                 Spacer(Modifier.height(20.dp))
                 Action(tr("আমার কোর্স খুলুন","Open my courses"),Modifier.fillMaxWidth()) { open(Site.DASHBOARD) }
                 Spacer(Modifier.height(9.dp))
-                Label(tr("কোর্স কেনা থাকলে ড্যাশবোর্ড থেকে সব ক্লাস দেখুন।",
-                    "If you’ve enrolled, open your dashboard for the full course."),14,color = Muted)
+                Label(tr("কোর্স কেনা থাকলে লগইন করে সব ক্লাস দেখুন।",
+                    "Sign in to see all the lessons in your course."),14,color = Muted)
                 Spacer(Modifier.height(25.dp))
                 Label(tr("ফ্রি ক্লাস","Free lessons"),20,FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
@@ -187,11 +187,11 @@ fun Settings(clearing: Boolean, toggle: () -> Unit, open: (String) -> Unit, clea
         item { RowItem(Glyph.EXIT,if (clearing) tr("মুছে ফেলা হচ্ছে…","Clearing…") else tr("সেশন মুছুন","Clear session"),
             tr("এই অ্যাপ থেকে লগআউট করুন","Sign out on this device")) { if (!clearing) confirm = true } }
         item { Spacer(Modifier.height(6.dp)); Label(tr("গোপনীয়তা","Privacy"),19,FontWeight.Bold) }
-        item { Label(tr("এটি ব্যক্তিগত ব্যবহারের জন্য তৈরি অনানুষ্ঠানিক অ্যাপ। লগইন ও ভিডিও সীরাহ পড়ির ওয়েবসাইটে এই অ্যাপের ভেতরেই খোলে। বুকমার্ক, নোট ও সর্বশেষ খোলা পাঠ এই ফোনেই থাকে।",
-            "This is an unofficial study app for personal use. Sign-in and playback use Seerahpori’s pages inside the app. Bookmarks, notes and the last study page stay on this phone."),15,color = Muted) }
+        item { Label(tr("এটি ব্যক্তিগত ব্যবহারের জন্য তৈরি অনানুষ্ঠানিক অ্যাপ। কোর্স ও পাঠের তালিকা ফোনে দেখানো হয়। লগইন ও ভিডিও প্লেয়ার সীরাহ পড়ির। বুকমার্ক, নোট ও সর্বশেষ খোলা পাঠ এই ফোনেই থাকে।",
+            "This is an unofficial study app for personal use. Course navigation runs on your phone. Seerahpori provides the login form and video player. Links marked ↗ open externally. Bookmarks, notes and the last study page stay on this phone."),15,color = Muted) }
         item { RowItem(Glyph.LINK,tr("সীরাহ পড়ির গোপনীয়তা নীতি","Seerahpori privacy policy")) { open(Site.POLICY) } }
         item { RowItem(Glyph.BOOK,tr("ব্যবহারের শর্তাবলি","Terms of use")) { open(Site.TERMS) } }
-        item { Label("Seerahpori Study  ·  0.1.0",13,FontWeight.Medium,Muted,Modifier.padding(vertical = 10.dp)) }
+        item { Label("Seerahpori Study  ·  0.2.0",13,FontWeight.Medium,Muted,Modifier.padding(vertical = 10.dp)) }
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },containerColor = Paper,
         title = { Label(tr("সেশন মুছবেন?","Clear session?"),20,FontWeight.Bold) },

@@ -1,6 +1,9 @@
 package dev.mh.seerahpori
 
 import android.content.Intent
+import android.net.Uri
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.*
 import android.os.Bundle
 import android.webkit.CookieManager
 import android.webkit.WebStorage
@@ -31,6 +34,18 @@ class MainActivity : ComponentActivity() {
     private var saved by mutableStateOf<List<Page>>(emptyList())
     private var recent by mutableStateOf<Page?>(null)
     private var clearing by mutableStateOf(false)
+    private var library by mutableStateOf(Library())
+    private var job:Job? = null
+
+    private fun loadCourses() {
+        if(clearing) return
+        job?.cancel()
+        library=library.copy(status=LibraryState.Checking)
+        job=lifecycleScope.launch {
+            val data=withContext(Dispatchers.IO) { Student.library() }
+            if(isActive) library=data
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,7 +54,7 @@ class MainActivity : ComponentActivity() {
         english = store.english
         setContent {
             StudyTheme(english) {
-                Shell(saved, recent, clearing, ::open, {
+                Shell(saved, recent, clearing, library, ::loadCourses, ::open, {
                     english = !english
                     store.english = english
                 }, { page, remove ->
@@ -49,15 +64,32 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    private fun open(url: String) {
-        if (Site.trusted(url) && !clearing) {
-            startActivity(Intent(this, ClassroomActivity::class.java).putExtra(ClassroomActivity.URL, url))
+    private fun open(url:String) {
+        if(clearing || !Site.trusted(url)) return
+        val link=Student.lesson(url) ?: url
+        when {
+            Student.isMedia(link) -> startActivity(Intent(this,ClassroomActivity::class.java)
+                .putExtra(ClassroomActivity.URL,link))
+            Student.isLibrary(link) -> {
+                val resume=library.courses.firstOrNull()?.resume
+                if(resume!=null) open(resume) else startActivity(Intent(this,LoginActivity::class.java))
+            }
+            link in listOf(Site.BOOKS,Site.QUIZ,Site.POLICY,Site.TERMS,Site.CATALOG) || courses.any { it.url==link } ->
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(link))) }
+            else -> open(Site.DASHBOARD)
         }
     }
-    override fun onResume() { super.onResume(); refresh() }
+    override fun onResume() {
+        super.onResume()
+        refresh()
+        loadCourses()
+    }
     private fun refresh() { saved = store.all(); recent = store.recent }
     private fun clearSession() {
         clearing = true
+        job?.cancel()
+        library=Library(LibraryState.SignedOut)
+        store.clearPosition()
         store.clearRecent()
         refresh()
         val browser = WebView(this)
@@ -74,7 +106,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, open: (String) -> Unit,
+private fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library: Library, sync: () -> Unit, open: (String) -> Unit,
                   toggleLanguage: () -> Unit, change: (Page, Boolean) -> Unit, clear: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var detail by rememberSaveable { mutableIntStateOf(-1) }
@@ -88,7 +120,7 @@ private fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, open: (St
             Box(Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth()) {
                 when {
                     detail >= 0 -> CoursePage(detail, saved, { detail = -1 }, open, { edit = it })
-                    tab == 0 -> Home(homeScroll, recent, open, toggleLanguage) { detail = it }
+                    tab == 0 -> Home(homeScroll, recent, library, sync, open, toggleLanguage) { detail = it }
                     tab == 1 -> SavedPage(saved, open, { edit = it }) { tab = 0 }
                     else -> Settings(clearing, toggleLanguage, open, clear)
                 }
@@ -127,7 +159,7 @@ private fun BottomBar(selectedTab: Int, select: (Int) -> Unit) {
 }
 
 @Composable
-private fun Home(scroll: LazyListState, recent: Page?, open: (String) -> Unit, toggle: () -> Unit, detail: (Int) -> Unit) {
+private fun Home(scroll: LazyListState, recent: Page?, library: Library, sync: () -> Unit, open: (String) -> Unit, toggle: () -> Unit, detail: (Int) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(),state = scroll,contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(bottom = 18.dp),verticalAlignment = Alignment.CenterVertically) {
@@ -144,17 +176,38 @@ private fun Home(scroll: LazyListState, recent: Page?, open: (String) -> Unit, t
                     }
                 }
             }
-            DashboardCard { open(Site.DASHBOARD) }
-            if (recent != null) {
+            if (library.courses.isNotEmpty()) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Label(tr("আমার কোর্স","My courses"),20,FontWeight.Bold,modifier=Modifier.weight(1f))
+                    IconAction(Glyph.REFRESH,tr("হালনাগাদ","Refresh"),onClick=sync)
+                }
+                library.courses.forEach { item ->
+                    EnrolledCard(item) { open(item.resume) }
+                    Spacer(Modifier.height(10.dp))
+                }
+            } else when(library.status) {
+                LibraryState.Ready -> RowItem(Glyph.BOOK,tr("কোনো কোর্স পাওয়া যায়নি","No enrolled courses found"),
+                    tr("আবার দেখুন","Refresh courses"),sync)
+                LibraryState.Unavailable -> {
+                    RowItem(Glyph.REFRESH,tr("কোর্স লোড করা যায়নি","Couldn’t load your courses"),
+                        tr("সংযোগ পরীক্ষা করে আবার চেষ্টা করুন","Check your connection and retry"),sync)
+                    TextButton(onClick={open(Site.DASHBOARD)}) { Label(tr("আবার লগইন","Sign in again"),14,color=Pine) }
+                }
+                else -> DashboardCard { open(Site.DASHBOARD) }
+            }
+            if(library.status==LibraryState.Checking) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top=7.dp))
+            if(recent!=null && Student.isMedia(recent.link) &&
+                library.courses.none { it.resume==recent.link } &&
+                (Student.preview(recent.link)!=null || library.courses.any { Student.slug(it.resume)==Student.slug(recent.link) })) {
                 Spacer(Modifier.height(14.dp))
-                RowItem(Glyph.HISTORY, tr("সর্বশেষ খোলা পাতা","Last opened"), localizedTitle(recent.link,Lang.current) ?: recent.title) {
+                RowItem(Glyph.HISTORY, tr("সর্বশেষ ক্লাস","Last lesson"), localizedTitle(recent.link,Lang.current) ?: recent.title) {
                     open(recent.link)
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Label(tr("কোর্সসমূহ","Explore courses"),21,FontWeight.Bold, modifier = Modifier.weight(1f))
+                Label(tr("ফ্রি ক্লাস","Free lessons"),21,FontWeight.Bold, modifier = Modifier.weight(1f))
                 TextButton(onClick = { open(Site.CATALOG) },contentPadding = PaddingValues(horizontal = 3.dp)) {
-                    Label(tr("সব দেখুন","See all"),14,FontWeight.SemiBold,Pine)
+                    Label(tr("ওয়েবসাইট ↗","Website ↗"),14,FontWeight.SemiBold,Pine)
                     Spacer(Modifier.width(5.dp))
                     Mark(Glyph.GO,Pine,17)
                 }
@@ -182,7 +235,7 @@ private fun Home(scroll: LazyListState, recent: Page?, open: (String) -> Unit, t
         }
         item {
             Row(Modifier.fillMaxWidth().padding(top = 6.dp),horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf(Glyph.QUIZ to tr("কুইজ","Quiz"), Glyph.BOOK to tr("বই","Books")).forEachIndexed { i,pair ->
+                listOf(Glyph.QUIZ to tr("কুইজ ↗","Quiz ↗"), Glyph.BOOK to tr("বই ↗","Books ↗")).forEachIndexed { i,pair ->
                     Row(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Soft)
                         .clickable { open(if (i == 0) Site.QUIZ else Site.BOOKS) }.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -207,13 +260,48 @@ private fun DashboardCard(open: () -> Unit) {
         Column(Modifier.fillMaxWidth(.63f).padding(start = 21.dp,top = 21.dp,bottom = 20.dp)) {
             Label(tr("আমার কোর্স","My courses"),26,FontWeight.Bold, Color.White)
             Spacer(Modifier.height(5.dp))
-            Label(tr("কেনা কোর্সের ক্লাস শুরু করুন","Open your enrolled lessons"),14,FontWeight.Medium,Color(0xFFD2EDE0))
+            Label(tr("আপনার পাঠ ও অগ্রগতি দেখুন","See your classes and progress"),14,FontWeight.Medium,Color(0xFFD2EDE0))
             Spacer(Modifier.height(19.dp))
             Row(Modifier.clip(CircleShape).background(Gold).padding(horizontal = 15.dp,vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Label(tr("ড্যাশবোর্ড","Dashboard"),15,FontWeight.Bold,Color(0xFF193F34))
+                Label(tr("লগইন করুন","Sign in"),15,FontWeight.Bold,Color(0xFF193F34))
                 Spacer(Modifier.width(10.dp))
                 Mark(Glyph.GO, Forest,18)
+            }
+        }
+    }
+}
+
+@Composable
+fun EnrolledCard(item:Enrollment,open:()->Unit) {
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp))
+        .background(Brush.linearGradient(listOf(Forest,Color(0xFF086559))))
+        .testTag("enrolled-course").clickable(onClick=open)) {
+        Box(Modifier.matchParentSize(),contentAlignment=Alignment.TopEnd) {
+            Skyline(Modifier.fillMaxWidth(.35f).height(134.dp))
+        }
+        Column(Modifier.fillMaxWidth().padding(20.dp)) {
+            Label(item.name,21,FontWeight.Bold,Color.White,Modifier.fillMaxWidth(.70f),3)
+            Spacer(Modifier.height(10.dp))
+            if(item.total>0) {
+                Label(tr(item.done.bangla()+"/"+item.total.bangla()+" ক্লাস সম্পন্ন",
+                    item.done.toString()+"/"+item.total+" lessons completed"),13,FontWeight.Medium,
+                    Color(0xFFD5EEE2),Modifier.fillMaxWidth(.69f))
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.fillMaxWidth(.6f).height(6.dp).clip(CircleShape).background(Color.White.copy(.22f))) {
+                    Box(Modifier.fillMaxWidth(item.done.toFloat()/item.total).fillMaxHeight().background(Gold))
+                }
+            }
+            Spacer(Modifier.height(27.dp))
+            if(item.next.isNotBlank()) {
+                Label(tr("পরের ক্লাস","Up next"),12,FontWeight.SemiBold,Gold)
+                Label(item.next,16,FontWeight.SemiBold,Color.White,Modifier.padding(top=5.dp,bottom=13.dp),2)
+            }
+            Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier
+                .background(Gold,CircleShape).padding(horizontal=16.dp,vertical=11.dp)) {
+                Mark(Glyph.PLAY,Forest,18,true)
+                Spacer(Modifier.width(7.dp))
+                Label(tr("ক্লাস চালিয়ে যান","Continue learning"),15,FontWeight.Bold,Forest)
             }
         }
     }

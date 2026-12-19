@@ -30,6 +30,16 @@ class StudyStore(context: Context) {
     }
     fun clearRecent() { prefs.edit().remove("last").apply() }
 
+    fun position(link:String)=prefs.getInt("seconds:$link",0)
+    fun savePosition(link:String,seconds:Int) {
+        if(Student.isMedia(link)) prefs.edit().putInt("seconds:$link",seconds.coerceIn(0,86400)).apply()
+    }
+    fun clearPosition() {
+        val edit=prefs.edit()
+        prefs.all.keys.filter { it.startsWith("seconds:") }.forEach { edit.remove(it) }
+        edit.apply()
+    }
+
     fun all(): List<Page> = runCatching {
         val data = JSONArray(prefs.getString("saved", "[]"))
         (0 until data.length()).mapNotNull { decode(data.optJSONObject(it)) }
