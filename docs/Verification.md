@@ -1,3 +1,36 @@
+# Verification for 0.2.1
+
+19 December 2026 · Android · dev.mh.seerahpori · version code 3
+
+The release build completed. The Android and Kotlin suites passed all 30 tests. Release lint reported zero errors and 15 warnings. The standalone JavaScript player suite passed another four tests.
+
+| Suite | Passed |
+| --- | ---: |
+| ClassroomTest | 5 |
+| NativeLessonTest | 5 |
+| NavigationTest | 3 |
+| PolicyTest | 4 |
+| StoreTest | 2 |
+| StudentTest | 6 |
+| VideoStateTest | 5 |
+| media-panel.test.cjs | 4 |
+
+## Playback checks
+
+The prior panel reported readiness while the player was still blank in a mobile-sized Chromium test. A local copy of Seerahpori’s public Introduction preview loaded the live embedded video provider. With the updated adapter, the player reported a duration of 403 seconds, playback advanced beyond 1.7 seconds and a Pause command was acknowledged. The test used a muted browser with programmatic playback enabled. It did not use a paid lesson or a student account.
+
+Android unit and Robolectric tests cover the native Play, Pause and Reload actions, a delayed response, an invisible frame, interrupted playback, access denial and unrelated resource errors. Synthetic JavaScript tests cover delayed initialization, valid timing messages, changed frames and rejected sources. These checks do not verify signed-in playback or progress reporting on a physical phone.
+
+## Release checks
+
+The signed APK passed Android v2/v3 signature validation and 16 KiB ZIP alignment. It uses the 0.2.0 application ID and signing certificate. The ZIP contains one byte-identical copy of the signed APK.
+
+- Signing certificate SHA-256 `fd73ab29ad6cc88131cfaae101f74affe116bf46d3f166a08f83a96e2c650390`
+- Seerahpori-Study-0.2.1-install.zip SHA-256 `8cfd779fca1e9633040b3ab84c987ebe8cc1d2b10eebc496ff9f7caa66122f87`
+- Seerahpori-Study-0.2.1.apk SHA-256 `e53ddfe132fc7eb4f3e4aff92c7a12d4ef42f725ab30e1705784bae2fa0a8009`
+
+---
+
 # Verification for 0.2.0
 
 19 December 2026 · Android · dev.mh.seerahpori · version code 2

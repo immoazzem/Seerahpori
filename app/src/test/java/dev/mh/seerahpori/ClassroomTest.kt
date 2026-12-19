@@ -39,6 +39,8 @@ class ClassroomTest {
         assertFalse(view.settings.allowFileAccess)
         assertFalse(view.settings.allowContentAccess)
         assertTrue(view.settings.javaScriptEnabled)
+        assertFalse(view.settings.mediaPlaybackRequiresUserGesture)
+        assertEquals(1f,view.alpha)
         view.webViewClient.onPageStarted(view,route,null)
         val orientation = activity.requestedOrientation
         var hidden = false
@@ -93,6 +95,7 @@ class ClassroomTest {
         shadowOf(android.os.Looper.getMainLooper()).idle()
         val form=requireNotNull(web(a.window.decorView))
         assertEquals(Student.LOGIN,shadowOf(form).lastLoadedUrl)
+        assertTrue(form.settings.mediaPlaybackRequiresUserGesture)
         assertFalse(a.isFinishing)
         form.webViewClient.doUpdateVisitedHistory(form,Student.MINE,false)
         assertTrue(a.isFinishing)

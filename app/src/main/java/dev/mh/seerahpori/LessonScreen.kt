@@ -23,20 +23,37 @@ import java.util.Locale
 fun clock(seconds:Int):String=String.format(Locale.ROOT,"%d:%02d",seconds/60,seconds%60)
 
 @Composable
-private fun VideoTile(web:WebView?,panel:Panel,retry:()->Unit,modifier:Modifier) {
+private fun VideoTile(web:WebView?,panel:Panel,retry:()->Unit,action:(MediaAction)->Unit,modifier:Modifier) {
     Box(modifier.background(Color.Black).testTag("video-panel"),contentAlignment=Alignment.Center) {
         web?.let { surface -> key(surface) { AndroidView(factory={surface},modifier=Modifier.fillMaxSize()) } }
-        if(panel!=Panel.Ready) Surface(Modifier.fillMaxSize(),color=Color(0xFF102A25)) {
+        if(!panel.showing) Surface(Modifier.fillMaxSize(),color=Color(0xFF102A25)) {
             Column(Modifier.fillMaxSize().padding(10.dp),verticalArrangement=Arrangement.Center,
                 horizontalAlignment=Alignment.CenterHorizontally) {
-                if(panel==Panel.Loading) {
+                if(panel==Panel.Loading || panel==Panel.Connecting) {
                     CircularProgressIndicator(Modifier.size(29.dp),color=Gold,strokeWidth=3.dp)
-                    Label(tr("ভিডিও লোড হচ্ছে…","Loading lesson…"),14,color=Color.White,modifier=Modifier.padding(top=10.dp))
+                    Label(if(panel==Panel.Loading) tr("ক্লাস লোড হচ্ছে…","Loading lesson…")
+                        else tr("ভিডিও প্রস্তুত হচ্ছে…","Starting video player…"),
+                        14,color=Color.White,modifier=Modifier.padding(top=10.dp))
                 } else {
-                    Label(if(panel==Panel.Login) tr("ক্লাস দেখতে লগইন করুন","Sign in to view this lesson")
-                        else tr("ভিডিও লোড করা যায়নি","Video unavailable"),15,color=Color.White)
-                    TextButton(onClick=retry) { Label(if(panel==Panel.Login) tr("লগইন","Sign in")
-                        else tr("আবার চেষ্টা করুন","Retry"),15,FontWeight.Bold,Gold) }
+                    val message=when(panel) {
+                        Panel.Login -> tr("ক্লাস দেখতে লগইন করুন","Sign in to view this lesson")
+                        Panel.Slow -> tr("প্লেয়ার সাড়া দিচ্ছে না","The player hasn’t responded")
+                        Panel.Stalled -> tr("ভিডিও আটকে গেছে","Playback stalled")
+                        Panel.Denied -> tr("এই ভিডিওর অনুমতি মেলেনি","Video access was denied")
+                        Panel.Network -> tr("ভিডিও সার্ভারে সংযোগ করা যায়নি","Couldn’t reach the video server")
+                        Panel.MediaError -> tr("প্লেয়ার ভিডিও চালাতে পারেনি","The player couldn’t play this video")
+                        else -> tr("ভিডিও লোড করা যায়নি","Video unavailable")
+                    }
+                    Label(message,15,color=Color.White)
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick=retry,modifier=Modifier.testTag("retry-player")) {
+                            Label(if(panel==Panel.Login) tr("লগইন","Sign in")
+                                else tr("আবার চেষ্টা করুন","Retry"),15,FontWeight.Bold,Gold)
+                        }
+                        if(panel==Panel.Slow) TextButton(onClick={action(MediaAction.Show)}) {
+                            Label(tr("প্লেয়ার দেখুন","Show player"),15,FontWeight.Medium,Color.White)
+                        }
+                    }
                 }
             }
         }
@@ -68,6 +85,7 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,web:WebView?,panel
                 IconAction(Glyph.BACK,tr("ফিরুন","Back"),onClick=close)
                 Label(course?.let { tr(it.bn,it.en) } ?: tr("আমার কোর্স","My course"),16,FontWeight.SemiBold,
                     modifier=Modifier.weight(1f),lines=1)
+                if(panel.showing) IconAction(Glyph.REFRESH,tr("প্লেয়ার আবার লোড করুন","Reload player"),onClick=retry)
                 IconAction(Glyph.SAVE,tr("সংরক্ষণ","Bookmark"),fill=saved!=null) {
                     if(saved==null) save(Page(link,name),false) else edit()
                 }
@@ -80,9 +98,15 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,web:WebView?,panel
                                 12,FontWeight.SemiBold,Pine)
                         }
                         Label(name,18,FontWeight.Bold,modifier=Modifier.padding(top=2.dp),lines=2)
-                        if(p.connected) {
+                        if(panel.showing && p.connected) {
                             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween,
-                                modifier=Modifier.fillMaxWidth()) {
+                                modifier=Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                                FilledTonalButton(onClick={action(if(p.playing) MediaAction.Pause else MediaAction.Play)},
+                                    modifier=Modifier.testTag("play-pause").padding(end=8.dp),
+                                    contentPadding=PaddingValues(horizontal=12.dp,vertical=5.dp)) {
+                                    if(!p.playing) Mark(Glyph.PLAY,Pine,15,true)
+                                    Label(if(p.playing) tr("বিরতি","Pause") else tr(" চালান"," Play"),14,FontWeight.Bold,Pine)
+                                }
                                 if(resumeAt>3 && p.seconds<resumeAt) {
                                     TextButton(onClick={ action(MediaAction.Resume) },contentPadding=PaddingValues(4.dp)) {
                                         Label(tr("চালান ","Resume ")+clock(resumeAt),13,FontWeight.Bold,Pine)
@@ -128,7 +152,7 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,web:WebView?,panel
                         searching=false;filter=""
                         if(it!=link) select(it)
                     }
-                } else if(listError || panel==Panel.Failed) {
+                } else if(listError || (!panel.observing && panel!=Panel.Login)) {
                     TextButton(onClick=retry,modifier=Modifier.padding(15.dp)) {
                         Label(tr("পাঠ্যসূচি আবার লোড করুন","Retry curriculum"),15,FontWeight.SemiBold,Pine)
                     }
@@ -140,7 +164,7 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,web:WebView?,panel
                 val side=wide && showPlayer
                 val playerWidth=if(side) maxWidth*.48f else minOf(maxWidth,620.dp)
                 val playerHeight=if(showPlayer) minOf(playerWidth*9/16,if(side) maxHeight else maxHeight*.43f) else 1.dp
-                VideoTile(web,panel,retry,Modifier.align(if(side) Alignment.CenterStart else Alignment.TopCenter)
+                VideoTile(web,panel,retry,action,Modifier.align(if(side) Alignment.CenterStart else Alignment.TopCenter)
                     .width(if(showPlayer) playerWidth else 1.dp).height(playerHeight))
                 Column(Modifier.fillMaxSize().padding(start=if(side) playerWidth else 0.dp,
                     top=if(!side && showPlayer) playerHeight else 0.dp).background(Backdrop),content=content)

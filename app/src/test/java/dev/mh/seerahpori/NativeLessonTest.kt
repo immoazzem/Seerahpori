@@ -71,6 +71,39 @@ class NativeLessonTest {
         ui.onNodeWithTag("previous").performClick()
         ui.onNodeWithText("Lesson 61 of 62").assertIsDisplayed()
     }
+    @Test fun nativePlayPauseAndReloadWorkEvenWithoutTouchingTheFrame() {
+        var playing by mutableStateOf(false)
+        var reloads=0
+        val book=testBook()
+        ui.setContent { StudyTheme(true) {
+            LessonScreen(fakeFirst,book,false,null,Panel.Ready,
+                Playback(0,403,connected=true,visible=true,playing=playing),0,null,
+                {},{},{reloads++},{playing=it==MediaAction.Play},{_,_->})
+        } }
+        ui.onNodeWithTag("play-pause").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Pause").assertIsDisplayed().performClick()
+        ui.runOnIdle { Assert.assertFalse(playing) }
+        ui.onNodeWithContentDescription("Reload player").performClick()
+        ui.runOnIdle { Assert.assertEquals(1,reloads) }
+    }
+    @Test fun slowPlayerGivesRecoveryControlsAndKeepsTheClassList() {
+        var status by mutableStateOf(Panel.Connecting)
+        var tapped:MediaAction?=null
+        var retries=0
+        val book=testBook()
+        ui.setContent { StudyTheme(true) {
+            LessonScreen(fakeFirst,book,false,null,status,Playback(),0,null,
+                {},{},{retries++},{tapped=it},{_,_->})
+        } }
+        ui.onNodeWithText("Starting video player…").assertIsDisplayed()
+        ui.runOnIdle {status=Panel.Slow}
+        ui.onNodeWithTag("curriculum").assertIsDisplayed()
+        ui.onNodeWithText("Show player").performClick()
+        ui.runOnIdle { Assert.assertEquals(MediaAction.Show,tapped); status=Panel.Denied }
+        ui.onNodeWithText("Video access was denied").assertIsDisplayed()
+        ui.onNodeWithTag("retry-player").performClick()
+        ui.runOnIdle { Assert.assertEquals(1,retries) }
+    }
     @Test fun timestampAndRecovery() {
         val data=Playback.read("""{"seconds":103.6,"duration":1120,"rate":1.5,"connected":true}""")!!
         Assert.assertEquals("1:43",clock(data.seconds))

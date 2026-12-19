@@ -1,0 +1,79 @@
+package dev.mh.seerahpori
+
+import org.json.JSONObject
+import java.net.URI
+
+enum class Panel {
+    Loading, Connecting, Ready, Slow, Manual, Failed, Login, Denied, Network, MediaError, Stalled;
+    val showing get() = this==Ready || this==Manual
+    val observing get() = this==Loading || this==Connecting || this==Slow || showing
+}
+enum class MediaAction { BackTen, ForwardTen, Resume, Speed, Pause, Play, Show }
+
+data class Playback(
+    val seconds:Int=0, val duration:Int=0, val rate:Float=1f, val connected:Boolean=false,
+    val ended:Boolean=false, val done:Boolean=false, val playing:Boolean=false,
+    val visible:Boolean=false, val failed:Boolean=false
+) {
+    companion object {
+        fun read(raw:String?):Playback? = runCatching {
+            val data=JSONObject(raw ?: "")
+            Playback(data.optInt("seconds",0).coerceIn(0,86400),
+                data.optInt("duration",0).coerceIn(0,86400),
+                data.optDouble("rate",1.0).toFloat().coerceIn(.25f,4f),
+                data.optBoolean("connected"),data.optBoolean("ended"),data.optBoolean("done"),
+                data.optBoolean("playing"), data.optBoolean("visible"),data.optBoolean("failed"))
+        }.getOrNull()
+    }
+}
+
+/** A loaded page does not imply that its embedded player can render or play. */
+internal class VideoState {
+    private var waitingSince:Long?=null
+    private var playSince:Long?=null
+    private var lastSeconds=-1
+    private var showUncontrolled=false
+
+    fun play(now:Long, seconds:Int) { playSince=now; lastSeconds=seconds }
+    fun pause() { playSince=null }
+    fun show() { showUncontrolled=true }
+
+    fun sample(value:Playback?, now:Long):Panel {
+        if(value?.failed==true) return Panel.MediaError
+        if(value==null || !value.visible || !value.connected) {
+            if(waitingSince==null) waitingSince=now
+            if(value?.visible==true && showUncontrolled) return Panel.Manual
+            if(now-waitingSince!! >= 18000) return if(value?.visible==true) Panel.Slow else Panel.Failed
+            return if(value==null) Panel.Loading else Panel.Connecting
+        }
+        waitingSince=null
+        showUncontrolled=false
+        if(value.ended || value.seconds!=lastSeconds) {
+            playSince=null
+            lastSeconds=value.seconds
+        }
+        if(value.playing && !value.ended && playSince==null) playSince=now
+        if(playSince!=null && now-playSince!!>=20000) return Panel.Stalled
+        return Panel.Ready
+    }
+
+    companion object {
+        // Ignore unrelated subresource failures such as fonts, analytics or artwork.
+        fun embed(url:String):Boolean = runCatching {
+            val uri=URI(url)
+            uri.scheme=="https" && uri.rawUserInfo==null && uri.port in listOf(-1,443) &&
+                uri.host in setOf("iframe.mediadelivery.net","player.mediadelivery.net","player.bunny.net") &&
+                uri.rawPath.startsWith("/embed/")
+        }.getOrDefault(false)
+
+        fun http(main:Boolean,url:String,status:Int):Panel? {
+            if(!main && !embed(url)) return null
+            return when {
+                status==401 && main -> Panel.Login
+                status==401 || status==403 -> Panel.Denied
+                status>=500 -> Panel.Network
+                else -> Panel.Failed
+            }
+        }
+    }
+}
