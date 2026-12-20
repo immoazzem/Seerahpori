@@ -1,3 +1,38 @@
+# Verification for 0.3.0
+
+20 December 2026 · Android · dev.mh.seerahpori · version code 4
+
+## Playback
+
+During development the public preview of **রাসূলুল্লাহ আগমনের প্রেক্ষাপট** played in the Android SDK on an Android 9 x86 emulator. The instructor was visible and the playback clock advanced from 0:02 to 0:05. That run used a development build. It revealed an issue with the startup timer on a slow device. The revised player accepts a paused picture and counts only foreground samples while starting.
+
+The separate online test below checks the title, video ID, playable flag, duration and player settings through the provider SDK. It does not test decoding. The signed release has not been tested with a paid account or on a physical Samsung phone. Saved playback position is local. Website completion tracking may require **কোর্স প্লেয়ার / Course player**.
+
+## Release checks
+
+The release built successfully. The test runs passed all 39 Android and Kotlin checks, four JavaScript checks and one live preview metadata check. Release lint reported zero errors and 19 warnings.
+
+| Suite | Passed |
+| --- | ---: |
+| ClassroomTest | 5 |
+| LessonVideoTest | 5 |
+| NativeLessonTest | 6 |
+| NavigationTest | 3 |
+| PolicyTest | 4 |
+| StoreTest | 2 |
+| StudentTest | 6 |
+| VideoStateTest | 8 |
+| media-panel.test.cjs | 4 |
+| PreviewSdkTest | 1 |
+
+The APK passed v2/v3 signature verification and 16 KiB ZIP alignment. Its application ID and signing certificate match 0.2.1. The install ZIP contains exactly one byte-identical copy of the signed APK.
+
+- Signing certificate SHA-256 `fd73ab29ad6cc88131cfaae101f74affe116bf46d3f166a08f83a96e2c650390`
+- Seerahpori-Study-0.3.0-install.zip SHA-256 `45366e2751f8a04844f9bdec160f7b12a69d3749563c7f2651ca92e5229e8a9d`
+- Seerahpori-Study-0.3.0.apk SHA-256 `3891d356016387bbe161ac9b9fd07256e4cec9a70d19d0a7e1baf031f6edfed6`
+
+---
+
 # Verification for 0.2.1
 
 19 December 2026 · Android · dev.mh.seerahpori · version code 3
