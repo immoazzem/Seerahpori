@@ -86,7 +86,8 @@ object Student {
 
     // Only fixed first-party HTTPS routes. Never forward the user's session through a redirect.
     fun fetch(url:String):Document {
-        require(url==MINE || url==Site.DASHBOARD || lesson(url)==url)
+        val publicPreview=preview(url)!=null
+        require(url==MINE || url==Site.DASHBOARD || lesson(url)==url || publicPreview)
         val connection=URI(url).toURL().openConnection() as HttpsURLConnection
         try {
             connection.instanceFollowRedirects=false
@@ -95,9 +96,10 @@ object Student {
             connection.useCaches=false
             connection.setRequestProperty("Accept","text/html")
             connection.setRequestProperty("Cache-Control","no-cache")
-            CookieManager.getInstance().getCookie(url)?.takeIf { it.isNotBlank() }?.let {
-                connection.setRequestProperty("Cookie",it)
-            } ?: throw SignInNeeded()
+            if(!publicPreview) {
+                val cookie=CookieManager.getInstance().getCookie(url)?.takeIf { it.isNotBlank() } ?: throw SignInNeeded()
+                connection.setRequestProperty("Cookie",cookie)
+            }
             val code=connection.responseCode
             if(code==401 || (code in 300..399 && Site.login(
                 URI(url).resolve(connection.getHeaderField("Location") ?: "/").toString()))) throw SignInNeeded()

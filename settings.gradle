@@ -10,6 +10,10 @@ dependencyResolutionManagement {
                 includeGroupByRegex "com[.]android.*"
                 includeGroupByRegex "com[.]google[.]testing.*"
                 includeGroup "com.google.android.material"
+                includeGroupByRegex "com[.]google[.]android[.].*"
+                includeGroupByRegex "com[.]google[.]firebase.*"
+                includeGroupByRegex "com[.]google[.]ads.*"
+                includeGroupByRegex "com[.]google[.]mlkit.*"
             }
         }
         mavenCentral()

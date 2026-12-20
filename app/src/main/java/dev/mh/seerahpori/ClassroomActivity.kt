@@ -32,6 +32,9 @@ class ClassroomActivity : ComponentActivity() {
     private var syllabus by mutableStateOf<Syllabus?>(null)
     private var listError by mutableStateOf(false)
     private var player by mutableStateOf<WebView?>(null)
+    private var nativeSource:LessonVideo?=null
+    private var androidVideo by mutableStateOf<AndroidVideo?>(null)
+    private var embeddedOnly=false
     private var playback by mutableStateOf(Playback())
     private var resumeAt by mutableIntStateOf(0)
     private var saved by mutableStateOf<Page?>(null)
@@ -60,9 +63,9 @@ class ClassroomActivity : ComponentActivity() {
         })
         select(initial)
         setContent { StudyTheme(store.english) {
-            LessonScreen(selected,syllabus,listError,player,panel,playback,resumeAt,saved,
+            LessonScreen(selected,syllabus,listError,androidVideo?.view ?: player,panel,playback,resumeAt,saved,
                 { if(fullView!=null) leaveFullscreen() else finish() },::select,
-                { if(panel==Panel.Login) login.launch(Intent(this,LoginActivity::class.java)) else select(selected) },
+                { if(panel==Panel.Login) login.launch(Intent(this,LoginActivity::class.java)) else openLesson(selected,embeddedOnly) },
                 ::command,{ item,remove ->
                     if(remove) store.remove(item.link) else store.save(item)
                     saved=store.all().find { it.link==selected }
@@ -73,7 +76,10 @@ class ClassroomActivity : ComponentActivity() {
         outState.putString("lesson",selected)
         super.onSaveInstanceState(outState)
     }
-    private fun select(link:String) {
+    private fun select(link:String)=openLesson(link,false)
+    internal fun useCoursePlayer()=openLesson(selected,true)
+
+    private fun openLesson(link:String,embedded:Boolean) {
         if(!Student.isMedia(link) || (selected.isNotEmpty() && Student.slug(link)!=Student.slug(selected))) return
         rememberPosition()
         leaveFullscreen()
@@ -83,6 +89,10 @@ class ClassroomActivity : ComponentActivity() {
         monitor=VideoState()
         loadJob?.cancel()
         observe?.cancel()
+        androidVideo?.close()
+        androidVideo=null
+        nativeSource=null
+        embeddedOnly=embedded
         val old=player
         player=null
         old?.let { destroyPlayer(it) }
@@ -93,17 +103,93 @@ class ClassroomActivity : ComponentActivity() {
         panel=Panel.Loading
         listError=false
         Student.preview(link)?.let { syllabus=Student.free(it,store.english) }
-        if((syllabus?.at(link) ?: -1)<0) {
-            loadJob=lifecycleScope.launch {
-                val result=withContext(Dispatchers.IO) {
-                    runCatching { Student.outline(Student.fetch(link),link) }.getOrNull()
-                }
-                if(round==serial && result!=null) {
-                    syllabus=result
-                    recordVisit()
+        if(embedded) {
+            showEmbedded(round,link,retry)
+            return
+        }
+        loadJob=lifecycleScope.launch {
+            val result=withContext(Dispatchers.IO) {
+                runCatching {
+                    val doc=Student.fetch(link)
+                    if(doc.selectFirst("#login-page-title-contact,#login-page-title")!=null) throw SignInNeeded()
+                    val book=if(Student.lesson(link)!=null) runCatching { Student.outline(doc,link) }.getOrNull() else null
+                    book to LessonVideo.from(doc,link)
                 }
             }
+            if(round!=serial) return@launch
+            if(result.exceptionOrNull() is SignInNeeded) {
+                panel=Panel.Login
+                return@launch
+            }
+            result.getOrNull()?.first?.let { syllabus=it }
+            val source=result.getOrNull()?.second
+            if(source!=null) {
+                nativeSource=source
+                panel=Panel.NativeIdle
+                listError=syllabus==null
+            } else showEmbedded(round,link,retry)
         }
+    }
+
+    private fun launchNative(at:Int) {
+        val source=nativeSource ?: return
+        if(panel!=Panel.NativeIdle || androidVideo!=null) return
+        if(source.expires!=null && source.expires<=System.currentTimeMillis()/1000) {
+            openLesson(selected,false)
+            return
+        }
+        val round=serial
+        panel=Panel.NativeStarting
+        fun reject() {
+            if(round!=serial) return
+            rememberPosition()
+            observe?.cancel()
+            androidVideo?.close()
+            androidVideo=null
+            panel=Panel.NativeError
+        }
+        try {
+            val engine=AndroidVideo(this,source,at,::reject)
+            androidVideo=engine
+            engine.start()
+            observe=lifecycleScope.launch {
+                var checkpoint=0
+                val startup=NativeStartup()
+                while(isActive && serial==round && androidVideo===engine) {
+                    delay(if(panel==Panel.NativeStarting) 300L else 750L)
+                    if(!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) continue
+                    val now=runCatching { engine.snapshot() }.getOrNull()
+                    if(now==null) {
+                        reject()
+                        break
+                    }
+                    if(panel==Panel.NativeStarting) {
+                        when(startup.check(now)) {
+                            Panel.NativeReady -> {
+                                panel=Panel.NativeReady
+                                recordVisit()
+                            }
+                            Panel.NativeError -> {
+                                reject()
+                                break
+                            }
+                            else -> Unit
+                        }
+                    }
+                    playback=now
+                    if(now.connected && (now.seconds>=resumeAt || now.ended)) resumeAt=0
+                    if(now.connected && (kotlin.math.abs(now.seconds-checkpoint)>=5 || now.ended && checkpoint!=0)) {
+                        rememberPosition()
+                        checkpoint=if(now.ended) 0 else now.seconds
+                    }
+                }
+            }
+        } catch(_:Exception) { reject() }
+          catch(_:LinkageError) { reject() }
+    }
+
+    private fun showEmbedded(round:Int,link:String,retry:Boolean) {
+        if(round!=serial) return
         val surface=WebView(this).apply {
             configureForStudy()
             // Compose Play and Resume taps are outside the WebView's gesture context.
@@ -125,7 +211,7 @@ class ClassroomActivity : ComponentActivity() {
         }
     }
     private fun recordVisit() {
-        if(panel!=Panel.Ready) return
+        if(panel!=Panel.Ready && panel!=Panel.NativeReady) return
         val title=syllabus?.all?.find { it.link==selected }?.name ?: return
         store.visit(selected,title)
     }
@@ -136,6 +222,22 @@ class ClassroomActivity : ComponentActivity() {
         } else if(playback.seconds>3) store.savePosition(selected,playback.seconds)
     }
     private fun command(action:MediaAction) {
+        if(action==MediaAction.Embedded) {
+            useCoursePlayer()
+            return
+        }
+        if(action==MediaAction.Android) {
+            select(selected)
+            return
+        }
+        if(panel==Panel.NativeIdle && (action==MediaAction.Play || action==MediaAction.Resume)) {
+            launchNative(if(action==MediaAction.Resume) resumeAt else 0)
+            return
+        }
+        androidVideo?.let {
+            it.control(action,resumeAt)
+            return
+        }
         if(action==MediaAction.Show && panel==Panel.Slow) {
             monitor.show()
             return
@@ -175,24 +277,46 @@ class ClassroomActivity : ComponentActivity() {
     }
     // Start when the document becomes visible. Slow unrelated page resources must not block Play.
     private fun bind(view:WebView,round:Int) {
-        if(round!=serial || !panel.observing || view.url!=selected || observe?.isActive==true) return
+        if(round!=serial || !panel.observing || !LessonVideo.samePage(view.url,selected) || observe?.isActive==true) return
         observe=lifecycleScope.launch {
             var checkpoint=0
             var bound=false
             var readOutline=false
-            while(isActive && round==serial && panel.observing && view.url==selected) {
+            while(isActive && round==serial && panel.observing && LessonVideo.samePage(view.url,selected)) {
                 if(!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
                     delay(350)
                     continue
                 }
+                if(!bound && !embeddedOnly) {
+                    // Some lessons add the authorized frame only after the document renders.
+                    val raw=view.js("""(function(){
+                        if(document.querySelector('#login-page-title-contact,#login-page-title')) return '';
+                        var a=document.querySelector('a.learn-outline__lesson.is-current[href]');
+                        if(a && (a.origin!==location.origin || a.pathname!==location.pathname)) return '';
+                        var frames=document.querySelectorAll('.learn-player iframe,iframe.learn-player');
+                        return frames.length===1 ? frames[0].src : '';
+                    })()""")
+                    if(round!=serial || !LessonVideo.samePage(view.url,selected)) break
+                    val url=runCatching { JSONTokener(raw).nextValue() as String }.getOrNull()
+                    val source=url?.let(LessonVideo::parse)
+                    if(source!=null) {
+                        if(syllabus==null) readRenderedOutline(view,round)
+                        nativeSource=source
+                        player=null
+                        panel=Panel.NativeIdle
+                        view.webViewClient=WebViewClient()
+                        destroyPlayer(view)
+                        break
+                    }
+                }
                 if(!bound) bound=view.js(mediaScript)=="true"
-                if(round!=serial || !panel.observing || view.url!=selected) break
+                if(round!=serial || !panel.observing || !LessonVideo.samePage(view.url,selected)) break
                 if(bound && !readOutline && syllabus==null) {
                     readOutline=true
                     readRenderedOutline(view,round)
                 }
                 val value=if(bound) Playback.read(view.js("window.__studyPanel?.sample() || null")) else null
-                if(round!=serial || !panel.observing || view.url!=selected) break
+                if(round!=serial || !panel.observing || !LessonVideo.samePage(view.url,selected)) break
                 if(value==null) bound=false // A client-rendered page can replace its frame after first paint.
                 val next=monitor.sample(value,SystemClock.elapsedRealtime())
                 if(!next.observing) {
@@ -252,23 +376,23 @@ class ClassroomActivity : ComponentActivity() {
             if(!request.isForMainFrame) return false
             val to=request.url.toString()
             if(Site.login(to) && serial==round) fail(Panel.Login)
-            return to!=selected
+            return !LessonVideo.samePage(to,selected)
         }
         override fun onPageStarted(view:WebView,url:String?,favicon:Bitmap?) {
             if(round!=serial) return
             observe?.cancel()
             monitor=VideoState()
-            if(url!=selected) { view.stopLoading();fail(if(Site.login(url)) Panel.Login else Panel.Failed) }
+            if(!LessonVideo.samePage(url,selected)) { view.stopLoading();fail(if(Site.login(url)) Panel.Login else Panel.Failed) }
             else panel=Panel.Loading
         }
         override fun doUpdateVisitedHistory(view:WebView,url:String?,isReload:Boolean) {
-            if(round==serial && url!=selected) fail(if(Site.login(url)) Panel.Login else Panel.Failed)
+            if(round==serial && !LessonVideo.samePage(url,selected)) fail(if(Site.login(url)) Panel.Login else Panel.Failed)
         }
         override fun onPageCommitVisible(view:WebView,url:String?) {
-            if(url==selected) bind(view,round)
+            if(LessonVideo.samePage(url,selected)) bind(view,round)
         }
         override fun onPageFinished(view:WebView,url:String?) {
-            if(url==selected) bind(view,round)
+            if(LessonVideo.samePage(url,selected)) bind(view,round)
         }
         override fun onReceivedError(view:WebView,request:WebResourceRequest,error:WebResourceError) {
             if(round!=serial || !panel.observing) return
@@ -322,7 +446,7 @@ class ClassroomActivity : ComponentActivity() {
     override fun onResume() { super.onResume();player?.onResume() }
     override fun onPause() {
         rememberPosition()
-        command(MediaAction.Pause)
+        if(player!=null) command(MediaAction.Pause)
         player?.onPause()
         super.onPause()
     }
@@ -331,6 +455,9 @@ class ClassroomActivity : ComponentActivity() {
         observe?.cancel()
         loadJob?.cancel()
         leaveFullscreen()
+        androidVideo?.close()
+        androidVideo=null
+        nativeSource=null
         player?.let { destroyPlayer(it) }
         player=null
         super.onDestroy()

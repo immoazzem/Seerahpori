@@ -30,7 +30,7 @@ function fixture(url=lesson, src=host+'/embed/1/example') {
   }
   replace()
   const holder={parentElement:parent,contains:f=>f===frame,querySelector:()=>frame}
-  const document={querySelector:q=>q==='main .learn-player'?holder:null,
+  const document={querySelector:q=>q==='.learn-player'?holder:null,
     createElement:node,head:{appendChild(){}}}
   const context={URL,document,location:new URL(url),window:w,innerWidth:412,innerHeight:232,
     getComputedStyle:()=>({visibility:'visible'})}

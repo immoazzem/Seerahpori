@@ -51,7 +51,7 @@ data class Course(val slug: String, val bn: String, val en: String, val samples:
 val courses = listOf(
     Course("seerah-shikkha", "বেসিক টু অ্যাডভান্সড সিরাহ শিক্ষা", "Seerah from basics to advanced", listOf(
         Sample("8d85ac0f-3ee5-49fb-8fb2-5741e9a69cef", "ভূমিকা", "Introduction"),
-        Sample("deccc9a1-20f1-462a-a45c-decde42f6f90", "নবীজির আগমনের প্রেক্ষাপট", "Before the Prophet’s arrival"),
+        Sample("deccc9a1-20f1-462a-a45c-decde42f6f90", "রাসূলুল্লাহ আগমনের প্রেক্ষাপট", "Before the Prophet’s arrival"),
         Sample("f9f4d642-0ede-4fad-9252-59ebc53d5f9d", "ইব্রাহিম (আ.)-এর দুআ", "The prayer of Ibrahim"),
         Sample("b0c28bda-3f2f-4dc7-bc43-e35dac839975", "আব্দুল মুত্তালিবের ইতিহাস", "The story of Abdul Muttalib"),
         Sample("b64d790c-645c-48f9-8935-95f731cf4375", "জন্ম ও শৈশব", "The Prophet’s birth and childhood")

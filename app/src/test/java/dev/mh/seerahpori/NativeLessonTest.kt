@@ -114,4 +114,22 @@ class NativeLessonTest {
         Assert.assertEquals(0,store.position(fakeFirst))
         Assert.assertNull(Playback.read("null"))
     }
+
+    @Test fun androidPlayerCanStartResumeOrSwitch() {
+        var status by mutableStateOf(Panel.NativeIdle)
+        var tapped:MediaAction?=null
+        val book=testBook()
+        ui.setContent { StudyTheme(true) {
+            LessonScreen(fakeFirst,book,false,null,status,Playback(),45,null,
+                {},{},{},{tapped=it},{_,_->})
+        } }
+        ui.onNodeWithText("Android player").assertIsDisplayed()
+        ui.onNodeWithText("Resume at 0:45").performClick()
+        ui.runOnIdle { Assert.assertEquals(MediaAction.Resume,tapped) }
+        ui.onNodeWithTag("start-android-video").performClick()
+        ui.runOnIdle { Assert.assertEquals(MediaAction.Play,tapped); status=Panel.NativeError }
+        ui.onNodeWithText("Android playback failed").assertIsDisplayed()
+        ui.onNodeWithText("Course player").performClick()
+        ui.runOnIdle { Assert.assertEquals(MediaAction.Embedded,tapped) }
+    }
 }

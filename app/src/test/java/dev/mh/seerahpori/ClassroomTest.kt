@@ -1,5 +1,6 @@
 package dev.mh.seerahpori
 
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.net.Uri
@@ -16,6 +17,13 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ClassroomTest {
+    @get:Rule val compose=createEmptyComposeRule()
+    private fun coursePlayer(activity:ClassroomActivity):WebView {
+        compose.waitForIdle()
+        compose.runOnIdle { activity.useCoursePlayer() }
+        compose.waitForIdle()
+        return requireNotNull(web(activity.window.decorView))
+    }
     private fun launch(url: String) = Robolectric.buildActivity(ClassroomActivity::class.java,
         Intent(RuntimeEnvironment.getApplication(), ClassroomActivity::class.java).putExtra(ClassroomActivity.URL,url))
         .setup()
@@ -33,8 +41,7 @@ class ClassroomTest {
         val route=courses.first().let { it.preview(it.samples.first()) }
         val controller = launch(route)
         val activity = controller.get()
-        shadowOf(android.os.Looper.getMainLooper()).idle()
-        val view = requireNotNull(web(activity.window.decorView))
+        val view = coursePlayer(activity)
         assertEquals(route,shadowOf(view).lastLoadedUrl)
         assertFalse(view.settings.allowFileAccess)
         assertFalse(view.settings.allowContentAccess)
@@ -60,8 +67,7 @@ class ClassroomTest {
         val sample = first.preview(first.samples.first())
         val controller = launch(sample)
         val activity = controller.get()
-        shadowOf(android.os.Looper.getMainLooper()).idle()
-        val view = requireNotNull(web(activity.window.decorView))
+        val view = coursePlayer(activity)
         assertEquals(sample,shadowOf(view).lastLoadedUrl)
         fun blocked(link: String, top: Boolean) = view.webViewClient.shouldOverrideUrlLoading(view, object : WebResourceRequest {
             override fun getUrl() = Uri.parse(link)

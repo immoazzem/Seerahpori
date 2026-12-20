@@ -1,6 +1,6 @@
 package dev.mh.seerahpori
 
-import android.webkit.WebView
+import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -23,19 +23,32 @@ import java.util.Locale
 fun clock(seconds:Int):String=String.format(Locale.ROOT,"%d:%02d",seconds/60,seconds%60)
 
 @Composable
-private fun VideoTile(web:WebView?,panel:Panel,retry:()->Unit,action:(MediaAction)->Unit,modifier:Modifier) {
+private fun VideoTile(media:View?,panel:Panel,retry:()->Unit,action:(MediaAction)->Unit,resumeAt:Int,modifier:Modifier) {
     Box(modifier.background(Color.Black).testTag("video-panel"),contentAlignment=Alignment.Center) {
-        web?.let { surface -> key(surface) { AndroidView(factory={surface},modifier=Modifier.fillMaxSize()) } }
+        media?.let { surface -> key(surface) { AndroidView(factory={surface},modifier=Modifier.fillMaxSize()) } }
         if(!panel.showing) Surface(Modifier.fillMaxSize(),color=Color(0xFF102A25)) {
             Column(Modifier.fillMaxSize().padding(10.dp),verticalArrangement=Arrangement.Center,
                 horizontalAlignment=Alignment.CenterHorizontally) {
-                if(panel==Panel.Loading || panel==Panel.Connecting) {
+                if(panel==Panel.NativeIdle) {
+                    Button(onClick={action(MediaAction.Play)},modifier=Modifier.testTag("start-android-video"),
+                        colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF99E3C2)),
+                        contentPadding=PaddingValues(horizontal=25.dp,vertical=13.dp)) {
+                        Mark(Glyph.PLAY,Color(0xFF102A25),21,true)
+                        Label(tr("  ভিডিও চালান","  Play lesson"),17,FontWeight.Bold,Color(0xFF102A25))
+                    }
+                    if(resumeAt>3) TextButton(onClick={action(MediaAction.Resume)}) {
+                        Label(tr("আবার চালান ","Resume at ")+clock(resumeAt),14,FontWeight.Medium,Gold)
+                    }
+                    Label(tr("অ্যান্ড্রয়েড প্লেয়ার","Android player"),13,color=Color(0xFFB3D9CA),
+                        modifier=Modifier.padding(top=9.dp))
+                } else if(panel==Panel.Loading || panel==Panel.Connecting || panel==Panel.NativeStarting) {
                     CircularProgressIndicator(Modifier.size(29.dp),color=Gold,strokeWidth=3.dp)
                     Label(if(panel==Panel.Loading) tr("ক্লাস লোড হচ্ছে…","Loading lesson…")
                         else tr("ভিডিও প্রস্তুত হচ্ছে…","Starting video player…"),
                         14,color=Color.White,modifier=Modifier.padding(top=10.dp))
                 } else {
                     val message=when(panel) {
+                        Panel.NativeError -> tr("অ্যান্ড্রয়েড প্লেয়ার চালু হয়নি","Android playback failed")
                         Panel.Login -> tr("ক্লাস দেখতে লগইন করুন","Sign in to view this lesson")
                         Panel.Slow -> tr("প্লেয়ার সাড়া দিচ্ছে না","The player hasn’t responded")
                         Panel.Stalled -> tr("ভিডিও আটকে গেছে","Playback stalled")
@@ -50,6 +63,9 @@ private fun VideoTile(web:WebView?,panel:Panel,retry:()->Unit,action:(MediaActio
                             Label(if(panel==Panel.Login) tr("লগইন","Sign in")
                                 else tr("আবার চেষ্টা করুন","Retry"),15,FontWeight.Bold,Gold)
                         }
+                        if(panel==Panel.NativeError) TextButton(onClick={action(MediaAction.Embedded)}) {
+                            Label(tr("কোর্স প্লেয়ার","Course player"),15,FontWeight.Medium,Color.White)
+                        }
                         if(panel==Panel.Slow) TextButton(onClick={action(MediaAction.Show)}) {
                             Label(tr("প্লেয়ার দেখুন","Show player"),15,FontWeight.Medium,Color.White)
                         }
@@ -61,7 +77,7 @@ private fun VideoTile(web:WebView?,panel:Panel,retry:()->Unit,action:(MediaActio
 }
 
 @Composable
-fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,web:WebView?,panel:Panel,p:Playback,
+fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:Panel,p:Playback,
                  resumeAt:Int,saved:Page?,close:()->Unit,select:(String)->Unit,retry:()->Unit,
                  action:(MediaAction)->Unit,save:(Page,Boolean)->Unit) {
     val english=Lang.current
@@ -85,6 +101,15 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,web:WebView?,panel
                 IconAction(Glyph.BACK,tr("ফিরুন","Back"),onClick=close)
                 Label(course?.let { tr(it.bn,it.en) } ?: tr("আমার কোর্স","My course"),16,FontWeight.SemiBold,
                     modifier=Modifier.weight(1f),lines=1)
+                if(panel==Panel.NativeIdle || panel==Panel.NativeReady || panel==Panel.NativeStarting) {
+                    TextButton(onClick={action(MediaAction.Embedded)},modifier=Modifier.testTag("course-player")) {
+                        Label(tr("কোর্স প্লেয়ার","Course player"),13,FontWeight.SemiBold,Pine)
+                    }
+                } else if(panel!=Panel.Login && panel!=Panel.Loading && panel!=Panel.NativeError) {
+                    TextButton(onClick={action(MediaAction.Android)},modifier=Modifier.testTag("android-player")) {
+                        Label(tr("অ্যান্ড্রয়েড","Android"),13,FontWeight.SemiBold,Pine)
+                    }
+                }
                 if(panel.showing) IconAction(Glyph.REFRESH,tr("প্লেয়ার আবার লোড করুন","Reload player"),onClick=retry)
                 IconAction(Glyph.SAVE,tr("সংরক্ষণ","Bookmark"),fill=saved!=null) {
                     if(saved==null) save(Page(link,name),false) else edit()
@@ -164,7 +189,7 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,web:WebView?,panel
                 val side=wide && showPlayer
                 val playerWidth=if(side) maxWidth*.48f else minOf(maxWidth,620.dp)
                 val playerHeight=if(showPlayer) minOf(playerWidth*9/16,if(side) maxHeight else maxHeight*.43f) else 1.dp
-                VideoTile(web,panel,retry,action,Modifier.align(if(side) Alignment.CenterStart else Alignment.TopCenter)
+                VideoTile(media,panel,retry,action,resumeAt,Modifier.align(if(side) Alignment.CenterStart else Alignment.TopCenter)
                     .width(if(showPlayer) playerWidth else 1.dp).height(playerHeight))
                 Column(Modifier.fillMaxSize().padding(start=if(side) playerWidth else 0.dp,
                     top=if(!side && showPlayer) playerHeight else 0.dp).background(Backdrop),content=content)

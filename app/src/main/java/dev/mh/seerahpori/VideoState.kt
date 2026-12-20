@@ -4,11 +4,12 @@ import org.json.JSONObject
 import java.net.URI
 
 enum class Panel {
-    Loading, Connecting, Ready, Slow, Manual, Failed, Login, Denied, Network, MediaError, Stalled;
-    val showing get() = this==Ready || this==Manual
-    val observing get() = this==Loading || this==Connecting || this==Slow || showing
+    Loading, Connecting, Ready, Slow, Manual, Failed, Login, Denied, Network, MediaError, Stalled,
+    NativeIdle, NativeStarting, NativeReady, NativeError;
+    val showing get() = this==Ready || this==Manual || this==NativeReady
+    val observing get() = this==Loading || this==Connecting || this==Slow || this==Ready || this==Manual
 }
-enum class MediaAction { BackTen, ForwardTen, Resume, Speed, Pause, Play, Show }
+enum class MediaAction { BackTen, ForwardTen, Resume, Speed, Pause, Play, Show, Embedded, Android }
 
 data class Playback(
     val seconds:Int=0, val duration:Int=0, val rate:Float=1f, val connected:Boolean=false,
@@ -75,5 +76,17 @@ internal class VideoState {
                 else -> Panel.Failed
             }
         }
+    }
+}
+
+/** Poll only while resumed. A paused frame can be interactive before the timer advances. */
+internal class NativeStartup {
+    private var foregroundSamples=0
+
+    fun check(sample:Playback):Panel=when {
+        sample.failed -> Panel.NativeError
+        sample.visible || (sample.connected && sample.playing && sample.seconds>0) -> Panel.NativeReady
+        ++foregroundSamples>=300 -> Panel.NativeError
+        else -> Panel.NativeStarting
     }
 }

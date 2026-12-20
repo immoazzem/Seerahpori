@@ -58,4 +58,19 @@ class VideoStateTest {
         assertNull(VideoState.http(false,"https://iframe.mediadelivery.net.example.org/embed/x",404))
         assertNull(VideoState.http(false,"https://site.invalid/metrics",503))
     }
+
+    @Test fun slowStartupAcceptsPausedPicture() {
+        val watch=NativeStartup()
+        repeat(150) { assertEquals(Panel.NativeStarting,watch.check(Playback())) }
+        assertEquals(Panel.NativeReady,watch.check(ready.copy(playing=false)))
+        assertFalse(Panel.NativeReady.observing)
+        assertTrue(Panel.NativeReady.showing)
+    }
+
+    @Test fun unresponsivePlayerOffersFallback() {
+        val watch=NativeStartup()
+        repeat(299) { assertEquals(Panel.NativeStarting,watch.check(Playback())) }
+        assertEquals(Panel.NativeError,watch.check(Playback()))
+        assertEquals(Panel.NativeError,NativeStartup().check(ready.copy(failed=true)))
+    }
 }

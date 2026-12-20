@@ -2,7 +2,7 @@
 (() => {
   if (location.protocol !== "https:" || !["www.seerahpori.com","seerahpori.com"].includes(location.host)) return false;
   if (!/^\/learn\/[\w-]+\/[\w-]+\/?$|^\/courses\/[\w-]+\/preview\/[\w-]+\/?$/.test(location.pathname)) return false;
-  const holder = document.querySelector("main .learn-player");
+  const holder = document.querySelector(".learn-player");
   const frame = holder && holder.querySelector("iframe");
   if (!frame) return false;
   const provider = new URL(frame.src,location.href);
