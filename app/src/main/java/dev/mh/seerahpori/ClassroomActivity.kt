@@ -140,12 +140,13 @@ class ClassroomActivity : ComponentActivity() {
         }
         val round=serial
         panel=Panel.NativeStarting
-        fun reject() {
+        fun reject(problem:VideoProblem=VideoProblem.Player) {
             if(round!=serial) return
             rememberPosition()
             observe?.cancel()
             androidVideo?.close()
             androidVideo=null
+            playback=Playback(problem=problem)
             panel=Panel.NativeError
         }
         try {
@@ -170,7 +171,7 @@ class ClassroomActivity : ComponentActivity() {
                                 recordVisit()
                             }
                             Panel.NativeError -> {
-                                reject()
+                                reject(VideoProblem.Timeout)
                                 break
                             }
                             else -> Unit

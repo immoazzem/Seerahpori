@@ -1,0 +1,8 @@
+// Opt in to the public preview smoke test with -I tools/preview.gradle.
+gradle.beforeProject { project ->
+    project.afterEvaluate {
+        if (project.name == 'app') {
+            project.android.sourceSets.test.java.srcDir(project.rootProject.file('tools/preview'))
+        }
+    }
+}

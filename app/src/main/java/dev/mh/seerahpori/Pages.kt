@@ -187,11 +187,11 @@ fun Settings(clearing: Boolean, toggle: () -> Unit, open: (String) -> Unit, clea
         item { RowItem(Glyph.EXIT,if (clearing) tr("মুছে ফেলা হচ্ছে…","Clearing…") else tr("সেশন মুছুন","Clear session"),
             tr("এই অ্যাপ থেকে লগআউট করুন","Sign out on this device")) { if (!clearing) confirm = true } }
         item { Spacer(Modifier.height(6.dp)); Label(tr("গোপনীয়তা","Privacy"),19,FontWeight.Bold) }
-        item { Label(tr("এটি ব্যক্তিগত ব্যবহারের জন্য তৈরি অনানুষ্ঠানিক অ্যাপ। কোর্স ও পাঠের তালিকা ফোনে দেখানো হয়। লগইন ও ভিডিও প্লেয়ার সীরাহ পড়ির। বুকমার্ক, নোট ও সর্বশেষ খোলা পাঠ এই ফোনেই থাকে।",
-            "This is an unofficial study app for personal use. Course navigation runs on your phone. Seerahpori provides the login form and video player. Links marked ↗ open externally. Bookmarks, notes and the last study page stay on this phone."),15,color = Muted) }
+        item { Label(tr("এটি ব্যক্তিগত ব্যবহারের জন্য তৈরি অনানুষ্ঠানিক অ্যাপ। কোর্স ও পাঠের তালিকা ফোনে দেখানো হয়। সীরাহ পড়ির ফর্মে লগইন করুন। ভিডিও চালাতে Bunny Stream ব্যবহৃত হয়। বুকমার্ক, নোট ও ভিডিওর সময় এই ফোনেই থাকে। অ্যান্ড্রয়েড প্লেয়ারে দেখা ক্লাস সাইটে সম্পন্ন হিসেবে নাও দেখাতে পারে।",
+            "This is an unofficial study app for personal use. Course navigation runs on your phone. Seerahpori provides the sign-in form. Bunny Stream delivers videos. Bookmarks, notes and playback positions stay on this phone. Android playback may not update course completion on the site. Links marked ↗ open externally."),15,color = Muted) }
         item { RowItem(Glyph.LINK,tr("সীরাহ পড়ির গোপনীয়তা নীতি","Seerahpori privacy policy")) { open(Site.POLICY) } }
         item { RowItem(Glyph.BOOK,tr("ব্যবহারের শর্তাবলি","Terms of use")) { open(Site.TERMS) } }
-        item { Label("Seerahpori Study  ·  0.2.0",13,FontWeight.Medium,Muted,Modifier.padding(vertical = 10.dp)) }
+        item { Label("Seerahpori Study  ·  0.3.0",13,FontWeight.Medium,Muted,Modifier.padding(vertical = 10.dp)) }
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },containerColor = Paper,
         title = { Label(tr("সেশন মুছবেন?","Clear session?"),20,FontWeight.Bold) },

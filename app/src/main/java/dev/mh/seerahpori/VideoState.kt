@@ -11,10 +11,28 @@ enum class Panel {
 }
 enum class MediaAction { BackTen, ForwardTen, Resume, Speed, Pause, Play, Show, Embedded, Android }
 
+/** Only carry a category across the UI boundary. SDK messages may contain request details. */
+enum class VideoProblem {
+    Unavailable, Connection, Decoder, Protected, Timeout, Player;
+
+    companion object {
+        fun classify(message:String):VideoProblem=when {
+            message.startsWith("ERROR_CODE_DECOD") -> Decoder
+            message.startsWith("ERROR_CODE_DRM_") -> Protected
+            message.startsWith("ERROR_CODE_IO_NETWORK_") ||
+                message.contains("no internet connection",true) ||
+                message.contains("timed out",true) -> Connection
+            message.contains("not available",true) || message.contains("forbidden",true) ||
+                message.contains("unauthorized",true) -> Unavailable
+            else -> Player
+        }
+    }
+}
+
 data class Playback(
     val seconds:Int=0, val duration:Int=0, val rate:Float=1f, val connected:Boolean=false,
     val ended:Boolean=false, val done:Boolean=false, val playing:Boolean=false,
-    val visible:Boolean=false, val failed:Boolean=false
+    val visible:Boolean=false, val failed:Boolean=false, val problem:VideoProblem?=null
 ) {
     companion object {
         fun read(raw:String?):Playback? = runCatching {

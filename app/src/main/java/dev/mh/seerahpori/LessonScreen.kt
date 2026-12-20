@@ -23,7 +23,7 @@ import java.util.Locale
 fun clock(seconds:Int):String=String.format(Locale.ROOT,"%d:%02d",seconds/60,seconds%60)
 
 @Composable
-private fun VideoTile(media:View?,panel:Panel,retry:()->Unit,action:(MediaAction)->Unit,resumeAt:Int,modifier:Modifier) {
+private fun VideoTile(media:View?,panel:Panel,retry:()->Unit,action:(MediaAction)->Unit,resumeAt:Int,problem:VideoProblem?,modifier:Modifier) {
     Box(modifier.background(Color.Black).testTag("video-panel"),contentAlignment=Alignment.Center) {
         media?.let { surface -> key(surface) { AndroidView(factory={surface},modifier=Modifier.fillMaxSize()) } }
         if(!panel.showing) Surface(Modifier.fillMaxSize(),color=Color(0xFF102A25)) {
@@ -48,7 +48,14 @@ private fun VideoTile(media:View?,panel:Panel,retry:()->Unit,action:(MediaAction
                         14,color=Color.White,modifier=Modifier.padding(top=10.dp))
                 } else {
                     val message=when(panel) {
-                        Panel.NativeError -> tr("অ্যান্ড্রয়েড প্লেয়ার চালু হয়নি","Android playback failed")
+                        Panel.NativeError -> when(problem) {
+                            VideoProblem.Unavailable -> tr("ভিডিওটি এখন পাওয়া যাচ্ছে না","Video unavailable")
+                            VideoProblem.Connection -> tr("ভিডিও সার্ভারে সংযোগ করা যায়নি","Couldn’t reach the video server")
+                            VideoProblem.Decoder -> tr("ফোনে ভিডিওটি ডিকোড করা যায়নি","This phone couldn’t decode the video")
+                            VideoProblem.Protected -> tr("সুরক্ষিত ভিডিওটি চালানো যায়নি","Protected playback failed")
+                            VideoProblem.Timeout -> tr("ভিডিও চালু হতে বেশি সময় লাগছে","Video startup timed out")
+                            else -> tr("অ্যান্ড্রয়েড প্লেয়ার চালু হয়নি","Android playback failed")
+                        }
                         Panel.Login -> tr("ক্লাস দেখতে লগইন করুন","Sign in to view this lesson")
                         Panel.Slow -> tr("প্লেয়ার সাড়া দিচ্ছে না","The player hasn’t responded")
                         Panel.Stalled -> tr("ভিডিও আটকে গেছে","Playback stalled")
@@ -189,7 +196,7 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
                 val side=wide && showPlayer
                 val playerWidth=if(side) maxWidth*.48f else minOf(maxWidth,620.dp)
                 val playerHeight=if(showPlayer) minOf(playerWidth*9/16,if(side) maxHeight else maxHeight*.43f) else 1.dp
-                VideoTile(media,panel,retry,action,resumeAt,Modifier.align(if(side) Alignment.CenterStart else Alignment.TopCenter)
+                VideoTile(media,panel,retry,action,resumeAt,p.problem,Modifier.align(if(side) Alignment.CenterStart else Alignment.TopCenter)
                     .width(if(showPlayer) playerWidth else 1.dp).height(playerHeight))
                 Column(Modifier.fillMaxSize().padding(start=if(side) playerWidth else 0.dp,
                     top=if(!side && showPlayer) playerHeight else 0.dp).background(Backdrop),content=content)

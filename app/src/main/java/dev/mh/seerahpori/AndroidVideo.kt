@@ -7,7 +7,7 @@ import net.bunny.bunnystreamplayer.ui.BunnyStreamPlayer
 
 /** One playback-only SDK instance per lesson. The SDK manages its own media requests. */
 internal class AndroidVideo(
-    activity:Activity, private val source:LessonVideo, startAt:Int, private val failure:()->Unit
+    activity:Activity, private val source:LessonVideo, startAt:Int, private val failure:(VideoProblem)->Unit
 ) {
     val view=BunnyStreamPlayer(activity)
     private val api=BunnyStreamApi.create(activity,source.library)
@@ -19,7 +19,10 @@ internal class AndroidVideo(
         view.bunny=api
         view.isSaveEnabled=false
         view.disableResumePosition()
-        view.onPlaybackError={ view.post { if(!closed) failure() } }
+        view.onPlaybackError={ message ->
+            val problem=VideoProblem.classify(message)
+            view.post { if(!closed) failure(problem) }
+        }
         view.onVideoSizeChanged={ w,h -> if(w>0 && h>0) hasPicture=true }
         view.onAdPlayingChanged={ inAd=it }
     }

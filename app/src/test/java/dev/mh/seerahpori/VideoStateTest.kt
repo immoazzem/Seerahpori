@@ -73,4 +73,12 @@ class VideoStateTest {
         assertEquals(Panel.NativeError,watch.check(Playback()))
         assertEquals(Panel.NativeError,NativeStartup().check(ready.copy(failed=true)))
     }
+
+    @Test fun playbackErrorsHaveSafeCategories() {
+        assertEquals(VideoProblem.Connection,VideoProblem.classify("No internet connection"))
+        assertEquals(VideoProblem.Unavailable,VideoProblem.classify("Video is not available"))
+        assertEquals(VideoProblem.Decoder,VideoProblem.classify("ERROR_CODE_DECODING_FAILED: error"))
+        assertEquals(VideoProblem.Protected,VideoProblem.classify("ERROR_CODE_DRM_SYSTEM_ERROR"))
+        assertEquals(VideoProblem.Player,VideoProblem.classify("Unexpected response ?token=sensitive"))
+    }
 }
