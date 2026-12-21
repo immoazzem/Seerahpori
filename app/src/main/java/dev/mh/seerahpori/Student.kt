@@ -7,8 +7,8 @@ import org.jsoup.nodes.Element
 import java.net.URI
 import javax.net.ssl.HttpsURLConnection
 
-data class Enrollment(val name:String,val resume:String,val next:String,val done:Int,val total:Int)
-data class Lesson(val link:String,val name:String,val number:String,val done:Boolean)
+data class Enrollment(val name:String,val resume:String,val next:String,val done:Int,val total:Int,val lastStudy:String="")
+data class Lesson(val link:String,val name:String,val number:String,val done:Boolean,val homework:Boolean=false)
 data class Chapter(val title:String,val lessons:List<Lesson>)
 data class Syllabus(val sections:List<Chapter>) {
     val all = sections.flatMap { it.lessons }
@@ -60,7 +60,7 @@ object Student {
             val nums=count.find(item.label(".my-course__progress-row").western())?.groupValues
             val total=nums?.get(2)?.toIntOrNull() ?: 0
             val done=(nums?.get(1)?.toIntOrNull() ?: 0).coerceIn(0,total)
-            Enrollment(name,link,item.label(".my-course__next").substringAfter(':').trim(),done,total)
+            Enrollment(name,link,item.label(".my-course__next").substringAfter(':').trim(),done,total,item.label(".my-course__meta").substringAfter(':').trim())
         }.distinctBy { slug(it.resume) }
         check(enrolled.isNotEmpty() || (cards.isEmpty() && doc.selectFirst(".my-courses__head,.my-courses__empty,.dash__courses")!=null))
         return enrolled
@@ -74,7 +74,7 @@ object Student {
                 if(slug(link)!=slug(selected) || !seen.add(link)) return@row null
                 val name=a.label(".learn-outline__name").ifBlank { return@row null }
                 val num=Regex("[0-9০-৯]+(?:[.][0-9০-৯]+)?").find(a.label(".learn-outline__no"))?.value.orEmpty()
-                Lesson(link,name,num,a.hasClass("is-done"))
+                Lesson(link,name,num,a.hasClass("is-done"),a.select(".learn-outline__tag").any { it.text().contains("হোম") || it.text().contains("homework",true) })
             }
             if(rows.isEmpty()) null else Chapter(node.label(".learn-outline__title")
                 .ifBlank { node.label(".learn-outline__label") },rows)
@@ -82,12 +82,12 @@ object Student {
         return Syllabus(modules).also { check(it.at(selected)>=0) }
     }
     fun free(c:Course,english:Boolean)=Syllabus(listOf(Chapter(if(english) "Free lessons" else "ফ্রি ক্লাস",
-        c.samples.mapIndexed { i,s -> Lesson(c.preview(s),if(english) s.en else s.bn,(i+1).toString(),false) })))
+        c.samples.map { s -> Lesson(c.preview(s),if(english) s.en else s.bn,if(english) s.number else s.number.bengaliDigits(),false) })))
 
     // Only fixed first-party HTTPS routes. Never forward the user's session through a redirect.
     fun fetch(url:String):Document {
         val publicPreview=preview(url)!=null
-        require(url==MINE || url==Site.DASHBOARD || lesson(url)==url || publicPreview)
+        require(url==MINE || url==Site.DASHBOARD || lesson(url)==url || publicPreview || StudyRoutes.allowed(url))
         val connection=URI(url).toURL().openConnection() as HttpsURLConnection
         try {
             connection.instanceFollowRedirects=false
@@ -104,7 +104,9 @@ object Student {
             if(code==401 || (code in 300..399 && Site.login(
                 URI(url).resolve(connection.getHeaderField("Location") ?: "/").toString()))) throw SignInNeeded()
             check(code==200)
-            return connection.inputStream.use { Jsoup.parse(it,"UTF-8",url) }
+            val doc=connection.inputStream.use { Jsoup.parse(it,"UTF-8",url) }
+            if(!publicPreview && doc.selectFirst("#login-page-title-contact,#login-page-title")!=null) throw SignInNeeded()
+            return doc
         } finally { connection.disconnect() }
     }
     fun library():Library = try {

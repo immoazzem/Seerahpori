@@ -1,7 +1,6 @@
 package dev.mh.seerahpori
 
 import android.content.Intent
-import android.net.Uri
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.*
 import android.os.Bundle
@@ -40,7 +39,7 @@ class MainActivity : ComponentActivity() {
     private fun loadCourses() {
         if(clearing) return
         job?.cancel()
-        library=library.copy(status=LibraryState.Checking)
+        if(library.status!=LibraryState.Ready) library=library.copy(status=LibraryState.Checking)
         job=lifecycleScope.launch {
             val data=withContext(Dispatchers.IO) { Student.library() }
             if(isActive) library=data
@@ -70,13 +69,10 @@ class MainActivity : ComponentActivity() {
         when {
             Student.isMedia(link) -> startActivity(Intent(this,ClassroomActivity::class.java)
                 .putExtra(ClassroomActivity.URL,link))
-            Student.isLibrary(link) -> {
-                val resume=library.courses.firstOrNull()?.resume
-                if(resume!=null) open(resume) else startActivity(Intent(this,LoginActivity::class.java))
-            }
+            Student.isLibrary(link) -> startActivity(Intent(this,LoginActivity::class.java))
             link in listOf(Site.BOOKS,Site.QUIZ,Site.POLICY,Site.TERMS,Site.CATALOG) || courses.any { it.url==link } ->
-                runCatching { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(link))) }
-            else -> open(Site.DASHBOARD)
+                openOutside(link,english)
+            else -> Unit
         }
     }
     override fun onResume() {
@@ -106,26 +102,53 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library: Library, sync: () -> Unit, open: (String) -> Unit,
+internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library: Library, sync: () -> Unit, launch: (String) -> Unit,
                   toggleLanguage: () -> Unit, change: (Page, Boolean) -> Unit, clear: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var detail by rememberSaveable { mutableIntStateOf(-1) }
     var edit by remember { mutableStateOf<Page?>(null) }
     val homeScroll = rememberLazyListState()
-    BackHandler(enabled = detail >= 0 || tab != 0) {
-        if (detail >= 0) detail = -1 else tab = 0
+    var screen by rememberSaveable { mutableStateOf("") }
+    var afterLogin by rememberSaveable { mutableStateOf("") }
+    val ready = library.status==LibraryState.Ready
+    LaunchedEffect(library.status,clearing) {
+        if(clearing) { screen=""; afterLogin="" }
+        else if(ready && afterLogin.isNotEmpty()) { screen=afterLogin; afterLogin="" }
+        else if(library.status==LibraryState.SignedOut) afterLogin=""
     }
+    val open:(String)->Unit = { url ->
+        if(!clearing) when {
+            url==Site.DASHBOARD -> launch(Site.DASHBOARD)
+            url==Student.MINE || StudyRoutes.allowed(url) -> {
+                if(library.status==LibraryState.SignedOut) {
+                    afterLogin=url
+                    launch(Site.DASHBOARD)
+                } else screen=url
+            }
+            else -> launch(url)
+        }
+    }
+    val back:()->Unit = {
+        when {
+            screen.isNotEmpty() -> screen=""
+            detail>=0 -> detail=-1
+            else -> tab=0
+        }
+    }
+    BackHandler(enabled = screen.isNotEmpty() || detail >= 0 || tab != 0,onBack=back)
     Surface(Modifier.fillMaxSize(), color = Backdrop) {
         Column(Modifier.safeDrawingPadding().fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth()) {
                 when {
-                    detail >= 0 -> CoursePage(detail, saved, { detail = -1 }, open, { edit = it })
+                    screen.isNotEmpty() -> StudentDestination(screen,library,sync,open,back)
+                    detail >= 0 -> CoursePage(detail, saved, back, open, { edit = it })
                     tab == 0 -> Home(homeScroll, recent, library, sync, open, toggleLanguage) { detail = it }
-                    tab == 1 -> SavedPage(saved, open, { edit = it }) { tab = 0 }
-                    else -> Settings(clearing, toggleLanguage, open, clear)
+                    tab == 1 -> BookShelf(library,open,sync)
+                    tab == 2 -> SavedPage(saved, open, { edit = it }) { tab = 0 }
+                    else -> Settings(ready, clearing, toggleLanguage, open, clear)
                 }
             }
-            if (detail < 0) BottomBar(tab) { tab = it }
+            if (detail < 0 && screen.isEmpty()) BottomBar(tab) { tab = it }
         }
         edit?.let { page ->
             EditPage(page, saved.any { it.link == page.link }, { edit = null }) { updated, remove ->
@@ -138,8 +161,8 @@ private fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library: 
 
 @Composable
 private fun BottomBar(selectedTab: Int, select: (Int) -> Unit) {
-    val names = listOf(tr("হোম","Home"), tr("সংরক্ষিত","Saved"), tr("সেটিংস","Settings"))
-    val icons = listOf(Glyph.HOME, Glyph.SAVE, Glyph.GEAR)
+    val names = listOf(tr("হোম","Home"), tr("বই","Library"), tr("সংরক্ষিত","Saved"), tr("সেটিংস","Settings"))
+    val icons = listOf(Glyph.HOME, Glyph.BOOK, Glyph.SAVE, Glyph.GEAR)
     Column(Modifier.background(Paper)) {
         HorizontalDivider(color = Line)
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -176,9 +199,13 @@ private fun Home(scroll: LazyListState, recent: Page?, library: Library, sync: (
                     }
                 }
             }
+            if(library.status==LibraryState.Ready || library.courses.isNotEmpty()) {
+                DashboardLinks(library,open)
+            }
             if (library.courses.isNotEmpty()) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Label(tr("আমার কোর্স","My courses"),20,FontWeight.Bold,modifier=Modifier.weight(1f))
+                    TextButton(onClick={open(Student.MINE)}) { Label(tr("সব দেখুন","See all"),14,FontWeight.SemiBold,Pine) }
                     IconAction(Glyph.REFRESH,tr("হালনাগাদ","Refresh"),onClick=sync)
                 }
                 library.courses.forEach { item ->
@@ -235,7 +262,7 @@ private fun Home(scroll: LazyListState, recent: Page?, library: Library, sync: (
         }
         item {
             Row(Modifier.fillMaxWidth().padding(top = 6.dp),horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf(Glyph.QUIZ to tr("কুইজ ↗","Quiz ↗"), Glyph.BOOK to tr("বই ↗","Books ↗")).forEachIndexed { i,pair ->
+                listOf(Glyph.QUIZ to tr("ফ্রি কুইজ ↗","Practice ↗"), Glyph.BOOK to tr("বই ↗","Books ↗")).forEachIndexed { i,pair ->
                     Row(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Soft)
                         .clickable { open(if (i == 0) Site.QUIZ else Site.BOOKS) }.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -293,6 +320,10 @@ fun EnrolledCard(item:Enrollment,open:()->Unit) {
                 }
             }
             Spacer(Modifier.height(27.dp))
+            if(item.lastStudy.isNotBlank()) {
+                Label(tr("সর্বশেষ পড়েছেন · ","Last studied · ")+item.lastStudy,12,color=Color(0xFFD2EDE0),
+                    modifier=Modifier.padding(bottom=8.dp))
+            }
             if(item.next.isNotBlank()) {
                 Label(tr("পরের ক্লাস","Up next"),12,FontWeight.SemiBold,Gold)
                 Label(item.next,16,FontWeight.SemiBold,Color.White,Modifier.padding(top=5.dp,bottom=13.dp),2)

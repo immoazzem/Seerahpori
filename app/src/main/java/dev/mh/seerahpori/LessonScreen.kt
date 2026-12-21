@@ -86,7 +86,8 @@ private fun VideoTile(media:View?,panel:Panel,retry:()->Unit,action:(MediaAction
 @Composable
 fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:Panel,p:Playback,
                  resumeAt:Int,saved:Page?,close:()->Unit,select:(String)->Unit,retry:()->Unit,
-                 action:(MediaAction)->Unit,save:(Page,Boolean)->Unit) {
+                 action:(MediaAction)->Unit,save:(Page,Boolean)->Unit,
+                 resources:List<StudyDocument> = emptyList(), signIn:()->Unit={}) {
     val english=Lang.current
     val pos=book?.at(link) ?: -1
     val active=book?.all?.getOrNull(pos)
@@ -126,7 +127,8 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
                 if(!searching) {
                     Column(Modifier.fillMaxWidth().background(Paper).padding(horizontal=17.dp,vertical=10.dp)) {
                         if(active!=null) {
-                            Label(tr("ক্লাস "+(pos+1).bangla()+" / "+book.all.size.bangla(),"Lesson "+(pos+1)+" of "+book.all.size),
+                            Label(if(Student.preview(link)!=null) tr("ফ্রি ক্লাস "+active.number.bengaliDigits(),"Free lesson "+active.number.western())
+                                else tr("ক্লাস "+(pos+1).bangla()+" / "+book.all.size.bangla(),"Lesson "+(pos+1)+" of "+book.all.size),
                                 12,FontWeight.SemiBold,Pine)
                         }
                         Label(name,18,FontWeight.Bold,modifier=Modifier.padding(top=2.dp),lines=2)
@@ -165,6 +167,9 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
                         Row(Modifier.fillMaxWidth().padding(start=16.dp,end=8.dp,top=4.dp),
                             verticalAlignment=Alignment.CenterVertically) {
                             Label(tr("পাঠ্যসূচি","Curriculum"),18,FontWeight.Bold,modifier=Modifier.weight(1f))
+                            if(resources.isNotEmpty()) key(link) {
+                                ResourcesButton(resources,{ action(MediaAction.Pause) },signIn)
+                            }
                             TextButton(onClick={searching=true;action(MediaAction.Pause)},modifier=Modifier.testTag("search-lessons")) {
                                 Mark(Glyph.SEARCH,Pine,18)
                                 Label(tr(" খুঁজুন"," Search"),14,FontWeight.SemiBold,Pine)
@@ -257,7 +262,7 @@ private fun CourseOutline(book:Syllabus,current:String,chapter:Int,filter:String
                     Column(Modifier.weight(1f).padding(start=11.dp)) {
                         val n=tr(row.number,row.number.western())
                         val status=when {selected->tr("চলছে","Current");row.done->tr("সম্পন্ন","Completed");else->""}
-                        Label(listOf(n,status).filter{it.isNotEmpty()}.joinToString("  ·  "),12,FontWeight.Medium,if(selected)Gold else Muted)
+                        Label(listOf(n,status,if(row.homework) tr("হোমওয়ার্ক","Homework") else "").filter{it.isNotEmpty()}.joinToString("  ·  "),12,FontWeight.Medium,if(selected)Gold else Muted)
                         Label(row.name,15,FontWeight.Medium,if(selected)Color.White else Ink,lines=3)
                     }
                 }

@@ -30,6 +30,7 @@ class ClassroomActivity : ComponentActivity() {
     private var selected by mutableStateOf("")
     private var panel by mutableStateOf(Panel.Loading)
     private var syllabus by mutableStateOf<Syllabus?>(null)
+    private var resources by mutableStateOf<List<StudyDocument>>(emptyList())
     private var listError by mutableStateOf(false)
     private var player by mutableStateOf<WebView?>(null)
     private var nativeSource:LessonVideo?=null
@@ -69,7 +70,7 @@ class ClassroomActivity : ComponentActivity() {
                 ::command,{ item,remove ->
                     if(remove) store.remove(item.link) else store.save(item)
                     saved=store.all().find { it.link==selected }
-                })
+                },resources,{login.launch(Intent(this,LoginActivity::class.java))})
         } }
     }
     override fun onSaveInstanceState(outState:Bundle) {
@@ -96,6 +97,7 @@ class ClassroomActivity : ComponentActivity() {
         val old=player
         player=null
         old?.let { destroyPlayer(it) }
+        if(link!=selected || !embedded) resources=emptyList()
         selected=link
         saved=store.all().find { it.link==link }
         playback=Playback()
@@ -113,7 +115,9 @@ class ClassroomActivity : ComponentActivity() {
                     val doc=Student.fetch(link)
                     if(doc.selectFirst("#login-page-title-contact,#login-page-title")!=null) throw SignInNeeded()
                     val book=if(Student.lesson(link)!=null) runCatching { Student.outline(doc,link) }.getOrNull() else null
-                    book to LessonVideo.from(doc,link)
+                    val docs=if(book!=null) runCatching { StudyDocuments.resources(doc) }.getOrDefault(emptyList())
+                        else emptyList()
+                    Triple(book,LessonVideo.from(doc,link),docs)
                 }
             }
             if(round!=serial) return@launch
@@ -122,6 +126,7 @@ class ClassroomActivity : ComponentActivity() {
                 return@launch
             }
             result.getOrNull()?.first?.let { syllabus=it }
+            resources=result.getOrNull()?.third.orEmpty()
             val source=result.getOrNull()?.second
             if(source!=null) {
                 nativeSource=source

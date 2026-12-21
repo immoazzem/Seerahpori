@@ -38,7 +38,7 @@ fun CoursePage(index: Int, saved: List<Page>, close: () -> Unit, open: (String) 
                     }
                 }
                 Spacer(Modifier.height(20.dp))
-                Action(tr("আমার কোর্স খুলুন","Open my courses"),Modifier.fillMaxWidth()) { open(Site.DASHBOARD) }
+                Action(tr("আমার কোর্স খুলুন","Open my courses"),Modifier.fillMaxWidth()) { open(Student.MINE) }
                 Spacer(Modifier.height(9.dp))
                 Label(tr("কোর্স কেনা থাকলে লগইন করে সব ক্লাস দেখুন।",
                     "Sign in to see all the lessons in your course."),14,color = Muted)
@@ -60,7 +60,7 @@ fun CoursePage(index: Int, saved: List<Page>, close: () -> Unit, open: (String) 
                         }
                         Spacer(Modifier.width(13.dp))
                         Column {
-                            Label(tr("ক্লাস "+(i+1).bangla(),"Lesson "+(i+1)),12,FontWeight.Medium,Muted)
+                            Label(tr("ক্লাস "+s.number.bengaliDigits(),"Lesson "+s.number),12,FontWeight.Medium,Muted)
                             Spacer(Modifier.height(2.dp))
                             Label(name,16,FontWeight.SemiBold)
                         }
@@ -95,7 +95,10 @@ fun RowItem(icon: Glyph, title: String, info: String? = null, action: () -> Unit
 @Composable
 fun SavedPage(saved: List<Page>, open: (String) -> Unit, edit: (Page) -> Unit, explore: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Label(tr("সংরক্ষিত পাঠ","Saved lessons"),25,FontWeight.Bold) }
+        item {
+            Label(tr("সংরক্ষিত পাঠ","Saved lessons"),25,FontWeight.Bold)
+            Label(tr("এই ফোনে সংরক্ষিত। লগআউটের পরেও দেখা যাবে।","Saved on this phone. Visible even after sign-out."),13,color=Muted)
+        }
         if (saved.isEmpty()) item {
             Spacer(Modifier.height(46.dp))
             Column(Modifier.fillMaxWidth().background(Paper,RoundedCornerShape(25.dp)).padding(24.dp),
@@ -178,12 +181,12 @@ fun EditPage(page: Page, existing: Boolean, close: () -> Unit, commit: (Page, Bo
 }
 
 @Composable
-fun Settings(clearing: Boolean, toggle: () -> Unit, open: (String) -> Unit, clear: () -> Unit) {
+fun Settings(signedIn: Boolean, clearing: Boolean, toggle: () -> Unit, open: (String) -> Unit, clear: () -> Unit) {
     var confirm by rememberSaveable { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(),contentPadding = PaddingValues(20.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Label(tr("সেটিংস","Settings"),25,FontWeight.Bold) }
         item { RowItem(Glyph.GLOBE,tr("অ্যাপের ভাষা","App language"),tr("Switch to English","বাংলা ব্যবহার করুন"),toggle) }
-        item { RowItem(Glyph.LOCK,tr("আমার অ্যাকাউন্ট","My account"),tr("মোবাইল নম্বর বা ইমেইল দিয়ে লগইন করুন","Sign in with your phone or email")) { open(Site.DASHBOARD) } }
+        item { RowItem(Glyph.LOCK,tr("আমার অ্যাকাউন্ট","My account"),if(signedIn) tr("প্রোফাইল ও লগইন তথ্য","Profile and sign-in details") else tr("মোবাইল নম্বর বা ইমেইল দিয়ে লগইন করুন","Sign in with your phone or email")) { open(StudyRoutes.PROFILE) } }
         item { RowItem(Glyph.EXIT,if (clearing) tr("মুছে ফেলা হচ্ছে…","Clearing…") else tr("সেশন মুছুন","Clear session"),
             tr("এই অ্যাপ থেকে লগআউট করুন","Sign out on this device")) { if (!clearing) confirm = true } }
         item { Spacer(Modifier.height(6.dp)); Label(tr("গোপনীয়তা","Privacy"),19,FontWeight.Bold) }
@@ -191,7 +194,7 @@ fun Settings(clearing: Boolean, toggle: () -> Unit, open: (String) -> Unit, clea
             "This is an unofficial study app for personal use. Course navigation runs on your phone. Seerahpori provides the sign-in form. Bunny Stream delivers videos. Bookmarks, notes and playback positions stay on this phone. Android playback may not update course completion on the site. Links marked ↗ open externally."),15,color = Muted) }
         item { RowItem(Glyph.LINK,tr("সীরাহ পড়ির গোপনীয়তা নীতি","Seerahpori privacy policy")) { open(Site.POLICY) } }
         item { RowItem(Glyph.BOOK,tr("ব্যবহারের শর্তাবলি","Terms of use")) { open(Site.TERMS) } }
-        item { Label("Seerahpori Study  ·  0.3.0",13,FontWeight.Medium,Muted,Modifier.padding(vertical = 10.dp)) }
+        item { Label("Seerahpori Study  ·  0.4.0",13,FontWeight.Medium,Muted,Modifier.padding(vertical = 10.dp)) }
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },containerColor = Paper,
         title = { Label(tr("সেশন মুছবেন?","Clear session?"),20,FontWeight.Bold) },

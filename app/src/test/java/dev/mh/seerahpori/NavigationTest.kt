@@ -68,4 +68,30 @@ class NavigationTest {
         ui.onNodeWithText("Saved").performClick()
         ui.onNodeWithText("Return to this page").assertIsDisplayed()
     }
+
+    @Test fun guestCanReachTheLibraryAndSeeWhatNeedsLogin() {
+        ui.onNodeWithText("EN").performClick()
+        ui.onNodeWithText("Library").performClick()
+        ui.onNodeWithTag("book-library").assertExists()
+        ui.waitForIdle()
+        ui.onNodeWithText("Sign in to continue").assertExists()
+        ui.onNodeWithText("Sign in").performClick()
+        ui.runOnIdle {
+            Assert.assertEquals(LoginActivity::class.java.name, shadowOf(ui.activity).nextStartedActivity.component?.className)
+        }
+    }
+    @Test fun clearingSessionKeepsTheLocalNoteAndWarning() {
+        ui.onNodeWithText("EN").performClick()
+        ui.onNodeWithTag("course-0").performClick()
+        ui.onAllNodesWithContentDescription("Save").onFirst().performClick()
+        ui.onNodeWithTag("notes").performTextInput("Local note")
+        ui.onNodeWithText("Save").performClick()
+        ui.onNodeWithContentDescription("Back").performClick()
+        ui.onNodeWithText("Settings").performClick()
+        ui.onNodeWithText("Clear session").performClick()
+        ui.onNodeWithText("Clear").performClick()
+        ui.onNodeWithText("Saved").performClick()
+        ui.onNodeWithText("Local note").assertIsDisplayed()
+        ui.onNodeWithText("Visible even after sign-out",substring=true).assertIsDisplayed()
+    }
 }

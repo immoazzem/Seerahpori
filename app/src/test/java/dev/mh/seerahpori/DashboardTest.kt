@@ -1,0 +1,170 @@
+package dev.mh.seerahpori
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
+import java.io.File
+import org.junit.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk=[35],qualifiers="en-rUS-w412dp-h892dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class DashboardTest {
+    @get:Rule val ui=createAndroidComposeRule<ComponentActivity>()
+    private fun capture(name:String) {
+        ui.waitForIdle()
+        ui.runOnIdle {
+            val view=ui.activity.window.decorView
+            val bitmap=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bitmap))
+            val file=File("build/reports/screenshots",name+".png")
+            file.parentFile?.mkdirs()
+            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
+            bitmap.recycle()
+        }
+    }
+    private val primary=Enrollment("Seerah from basics to advanced",fakeFirst,"Life in Makkah",7,62,"21 December")
+    private val other=Enrollment("Quran studies",Site.ROOT+"/learn/course-b/unit-2","",55,55)
+    private val launches=mutableListOf<String>()
+    private fun render(vararg items:Enrollment) {
+        ui.setContent {
+            StudyTheme(true) {
+                Shell(emptyList(),null,false,Library(LibraryState.Ready,items.toList()),{},{launches.add(it)},{},{_,_->},{})
+            }
+        }
+    }
+    private fun tap(label:String)=ui.onNodeWithText(label).performClick()
+
+    @Test fun profileNeverStartsFirstEnrollment() {
+        render(primary,other)
+        tap("Settings")
+        tap("My account")
+        ui.onNodeWithText("My account").assertExists()
+        ui.runOnIdle { Assert.assertTrue(launches.isEmpty()) }
+    }
+
+    @Test fun emptyAccountMayStillHaveBooks() {
+        render()
+        ui.onNodeWithText("No enrolled courses found").assertExists()
+        tap("Settings")
+        tap("My account")
+        ui.onNodeWithText("My account").assertExists()
+        ui.runOnIdle { Assert.assertTrue(launches.isEmpty()) }
+    }
+
+    @Test fun secondGuideLeadsToCourseListThenSelectedEnrollment() {
+        render(primary,other)
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("course-1"))
+        ui.onNodeWithTag("course-1").performClick()
+        tap("Open my courses")
+        ui.onNodeWithTag("course-list").assertExists()
+        ui.runOnIdle { Assert.assertTrue(launches.isEmpty()) }
+        tap("Completed · 1")
+        ui.onNodeWithText(primary.name).assertDoesNotExist()
+        ui.onNodeWithTag("enrolled-course").performClick()
+        ui.runOnIdle { Assert.assertEquals(listOf(other.resume),launches) }
+    }
+
+    @Test fun profileIsMaskedUntilRequested() {
+        val field=ProfileField("Email","student@example.invalid",true)
+        ui.setContent { StudyTheme(true) { ProfilePage(Profile("Sample student","",listOf(field),""),Library()) {} } }
+        ui.onNodeWithText(field.value).assertDoesNotExist()
+        tap("Show details")
+        ui.onNodeWithText(field.value).assertIsDisplayed()
+        tap("Hide details")
+        ui.onNodeWithText(field.value).assertDoesNotExist()
+    }
+
+    @Test fun signedInHomeKeepsContinue() {
+        render(primary)
+        capture("Dashboard")
+        ui.onNodeWithTag("enrolled-course").performClick()
+        ui.runOnIdle {Assert.assertEquals(listOf(primary.resume),launches)}
+    }
+
+    @Test fun bookSearchChecksTitleAuthorAndSource() {
+        val shelf=listOf(
+            StudyBook(StudyRoutes.SHELF+"/one","মক্কার ইতিহাস","লেখক এক","Seerah"),
+            StudyBook(StudyRoutes.SHELF+"/two","Reading Arabic","Sample tutor","Quran studies"),
+            StudyBook(StudyRoutes.SHELF+"/three","A journey to Madinah","Example author","Seerah"))
+        ui.setContent {
+            var query by remember { mutableStateOf("") }
+            StudyTheme(true) { Surface(color=Backdrop) {
+                Column {
+                    Label("My books",24,modifier=Modifier.padding(18.dp))
+                    BookList(shelf,query,{query=it},{},{})
+                }
+            } }
+        }
+        capture("Library")
+        val input=ui.onNodeWithTag("book-search")
+        input.performTextInput("tutor")
+        ui.onNodeWithText("Reading Arabic").assertExists()
+        ui.onNodeWithText("A journey to Madinah").assertDoesNotExist()
+        input.performTextReplacement("Madinah")
+        ui.onNodeWithText("A journey to Madinah").assertExists()
+        input.performTextReplacement("Seerah")
+        ui.onNodeWithText("Reading Arabic").assertDoesNotExist()
+        input.performTextReplacement("unknown")
+        ui.onNodeWithText("No matching books").assertExists()
+    }
+
+    @Test fun quizOpensMatchingClassAndNoSubmission() {
+        val entry=QuizRow("Example quiz","৩.১",fakeFirst,"")
+        val group=QuizGroup("Seerah",listOf("Score" to "9/10"),listOf(entry),StudyRoutes.RANKS)
+        ui.setContent { StudyTheme(true) { CourseQuizzes(listOf(group),{launches.add(it)},{}) } }
+        ui.onNodeWithText("Example quiz",substring=true).performClick()
+        ui.runOnIdle {Assert.assertEquals(listOf(fakeFirst),launches)}
+    }
+
+    @Test fun filesPausePlayerAndPreserveSelectedClass() {
+        var paused=false
+        val book=testBook()
+        val doc=StudyDocument("Sample lesson","https://drive.google.com/file/d/sample/view",null)
+        ui.setContent { StudyTheme(true) {
+            LessonScreen(fakeFirst,book,false,null,Panel.Ready,Playback(),0,null,
+                {},{launches.add(it)},{},{paused=it==MediaAction.Pause},{_,_->},listOf(doc,doc.copy(title="Map")))
+        } }
+        ui.onNodeWithTag("lesson-resources").performClick()
+        ui.onNodeWithText("Sample lesson").assertExists()
+        ui.onNodeWithText("Map").assertExists()
+        tap("Close")
+        ui.onNodeWithText("Lesson 1 of 62").assertExists()
+        ui.runOnIdle {Assert.assertTrue(paused);Assert.assertTrue(launches.isEmpty())}
+    }
+
+    @Test fun rendersLocalPdfAndCleansTemporaryFile() {
+        val pdf=android.graphics.pdf.PdfDocument()
+        repeat(2) { i ->
+            val page=pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(200,300,i+1).create())
+            page.canvas.drawColor(if(i==0) android.graphics.Color.RED else android.graphics.Color.BLUE)
+            pdf.finishPage(page)
+        }
+        val bytes=java.io.ByteArrayOutputStream().also { pdf.writeTo(it) }.toByteArray()
+        pdf.close()
+        val context=ui.activity
+        val before=context.cacheDir.listFiles().orEmpty().map { it.name }.toSet()
+        StudyPdf.fromStream(context) { it.write(bytes) }.use { reader ->
+            Assert.assertEquals(2,reader.count)
+            val image=reader.page(1)
+            Assert.assertEquals(2200,image.height)
+            Assert.assertTrue(android.graphics.Color.blue(image.getPixel(200,200))>200)
+            val out=java.io.ByteArrayOutputStream()
+            reader.export(out) { false }
+            Assert.assertArrayEquals(bytes,out.toByteArray())
+            Assert.assertTrue(context.cacheDir.listFiles().orEmpty().none { it.name.startsWith("study-") && it.name !in before })
+            image.recycle()
+        }
+    }
+}
