@@ -67,6 +67,7 @@ class DashboardTest {
         render(primary,other)
         ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("course-1"))
         ui.onNodeWithTag("course-1").performClick()
+        ui.onNodeWithText("Sign in to see all the lessons in your course.").assertDoesNotExist()
         tap("Open my courses")
         ui.onNodeWithTag("course-list").assertExists()
         ui.runOnIdle { Assert.assertTrue(launches.isEmpty()) }
@@ -144,27 +145,29 @@ class DashboardTest {
         ui.runOnIdle {Assert.assertTrue(paused);Assert.assertTrue(launches.isEmpty())}
     }
 
-    @Test fun rendersLocalPdfAndCleansTemporaryFile() {
-        val pdf=android.graphics.pdf.PdfDocument()
-        repeat(2) { i ->
-            val page=pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(200,300,i+1).create())
-            page.canvas.drawColor(if(i==0) android.graphics.Color.RED else android.graphics.Color.BLUE)
-            pdf.finishPage(page)
-        }
-        val bytes=java.io.ByteArrayOutputStream().also { pdf.writeTo(it) }.toByteArray()
-        pdf.close()
+    @Test fun interruptedPdfTransferLeavesNoReadableFile() {
         val context=ui.activity
-        val before=context.cacheDir.listFiles().orEmpty().map { it.name }.toSet()
-        StudyPdf.fromStream(context) { it.write(bytes) }.use { reader ->
-            Assert.assertEquals(2,reader.count)
-            val image=reader.page(1)
-            Assert.assertEquals(2200,image.height)
-            Assert.assertTrue(android.graphics.Color.blue(image.getPixel(200,200))>200)
-            val out=java.io.ByteArrayOutputStream()
-            reader.export(out) { false }
-            Assert.assertArrayEquals(bytes,out.toByteArray())
-            Assert.assertTrue(context.cacheDir.listFiles().orEmpty().none { it.name.startsWith("study-") && it.name !in before })
-            image.recycle()
+        fun documents()=context.cacheDir.listFiles().orEmpty().filter { it.name.startsWith("study-") }.toSet()
+        val before=documents()
+        var started=false
+        Assert.assertThrows(java.io.InterruptedIOException::class.java) {
+            StudyPdf.fromStream(context) { out ->
+                started=true
+                out.write("%PDF-1.4".toByteArray())
+                Assert.assertEquals(before,documents())
+                throw java.io.InterruptedIOException()
+            }
         }
+        Assert.assertTrue(started)
+        Assert.assertEquals(before,documents())
+    }
+
+    @Test fun viewOnlyFileOffersDriveWithoutSavingOrPrinting() {
+        val sample=StudyDocument("Sample lesson","https://drive.google.com/file/d/sample/view",null)
+        ui.setContent { StudyTheme(true) { DocumentDialog(sample.title,{sample},{},{}) } }
+        ui.waitUntil(10000) { ui.onAllNodesWithText("Open in Drive ↗").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Open in Drive ↗").assertIsDisplayed()
+        ui.onNodeWithText("Save PDF",substring=true).assertDoesNotExist()
+        ui.onNodeWithText("Print").assertDoesNotExist()
     }
 }

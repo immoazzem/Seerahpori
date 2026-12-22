@@ -69,7 +69,12 @@ class MainActivity : ComponentActivity() {
         when {
             Student.isMedia(link) -> startActivity(Intent(this,ClassroomActivity::class.java)
                 .putExtra(ClassroomActivity.URL,link))
-            Student.isLibrary(link) -> startActivity(Intent(this,LoginActivity::class.java))
+            Student.isLibrary(link) -> {
+                // Drop stale private data and reload the active screen after re-authentication.
+                job?.cancel()
+                library=Library()
+                startActivity(Intent(this,LoginActivity::class.java))
+            }
             link in listOf(Site.BOOKS,Site.QUIZ,Site.POLICY,Site.TERMS,Site.CATALOG) || courses.any { it.url==link } ->
                 openOutside(link,english)
             else -> Unit
@@ -141,7 +146,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
             Box(Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth()) {
                 when {
                     screen.isNotEmpty() -> StudentDestination(screen,library,sync,open,back)
-                    detail >= 0 -> CoursePage(detail, saved, back, open, { edit = it })
+                    detail >= 0 -> CoursePage(detail, saved, ready, back, open) { edit = it }
                     tab == 0 -> Home(homeScroll, recent, library, sync, open, toggleLanguage) { detail = it }
                     tab == 1 -> BookShelf(library,open,sync)
                     tab == 2 -> SavedPage(saved, open, { edit = it }) { tab = 0 }

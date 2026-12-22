@@ -170,7 +170,7 @@ private fun ReaderPages(pdf:StudyPdf,fullscreen:Boolean,toggle:()->Unit) {
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xff18231f)).clipToBounds()
             .onSizeChanged { size=it;zoomTo(1f) }
-            .pointerInput(page) { detectTapGestures(onDoubleTap={zoomTo(if(scale>1f) 1f else 2f)},onTap={if(fullscreen) toggle()}) }
+            .pointerInput(page,fullscreen) { detectTapGestures(onDoubleTap={zoomTo(if(scale>1f) 1f else 2f)},onTap={if(fullscreen) toggle()}) }
             .pointerInput(page,pdf) {
                 var drag=0f
                 detectTransformGestures { _,pan,zoom,_ ->

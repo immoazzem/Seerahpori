@@ -14,7 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun CoursePage(index: Int, saved: List<Page>, close: () -> Unit, open: (String) -> Unit, edit: (Page) -> Unit) {
+fun CoursePage(index: Int, saved: List<Page>, signedIn: Boolean, close: () -> Unit, open: (String) -> Unit, edit: (Page) -> Unit) {
     val course = courses[index]
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp,vertical = 4.dp),
@@ -39,9 +39,11 @@ fun CoursePage(index: Int, saved: List<Page>, close: () -> Unit, open: (String) 
                 }
                 Spacer(Modifier.height(20.dp))
                 Action(tr("আমার কোর্স খুলুন","Open my courses"),Modifier.fillMaxWidth()) { open(Student.MINE) }
-                Spacer(Modifier.height(9.dp))
-                Label(tr("কোর্স কেনা থাকলে লগইন করে সব ক্লাস দেখুন।",
-                    "Sign in to see all the lessons in your course."),14,color = Muted)
+                if (!signedIn) {
+                    Spacer(Modifier.height(9.dp))
+                    Label(tr("কোর্স কেনা থাকলে লগইন করে সব ক্লাস দেখুন।",
+                        "Sign in to see all the lessons in your course."),14,color = Muted)
+                }
                 Spacer(Modifier.height(25.dp))
                 Label(tr("ফ্রি ক্লাস","Free lessons"),20,FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))

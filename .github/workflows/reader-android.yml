@@ -1,0 +1,49 @@
+name: Android PDF reader
+on:
+  push:
+    branches: [study/native-library-0.4]
+    paths:
+      - '.github/workflows/reader-android.yml'
+      - 'app/src/androidTest/**'
+      - 'app/src/main/java/dev/mh/seerahpori/StudyPdf.kt'
+      - 'app/build.gradle'
+
+permissions:
+  contents: read
+
+jobs:
+  reader:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up API 35 and compile the test APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "platforms;android-36" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+          avdmanager create avd --name reader --package "system-images;android-35;google_apis;x86_64" --force <<<no
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Render an offline two-page document and verify the export
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          if [[ ! -w /dev/kvm ]]; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+          adb start-server
+          emulator -avd reader -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          if ! timeout 300 bash -c 'adb wait-for-device; until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'; then
+            tail -60 "$RUNNER_TEMP/emulator.log"
+            exit 1
+          fi
+          ./gradlew :app:connectedDebugAndroidTest
+          grep -R -q 'rendersLocalPdfAndCleansTemporaryFile' app/build/outputs/androidTest-results/connected
