@@ -1,4 +1,4 @@
-name: Android PDF reader
+name: Android update, reader and preview
 on:
   push:
     branches: [study/native-library-0.4]
@@ -19,6 +19,12 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Get the 0.3.0 source for the upgrade check
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: 15b4894f44e56408354b36bae1839146b2f179a9
+          path: .baseline
+          persist-credentials: false
       - name: Set up API 35 and compile the test APK
         shell: bash
         run: |
@@ -28,7 +34,8 @@ jobs:
           sdkmanager "platforms;android-36" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
           avdmanager create avd --name reader --package "system-images;android-35;google_apis;x86_64" --force <<<no
           ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
-      - name: Render an offline two-page document and verify the export
+          (cd .baseline && ./gradlew :app:assembleDebug)
+      - name: Verify the upgrade, PDF rendering, export and a public preview
         shell: bash
         run: |
           set -euo pipefail
@@ -45,5 +52,21 @@ jobs:
             tail -60 "$RUNNER_TEMP/emulator.log"
             exit 1
           fi
-          ./gradlew :app:connectedDebugAndroidTest
-          grep -R -q 'rendersLocalPdfAndCleansTemporaryFile' app/build/outputs/androidTest-results/connected
+          package=dev.mh.seerahpori
+          function runCheck() {
+            local className=$1
+            shift
+            adb shell am instrument -w -e class "$package.$className" "$@" \
+              "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee "$RUNNER_TEMP/android-result.log"
+            grep -q 'INSTRUMENTATION_STATUS_CODE: 0' "$RUNNER_TEMP/android-result.log"
+            grep -Eq 'OK \(1 tests?\)' "$RUNNER_TEMP/android-result.log"
+          }
+          adb install -t .baseline/app/build/outputs/apk/debug/app-debug.apk
+          adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          runCheck UpgradeDeviceTest -e upgradePhase seed
+          adb install -r -t app/build/outputs/apk/debug/app-debug.apk
+          runCheck UpgradeDeviceTest -e upgradePhase verify
+          runCheck ReaderDeviceTest
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          runCheck PreviewPlaybackTest -e publicPreview yes
