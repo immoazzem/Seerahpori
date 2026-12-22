@@ -32,7 +32,6 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager "platforms;android-36" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
-          avdmanager create avd --name reader --package "system-images;android-35;google_apis;x86_64" --force <<<no
           ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
           (cd .baseline && ./gradlew :app:assembleDebug)
       - name: Verify the upgrade, PDF rendering, export and a public preview
@@ -40,18 +39,35 @@ jobs:
         run: |
           set -euo pipefail
           export JAVA_HOME="$JAVA_HOME_21_X64"
-          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --name reader --device pixel_6 --force \
+            --path "$ANDROID_AVD_HOME/reader.avd" --package "system-images;android-35;google_apis;x86_64" <<<no
+          test -s "$ANDROID_AVD_HOME/reader.avd/config.ini"
+          if [[ ! -s "$ANDROID_AVD_HOME/reader.ini" ]]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/reader.avd" > "$ANDROID_AVD_HOME/reader.ini"
+          fi
+          emulator -list-avds | grep -x reader
           if [[ ! -w /dev/kvm ]]; then
             sudo chgrp "$(id -gn)" /dev/kvm
             sudo chmod g+rw /dev/kvm
           fi
           adb start-server
-          emulator -avd reader -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator -avd reader -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -cores 2 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator_pid=$!
           trap 'adb emu kill || true' EXIT
-          if ! timeout 300 bash -c 'adb wait-for-device; until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'; then
-            tail -60 "$RUNNER_TEMP/emulator.log"
-            exit 1
-          fi
+          for attempt in {1..120}; do
+            if ! kill -0 "$emulator_pid" 2>/dev/null || [[ "$attempt" == 120 ]]; then
+              tail -60 "$RUNNER_TEMP/emulator.log"
+              exit 1
+            fi
+            if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then
+              break
+            fi
+            sleep 2
+          done
           package=dev.mh.seerahpori
           function runCheck() {
             local className=$1
