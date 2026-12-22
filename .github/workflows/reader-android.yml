@@ -72,7 +72,7 @@ jobs:
           function runCheck() {
             local className=$1
             shift
-            adb shell am instrument -w -e class "$package.$className" "$@" \
+            adb shell am instrument -w -r -e class "$package.$className" "$@" \
               "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee "$RUNNER_TEMP/android-result.log"
             grep -q 'INSTRUMENTATION_STATUS_CODE: 0' "$RUNNER_TEMP/android-result.log"
             grep -Eq 'OK \(1 tests?\)' "$RUNNER_TEMP/android-result.log"
