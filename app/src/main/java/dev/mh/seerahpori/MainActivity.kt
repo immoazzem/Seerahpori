@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
         val link=Student.lesson(url) ?: url
         when {
             Student.isMedia(link) -> startActivity(Intent(this,ClassroomActivity::class.java)
-                .putExtra(ClassroomActivity.URL,link))
+                .putExtra(ClassroomActivity.URL,link).putExtra("openQuiz",url==link+"#quiz"))
             Student.isLibrary(link) -> {
                 // Drop stale private data and reload the active screen after re-authentication.
                 job?.cancel()
@@ -130,6 +130,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                     launch(Site.DASHBOARD)
                 } else screen=url
             }
+            screen==StudyRoutes.QUIZZES && Student.lesson(url)==url -> launch(url+"#quiz")
             else -> launch(url)
         }
     }

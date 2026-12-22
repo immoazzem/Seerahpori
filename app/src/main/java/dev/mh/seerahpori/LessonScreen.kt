@@ -87,13 +87,20 @@ private fun VideoTile(media:View?,panel:Panel,retry:()->Unit,action:(MediaAction
 fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:Panel,p:Playback,
                  resumeAt:Int,saved:Page?,close:()->Unit,select:(String)->Unit,retry:()->Unit,
                  action:(MediaAction)->Unit,save:(Page,Boolean)->Unit,
-                 resources:List<StudyDocument> = emptyList(), signIn:()->Unit={}) {
+                 resources:List<StudyDocument> = emptyList(), signIn:()->Unit={},
+                 tools:List<LessonTool> = emptyList(),openQuiz:Boolean=false,consume:()->Unit={},
+                 refresh:(()->Unit)?=null,updating:Boolean=false,seek:((Int)->Unit)?=null) {
     val english=Lang.current
     val pos=book?.at(link) ?: -1
     val active=book?.all?.getOrNull(pos)
     val chapter=book?.sections?.indexOfFirst { it.lessons.contains(active) } ?: -1
     val course=courses.find { it.slug==Student.slug(link) }
     val name=active?.name ?: localizedTitle(link,english) ?: tr("ক্লাস","Lesson")
+    var activeTool by remember(link) { mutableStateOf<LessonTool?>(null) }
+    fun openTool(tool:LessonTool) { action(MediaAction.Pause);activeTool=tool }
+    LaunchedEffect(link,tools,openQuiz) {
+        if(openQuiz && LessonTool.Quiz in tools) { consume();openTool(LessonTool.Quiz) }
+    }
     var editing by remember(link) { mutableStateOf(false) }
     var filter by rememberSaveable(link) { mutableStateOf("") }
     var searching by rememberSaveable(link) { mutableStateOf(false) }
@@ -146,6 +153,12 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
                                         Label(tr("চালান ","Resume ")+clock(resumeAt),13,FontWeight.Bold,Pine)
                                     }
                                 } else Label(clock(p.seconds)+" / "+clock(p.duration),12,FontWeight.Medium,Muted)
+                                if(p.duration>0 && seek!=null) {
+                                    var drag by remember(link) { mutableStateOf<Float?>(null) }
+                                    Slider(drag ?: p.seconds.coerceIn(0,p.duration).toFloat(),{drag=it},
+                                        valueRange=0f..p.duration.toFloat(),modifier=Modifier.width(140.dp).testTag("seek"),
+                                        onValueChangeFinished={drag?.let { seek(it.toInt()) };drag=null})
+                                }
                                 TextButton(onClick={action(MediaAction.BackTen)},contentPadding=PaddingValues(2.dp)) { Label("−10 s",13,FontWeight.SemiBold,Pine) }
                                 TextButton(onClick={action(MediaAction.ForwardTen)},contentPadding=PaddingValues(2.dp)) { Label("+10 s",13,FontWeight.SemiBold,Pine) }
                                 TextButton(onClick={action(MediaAction.Speed)},contentPadding=PaddingValues(2.dp)) {
@@ -157,16 +170,29 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
                             val prev=book?.neighbor(link,-1)
                             val next=book?.neighbor(link,1)
                             Move(Modifier.weight(1f).testTag("previous"),prev!=null,false,tr("আগের","Previous")) {prev?.let{select(it.link)}}
-                            Move(Modifier.weight(1f).testTag("take-note"),true,false,tr("নোট","Notes")) {edit()}
+                            Move(Modifier.weight(1f).testTag("take-note"),true,false,if(tools.isEmpty()) tr("নোট","Notes") else tr("ফোনের নোট","Device note")) {edit()}
                             Move(Modifier.weight(1f).testTag("next"),next!=null,true,tr("পরের","Next")) {next?.let{select(it.link)}}
                         }
+                        if(tools.isNotEmpty()) ToolStrip(tools,::openTool)
                     }
                 }
                 if(book!=null) {
                     if(!searching) {
                         Row(Modifier.fillMaxWidth().padding(start=16.dp,end=8.dp,top=4.dp),
                             verticalAlignment=Alignment.CenterVertically) {
-                            Label(tr("পাঠ্যসূচি","Curriculum"),18,FontWeight.Bold,modifier=Modifier.weight(1f))
+                            if(refresh!=null && Student.lesson(link)!=null) {
+                                val done=book.all.count {it.done}
+                                Row(Modifier.weight(1f).testTag("refresh-progress").clickable(enabled=!updating,onClick=refresh),
+                                    verticalAlignment=Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f,fill=false).padding(end=6.dp)) {
+                                        Label(tr("পাঠ্যসূচি","Curriculum"),16,FontWeight.Bold,lines=1)
+                                        Label(tr(done.bangla()+"/"+book.all.size.bangla()+" সম্পন্ন",
+                                            done.toString()+"/"+book.all.size+" complete"),12,color=Muted,lines=1)
+                                    }
+                                    if(updating) CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp)
+                                    else Mark(Glyph.REFRESH,Pine,16)
+                                }
+                            } else Label(tr("পাঠ্যসূচি","Curriculum"),18,FontWeight.Bold,modifier=Modifier.weight(1f))
                             if(resources.isNotEmpty()) key(link) {
                                 ResourcesButton(resources,{ action(MediaAction.Pause) },signIn)
                             }
@@ -207,6 +233,7 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
                     top=if(!side && showPlayer) playerHeight else 0.dp).background(Backdrop),content=content)
             }
         }
+        activeTool?.let { tool -> key(link,tool) { LessonToolDialog(link,name,tool,signIn) {activeTool=null} } }
         if(editing) EditPage(saved ?: Page(link,name),saved!=null,{editing=false}) { item,remove ->
             save(item,remove);editing=false
         }

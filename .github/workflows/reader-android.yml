@@ -1,11 +1,11 @@
-name: Android update, reader and preview
+name: Android update, classroom, reader and preview
 on:
   push:
-    branches: [study/native-library-0.4]
+    branches: [study/lesson-tools-0.5]
     paths:
       - '.github/workflows/reader-android.yml'
       - 'app/src/androidTest/**'
-      - 'app/src/main/java/dev/mh/seerahpori/StudyPdf.kt'
+      - 'app/src/main/**'
       - 'app/build.gradle'
 
 permissions:
@@ -19,10 +19,10 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Get the 0.3.0 source for the upgrade check
+      - name: Get the 0.4.0 source for the upgrade check
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: 15b4894f44e56408354b36bae1839146b2f179a9
+          ref: e527a9a48853f41463f9150d9ce30b03aa72623a
           path: .baseline
           persist-credentials: false
       - name: Set up API 35 and compile the test APK
@@ -34,7 +34,7 @@ jobs:
           sdkmanager "platforms;android-36" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
           ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
           (cd .baseline && ./gradlew :app:assembleDebug)
-      - name: Verify the upgrade, PDF rendering, export and a public preview
+      - name: Verify the upgrade, class tools, PDF rendering, export and a public preview
         shell: bash
         run: |
           set -euo pipefail
@@ -82,6 +82,7 @@ jobs:
           runCheck UpgradeDeviceTest -e upgradePhase seed
           adb install -r -t app/build/outputs/apk/debug/app-debug.apk
           runCheck UpgradeDeviceTest -e upgradePhase verify
+          runCheck LessonToolsDeviceTest
           runCheck ReaderDeviceTest
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard

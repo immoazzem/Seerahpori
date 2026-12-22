@@ -31,6 +31,11 @@ class ClassroomActivity : ComponentActivity() {
     private var panel by mutableStateOf(Panel.Loading)
     private var syllabus by mutableStateOf<Syllabus?>(null)
     private var resources by mutableStateOf<List<StudyDocument>>(emptyList())
+    private var lessonTools by mutableStateOf<List<LessonTool>>(emptyList())
+    private var quizTarget by mutableStateOf<String?>(null)
+    private var updating by mutableStateOf(false)
+    private var refreshJob:Job?=null
+    private var discoverJob:Job?=null
     private var listError by mutableStateOf(false)
     private var player by mutableStateOf<WebView?>(null)
     private var nativeSource:LessonVideo?=null
@@ -62,6 +67,7 @@ class ClassroomActivity : ComponentActivity() {
                 if(fullView!=null) leaveFullscreen() else finish()
             }
         })
+        if(savedInstanceState==null && intent.getBooleanExtra("openQuiz",false)) quizTarget=initial
         select(initial)
         setContent { StudyTheme(store.english) {
             LessonScreen(selected,syllabus,listError,androidVideo?.view ?: player,panel,playback,resumeAt,saved,
@@ -70,7 +76,8 @@ class ClassroomActivity : ComponentActivity() {
                 ::command,{ item,remove ->
                     if(remove) store.remove(item.link) else store.save(item)
                     saved=store.all().find { it.link==selected }
-                },resources,{login.launch(Intent(this,LoginActivity::class.java))})
+                },resources,{login.launch(Intent(this,LoginActivity::class.java))},lessonTools,
+                quizTarget==selected,{quizTarget=null},::refreshProgress,updating,::seek)
         } }
     }
     override fun onSaveInstanceState(outState:Bundle) {
@@ -97,7 +104,14 @@ class ClassroomActivity : ComponentActivity() {
         val old=player
         player=null
         old?.let { destroyPlayer(it) }
-        if(link!=selected || !embedded) resources=emptyList()
+        refreshJob?.cancel()
+        discoverJob?.cancel()
+        updating=false
+        if(link!=selected || !embedded) {
+            resources=emptyList()
+            lessonTools=emptyList()
+        }
+        if(link!=quizTarget) quizTarget=null
         selected=link
         saved=store.all().find { it.link==link }
         playback=Playback()
@@ -117,7 +131,8 @@ class ClassroomActivity : ComponentActivity() {
                     val book=if(Student.lesson(link)!=null) runCatching { Student.outline(doc,link) }.getOrNull() else null
                     val docs=if(book!=null) runCatching { StudyDocuments.resources(doc) }.getOrDefault(emptyList())
                         else emptyList()
-                    Triple(book,LessonVideo.from(doc,link),docs)
+                    val tools=if(book!=null) LessonTool.available(doc) else emptyList()
+                    Triple(book,LessonVideo.from(doc,link),docs to tools)
                 }
             }
             if(round!=serial) return@launch
@@ -126,7 +141,9 @@ class ClassroomActivity : ComponentActivity() {
                 return@launch
             }
             result.getOrNull()?.first?.let { syllabus=it }
-            resources=result.getOrNull()?.third.orEmpty()
+            resources=result.getOrNull()?.third?.first.orEmpty()
+            lessonTools=result.getOrNull()?.third?.second.orEmpty()
+            if(result.getOrNull()?.first!=null) discoverIfNeeded(round,link)
             val source=result.getOrNull()?.second
             if(source!=null) {
                 nativeSource=source
@@ -134,6 +151,53 @@ class ClassroomActivity : ComponentActivity() {
                 listError=syllabus==null
             } else showEmbedded(round,link,retry)
         }
+    }
+
+    private fun discoverIfNeeded(round:Int,link:String) {
+        if(lessonTools.isNotEmpty() || Student.lesson(link)!=link || discoverJob?.isActive==true) return
+        discoverJob=lifecycleScope.launch {
+            val reader=runCatching { ToolSession(this@ClassroomActivity,link,LessonTool.Notes) }.getOrNull()
+                ?: return@launch
+            try {
+                val available=reader.discover()
+                if(round==serial && lessonTools.isEmpty()) lessonTools=available
+            } catch(e:CancellationException) { throw e }
+            catch(_:Exception) { /* Manual progress refresh can try discovery again. */ }
+            finally { reader.close() }
+        }
+    }
+
+    private fun refreshProgress() {
+        if(updating || Student.lesson(selected)!=selected) return
+        val link=selected
+        val round=serial
+        updating=true
+        refreshJob=lifecycleScope.launch {
+            try {
+                val (book,docs,tools)=withContext(Dispatchers.IO) {
+                    val doc=Student.fetch(link)
+                    Triple(Student.outline(doc,link),StudyDocuments.resources(doc),LessonTool.available(doc))
+                }
+                if(round!=serial) return@launch
+                syllabus=book
+                resources=docs
+                lessonTools=tools
+                discoverIfNeeded(round,link)
+            } catch(e:CancellationException) { throw e }
+            catch(_:SignInNeeded) { if(round==serial) login.launch(Intent(this@ClassroomActivity,LoginActivity::class.java)) }
+            catch(_:Exception) {
+                if(round==serial) android.widget.Toast.makeText(this@ClassroomActivity,
+                    if(store.english) "Couldn’t update progress" else "অগ্রগতি হালনাগাদ করা যায়নি",
+                    android.widget.Toast.LENGTH_SHORT).show()
+            } finally { if(round==serial) updating=false }
+        }
+    }
+
+    private fun seek(value:Int) {
+        if(!panel.showing || !playback.connected || playback.duration<=0) return
+        val seconds=value.coerceIn(0,playback.duration)
+        androidVideo?.let { it.seek(seconds);return }
+        player?.evaluateJavascript("window.__studyPanel?.send('setCurrentTime',"+seconds+")",null)
     }
 
     private fun launchNative(at:Int) {
@@ -372,6 +436,7 @@ class ClassroomActivity : ComponentActivity() {
                 if(round==serial && syllabus==null) {
                     syllabus=parsed
                     listError=parsed==null
+                    if(parsed!=null) discoverIfNeeded(round,link)
                     recordVisit()
                 }
             }

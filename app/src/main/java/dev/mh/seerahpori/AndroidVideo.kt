@@ -46,6 +46,10 @@ internal class AndroidVideo(
         )
     }
 
+    fun seek(seconds:Int) {
+        if(!closed && !inAd) view.seekTo((seconds*1000L).coerceIn(0L,view.getDuration().coerceAtLeast(0L)))
+    }
+
     fun control(action:MediaAction,at:Int) {
         if(closed) return
         when(action) {

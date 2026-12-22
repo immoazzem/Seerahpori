@@ -20,7 +20,7 @@ class UpgradeDeviceTest {
         val store=StudyStore(context)
         val item=Page(Site.ROOT+"/learn/example-course/example-class","Study sample","পড়া চালিয়ে যাব")
         if(phase=="seed") {
-            assertEquals("0.3.0",installed)
+            assertEquals("0.4.0",installed)
             assertTrue("Use a clean emulator",pref.all.isEmpty())
             store.english=true
             store.save(item)
@@ -29,7 +29,7 @@ class UpgradeDeviceTest {
             // Wait for the asynchronous preference writes before replacing the APK.
             assertTrue(pref.edit().putBoolean("upgradeTest",true).commit())
         } else {
-            assertEquals("0.4.0",installed)
+            assertEquals("0.5.0",installed)
             assertTrue(pref.getBoolean("upgradeTest",false))
         }
         assertTrue(store.english)
