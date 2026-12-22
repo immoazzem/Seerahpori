@@ -1,10 +1,10 @@
 # Seerahpori Study
 
-An unofficial Android app for [Seerahpori](https://www.seerahpori.com) learners. Open an enrolled course, search the curriculum, pause a class to read its PDF and return to the same player. The Library tab lists the books available to your account.
+An unofficial Android app for [Seerahpori](https://www.seerahpori.com) learners. Watch a class, open its PDF, work through a quiz and return to your place in the lesson. The Library tab lists books available to your account.
 
-**v0.4.0 test build** · Android 8.0+ · বাংলা / English · Kotlin · Jetpack Compose
+**v0.5.0 test build** · Android 8.0+ · বাংলা / English · Kotlin · Jetpack Compose
 
-[Install](#install) · [Start learning](#start-learning) · [Playback and progress](#playback-and-progress) · [Build and test](#build-and-test) · [Verification](docs/Verification.md)
+[Install](#install) · [Start learning](#start-learning) · [Playback and progress](#playback-and-progress) · [Build and test](#build-and-test) · [Website coverage](docs/Parity.md) · [Verification](docs/Verification.md)
 
 <p align="center">
   <a href="docs/Home.png"><img src="docs/Home.png" width="29%" alt="Bangla home screen with sign-in and free courses"></a>
@@ -18,8 +18,8 @@ Screenshots use sample data. See also [English Home](docs/English.png), [course 
 
 You need an internet connection to stream lessons. Free previews work without signing in. Paid lessons require an account enrolled in the course.
 
-- **With a signed APK** — Open `Seerahpori-Study-0.4.0.apk` on your phone. If you received `Seerahpori-Study-0.4.0-install.zip`, extract it in Files or Samsung My Files first.
-- **Updating an existing installation** — Choose **Update** to keep your notes and bookmarks. The signed v0.4.0 build keeps the package and signing certificate from v0.3.0. If Android offers only a fresh install, check your existing app before proceeding. See the [APK and ZIP checksums](docs/Verification.md#release-checks).
+- **With a signed APK** — Open `Seerahpori-Study-0.5.0.apk` on your phone. If you received `Seerahpori-Study-0.5.0-install.zip`, extract it in Files or Samsung My Files first.
+- **Updating an existing installation** — Choose **Update** to keep your notes and bookmarks. The signed v0.5.0 build keeps the package and signing certificate from v0.4.0. If Android offers only a fresh install, check your existing app before proceeding. See the [APK and ZIP checksums](docs/Verification.md#release-checks).
 - **From source** — Follow [Build and test](#build-and-test). GitHub’s **Download ZIP** contains the project source. The install ZIP contains an APK.
 
 ## Start learning
@@ -29,7 +29,7 @@ You need an internet connection to stream lessons. Free previews work without si
 1. On **Home**, choose **My courses** and sign in through Seerahpori’s phone or email verification form. To try the app first, choose a course under **Free lessons**.
 2. Tap **Continue learning** to open the class suggested by Seerahpori. Expand a module in **Curriculum** or use **Search**. For example, `১২` and `12` match the same lesson number.
 3. Tap **Play lesson** or choose **Resume at** when a saved time appears. You can skip ten seconds in either direction, change speed or open full screen.
-4. Use **Notes** to write a reminder or tap the bookmark icon to save a class. Reopen either from **Saved**. Removing a bookmark also deletes its note.
+4. Use **Device note** or **Notes** to write a local reminder or tap the bookmark icon to save a class. Reopen either from **Saved**. Removing a bookmark also deletes its note.
 
 Switch between **EN** and **বাংলা** on Home. The language switch changes the interface. Lessons retain their original audio.
 
@@ -42,13 +42,32 @@ Switch between **EN** and **বাংলা** on Home. The language switch chang
 | Open a lesson PDF | Choose **Files** beside Curriculum on a supported enrolled lesson. Opening the file pauses the lesson. Close the reader and press Play when ready. |
 | Find an owned book | Search **Library** by title, author or course. The website controls which books appear. The public catalog and free-book claims are separate. |
 | Read a PDF | Swipe between pages, tap the page number to jump, or pinch or double-tap to zoom. Tap a fullscreen page to show the controls again. Save to a location you choose when available. Printing requires a print action from the book provider. |
-| Review quiz progress | **Home → Quizzes** lists course quizzes and the reported scores. Search and tap a class to study it. Choose **Leaderboard** to change the period. Graded attempts still happen on Seerahpori. |
+| Review quiz progress | **Home → Quizzes** lists course quizzes and the reported scores. Choose a lesson to open its quiz when available. Choose **Leaderboard** to change the period. |
 
 Course content, dates, profile labels and ranking information can appear in the language supplied by the site. Public practice, enrollment, course details, the bookstore and group invitations open outside the study screens.
 
+## Classroom tools in 0.5.0
+
+**These are test features.** The native controls use the class’s own forms. A confirmed action can change your account or affect a quiz score. Live submissions and grading still need end-to-end verification. Use a test account for trials.
+
+**ক্লাসের টুল** — ভিডিওর নিচে টুলের সারি ডানে-বাঁয়ে সরিয়ে দেখুন। **ফোনের নোট** শুধু এই ফোনে থাকে। **অ্যাকাউন্ট নোট** সীরাহপড়িতে সংরক্ষণের জন্য আলাদা। জমা দেওয়ার ফল নিশ্চিত না হলে আবার পাঠানোর আগে রিফ্রেশ করে দেখুন।
+
+Open an enrolled lesson and swipe the row under Previous and Next. Only the tools offered for that lesson appear. Opening one pauses playback. Close it and press Play to resume.
+
+| Tool | How to use it |
+| --- | --- |
+| **Device note** | Keep a reminder on this phone. It remains separate from your account notes. |
+| **Account notes** | Read private notes and review a draft of up to 5,000 characters before saving it to your account. |
+| **Homework** | Read the prompt and status. Add up to 5,000 characters and an optional link where offered. If the form accepts files, choose one supported photo up to 5 MB or audio file up to 12 MB. Recording requires a compatible recorder app. |
+| **Ask teacher** | Read the thread and review a written question of up to 2,000 characters before sending it. Voice and image questions are still pending. |
+| **Quiz** | Pick an option and navigate the enabled questions. Confirm separately to submit for grading or start another attempt. Seerahpori supplies the result. |
+| **Curriculum** | Tap the completed count to refresh the course outline without reloading the video. |
+
+Drafts are held in memory. Leaving a tool or restarting the app can discard them. If an action cannot be confirmed, check the refreshed list, assignment or result on Seerahpori before trying again. The app does not automatically resend work.
+
 ### What still requires Seerahpori
 
-Use the website for account edits, Google sign-in, server sign-out, account notes, homework, teacher questions and graded quiz submissions. Book claims, orders, checkout, gifts, scholarships, affiliates and booking also remain on the website. Clearing the app session removes cookies on this phone and leaves other sessions alone.
+Use the website for account edits, Google sign-in, server sign-out, public practice, book claims, orders, checkout, gifts, scholarships, affiliates and booking. If a classroom form has changed or a confirmation is missing, verify the outcome there. Clearing the app session removes cookies on this phone and leaves other sessions alone.
 
 ## Playback and progress
 
@@ -72,7 +91,7 @@ Use the website for account edits, Google sign-in, server sign-out, account note
 ## Privacy and access
 
 - The app uses Seerahpori’s sign-in form. Enter verification codes there. Never include codes, cookies or signed video URLs in an issue.
-- Bookmarks, notes, the last lesson and playback positions live in app-private preferences without additional encryption. **Settings → Clear session** removes site data, recent history and playback positions. Bookmarks and notes remain on the device.
+- Bookmarks, device notes, the last lesson and playback positions live in app-private preferences without additional encryption. **Settings → Clear session** removes site data, recent history and playback positions. Bookmarks and device notes remain on the device. Account notes, messages and homework are subject to the service’s own storage rules.
 - The reader uses links offered by the signed-in page. Requests to Google Drive do not include the Seerahpori session. Temporary pages use private file descriptors. PDFs you deliberately save or print remain outside the app after clearing the session.
 - Seerahpori controls course access. Bunny Stream delivers the video and may receive playback diagnostics. The repository contains no course videos or service keys. Offline video downloads are unsupported.
 
@@ -82,6 +101,7 @@ Use the website for account edits, Google sign-in, server sign-out, account note
 | --- | --- |
 | [Student.kt](app/src/main/java/dev/mh/seerahpori/Student.kt) | Reads enrollment cards and lesson outlines from approved Seerahpori pages over HTTPS using jsoup. Public previews are fetched without session cookies. |
 | [ClassroomActivity.kt](app/src/main/java/dev/mh/seerahpori/ClassroomActivity.kt) and [LessonScreen.kt](app/src/main/java/dev/mh/seerahpori/LessonScreen.kt) | Coordinate lesson changes, player state and the Compose classroom. |
+| [LessonToolScreen.kt](app/src/main/java/dev/mh/seerahpori/LessonToolScreen.kt), [LessonTools.kt](app/src/main/java/dev/mh/seerahpori/LessonTools.kt) and [lesson-tools.js](app/src/main/assets/lesson-tools.js) | Render native controls. A separate background WebView limited to the selected class calls the website’s form handlers. It has no JavaScript interface to the app. |
 | [LessonVideo.kt](app/src/main/java/dev/mh/seerahpori/LessonVideo.kt) and [AndroidVideo.kt](app/src/main/java/dev/mh/seerahpori/AndroidVideo.kt) | Validate the selected lesson’s player reference and pass provider-supplied playback parameters to the Bunny Stream SDK. |
 | [StudyPages.kt](app/src/main/java/dev/mh/seerahpori/StudyPages.kt) and [Dashboard.kt](app/src/main/java/dev/mh/seerahpori/Dashboard.kt) | Parse allowed dashboard pages and present courses, profiles, owned books, quiz results and rankings in Compose. |
 | [Reader.kt](app/src/main/java/dev/mh/seerahpori/Reader.kt) and [StudyPdf.kt](app/src/main/java/dev/mh/seerahpori/StudyPdf.kt) | Load permitted PDF responses, render the current page with Android PdfRenderer and support user-initiated saving and printing. |
@@ -94,7 +114,7 @@ WebView handles [sign-in](app/src/main/java/dev/mh/seerahpori/LoginActivity.kt),
 Use JDK 21, Android SDK Platform 36 and Build Tools 35.0.0. Set `ANDROID_HOME` to your SDK directory or open the project in Android Studio. The repository includes Gradle 8.14.3. On Windows, use `gradlew.bat`.
 
 ```sh
-git clone --branch study/native-library-0.4 https://github.com/immoazzem/Seerahpori.git
+git clone --branch study/lesson-tools-0.5 https://github.com/immoazzem/Seerahpori.git
 cd Seerahpori
 ./gradlew :app:assembleDebug
 ```
@@ -105,7 +125,7 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Use an 
 
 ```sh
 ./gradlew :app:testDebugUnitTest :app:lintRelease
-node --test tools/media-panel.test.cjs
+node --test tools/*.test.cjs
 ```
 
 The first run downloads dependencies and Robolectric’s Android runtime. The JavaScript tests require Node.js. The optional online check below validates a public preview’s identity and playback settings without a student account.
@@ -114,13 +134,14 @@ The first run downloads dependencies and Robolectric’s Android runtime. The Ja
 ./gradlew -I tools/preview.gradle :app:testDebugUnitTest --tests dev.mh.seerahpori.PreviewSdkTest
 ```
 
-To test PDF rendering on Android, connect a disposable emulator and run the reader test. This installs a debug build. Use a separate device from the signed app.
+To test classroom forms and PDF rendering on Android, connect a disposable emulator and run the following checks. This installs a debug build. Use a separate device from the signed app.
 
 ```sh
+./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.mh.seerahpori.LessonToolsDeviceTest
 ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.mh.seerahpori.ReaderDeviceTest
 ```
 
-The [Android workflow](.github/workflows/reader-android.yml) builds the 0.3.0 and 0.4.0 debug APKs with a shared temporary debug key. It checks the update with synthetic study data, exercises Android’s PDF renderer and opens a public video preview. No private signing key or student credentials are needed. See the [verification report](docs/Verification.md) for the checks performed on this version and the remaining device tests.
+The [Android workflow](.github/workflows/reader-android.yml) builds the 0.4.0 and 0.5.0 debug APKs with a shared temporary debug key. It checks the update with synthetic study data, tests sample classroom forms with network access disabled, exercises Android’s PDF renderer and opens a public video preview. No private signing key or student credentials are needed. See the [verification report](docs/Verification.md) for the checks performed on this version and the remaining device tests.
 
 <details>
 <summary>Build and sign a release</summary>

@@ -1,0 +1,142 @@
+# Website feature coverage
+
+**0.5.0 test build · 22 December 2026**
+This register tracks 83 user tasks across guest, signed-in and entitled accounts. The tasks differ in size. A count of rows is not a percentage of website parity. See [verification](Verification.md) for the actual test results.
+
+| Status | Meaning |
+| --- | --- |
+| Native | An Android screen or control implements the main task. Real-device and account checks can still be open. |
+| Trial | Native controls are connected to an observed website form. The full account round trip still needs verification. |
+| Partial | Only part of the website task is implemented. |
+| Web | The app offers a link to the website for this task. |
+| Planned | No dedicated app flow is available. |
+
+## Next checks
+
+1. On a test account, verify the account note survives a reload, the device note stays local and the correct lesson receives the note.
+2. Confirm a homework receipt, teacher reply and quiz grade. Interrupt each operation and check for duplicates before retrying.
+3. Compare progress on the dashboard, classroom and a second device. Keep locally saved positions separate from course completion.
+4. Add public practice and live discovery, then gated purchases and student services. Keep provider-controlled sign-in and payments within their supported flows.
+
+## Keep working across updates
+
+| ID | User task | Status | Current behavior or next check |
+| --- | --- | --- | --- |
+| BASE-01 | Install over the current app | Native | Same application ID. Verify the previous signature and a higher version code before sharing each APK. |
+| BASE-02 | Home, Saved and Settings | Native | Home, Saved and Settings remain available with or without a course. |
+| BASE-03 | Curriculum search and navigation | Native | Search by name or class number, switch modules and move between classes. |
+| BASE-04 | On-device bookmarks and notes | Native | Device notes stay on the phone. Never reuse their text as a draft for an account note. |
+| BASE-05 | Recent lesson and resume seconds | Native | Resume the last lesson and retain the playback offset for each lesson. |
+| BASE-06 | বাংলা and English interface | Native | Switch interface language. The site controls the language of course content. |
+| BASE-07 | Working Android video path | Native | The Android player uses the provider’s SDK. Recheck video and audio on a purchased class. |
+| BASE-08 | Fallback, loading and retry | Native | Keep the media fallback and recovery controls for stalled and failed streams. |
+| BASE-09 | Clear session and preserve local study data | Native | Clearing this phone’s session retains local notes and bookmarks. |
+
+## Account and dashboard
+
+| ID | User task | Status | Current behavior or next check |
+| --- | --- | --- | --- |
+| ACC-01 | Phone or email sign-in | Partial | Provider-hosted sign-in is available. Check recovery, invalid codes and account switching. |
+| ACC-02 | Google sign-in | Planned | Confirm a supported Google sign-in flow and return to the intended class. |
+| ACC-03 | Student home | Partial | Home has enrolled courses, progress and recent study. Compare notices, empty states and account details. |
+| ACC-04 | Ten signed-in destinations | Partial | Courses, library, quizzes, rankings and profile are available. Add the remaining student services. |
+| ACC-05 | My courses · আমার কোর্স | Native | See courses with ongoing and completed filters, then continue the selected course. |
+| ACC-06 | Course WhatsApp groups | Partial | Show eligible group invitations and hand off to WhatsApp. Test expired invitations. |
+| ACC-07 | Account summary and restrictions | Native | Read the profile summary. Reveal masked contact details only on request. |
+| ACC-08 | Update account information | Planned | Respect locked identifiers, validate changes and read the updated profile after saving. |
+| ACC-09 | Server logout and reauthentication | Partial | Local session clearing works. Confirm server sign-out and restore the intended route after authentication. |
+
+## Classroom
+
+| ID | User task | Status | Current behavior or next check |
+| --- | --- | --- | --- |
+| CLS-01 | Continue and lesson context | Native | Continue the selected course at its server-provided lesson and show the current module. |
+| CLS-02 | Curriculum, statuses and badges | Native | Read modules, completed classes and homework markers. Check additional badge types. |
+| CLS-03 | Lesson-specific tools | Trial | Use only controls advertised for this class. Compare a lesson with a quiz to one without it. |
+| CLS-04 | Playback controls | Native | Play, pause, skip ten seconds, change rate or resume from the saved position. |
+| CLS-05 | Remaining video controls | Partial | Seek with the slider. Check picture-in-picture, fullscreen, sound and provider settings on a phone. |
+| CLS-06 | Website completion and resume | Partial | Refresh the server’s completed count without rebuilding the player. Automatic completion from Android playback is unverified. |
+| CLS-07 | Resources and document preview | Native | Pause the lesson, open a supported PDF and return to the selected lesson. |
+| CLS-08 | Permitted document downloads | Native | Offer a save action for eligible files and keep the provider’s sharing restrictions. |
+| CLS-09 | Separate private account notes | Trial | Load private account notes separately from device notes. Verify populated and empty lists. |
+| CLS-10 | Create and reconcile private notes | Trial | Check text length and ask for confirmation. Compare the returned entry with a fresh read in a test account. |
+| CLS-11 | Homework prompt and status | Trial | Read the assignment, status and available answer controls. Check previously submitted and graded work. |
+| CLS-12 | Text and link answers | Trial | Support text and a validated link where offered. Exercise text-only, link-only and combined answers. |
+| CLS-13 | Photo and audio homework | Trial | Offer one supported image or recording when the form exposes the corresponding input. Check real upload receipts and device recorders. |
+| CLS-14 | Submit homework and check the result | Trial | Require confirmation and block immediate retries after an uncertain response. Verify an interrupted upload with a test account. |
+| CLS-15 | Questions to the teacher | Partial | Present the question thread and text composer. Check voice and image questions separately. |
+| CLS-16 | Send a question and read replies | Trial | Confirm before sending text. Verify teacher replies, message history and delivery after relaunch. |
+| CLS-17 | Live-class entries | Partial | The live module appears in the outline. Verify scheduled, joinable and recorded sessions. |
+
+## Practice, course quizzes and rankings
+
+| ID | User task | Status | Current behavior or next check |
+| --- | --- | --- | --- |
+| QUI-01 | Public practice setup | Web | Build the guest and signed-in paths for all combinations of four difficulty options and three lengths. |
+| QUI-02 | Public play, score and correct answers | Web | Test answer navigation, scoring, corrections and restart without mixing practice with course marks. |
+| QUI-03 | Course quiz hub | Native | Display quiz summaries, status and rankings. The lesson can open its quiz directly. |
+| QUI-04 | Course question controls | Trial | Read the active question and answer choices. Support numbered jumps, Previous and Next when enabled. |
+| QUI-05 | Grading and retake rules | Trial | Require confirmation for grading and another attempt. Verify actual results, corrections, attempts and updated scores. |
+| QUI-06 | Rankings by course and period | Native | Use the periods and ranking links offered by each course. Check ranked and unranked views. |
+
+## Library and bookstore
+
+| ID | User task | Status | Current behavior or next check |
+| --- | --- | --- | --- |
+| LIB-01 | My e-books | Native | Search owned books by title, author or course. Test an empty shelf and an account with books only. |
+| LIB-02 | E-book reader | Native | Read supported PDFs, zoom, turn pages, jump to a page or use fullscreen. |
+| LIB-03 | Download and print a permitted book | Partial | Save or print where the provider offers that action. Test additional entitlements and restricted files. |
+| LIB-04 | Public book shelf | Web | Build the public catalog with search, offers and the appropriate action for owned titles. |
+| LIB-05 | Book information and contents | Web | Show each book’s details, contents, price and available formats. |
+| LIB-06 | Claim a free e-book | Planned | Confirm a free claim once and verify that the item appears in the library. |
+| LIB-07 | Printed order history | Planned | Handle no orders, orders in progress and delivered orders. |
+| LIB-08 | Printed purchase and delivery | Planned | Separate printed books from digital access and check address, delivery and fees. |
+
+## Public discovery
+
+| ID | User task | Status | Current behavior or next check |
+| --- | --- | --- | --- |
+| PUB-01 | Home and learning approach | Partial | The home screen includes course guides. Add the introduction, teaching approach, reviews and statistics. |
+| PUB-02 | Help, FAQ and contact | Planned | Provide help, frequently asked questions, contact details and intentional external handoffs. |
+| PUB-03 | Live course catalog | Web | Replace the bundled course list with a refreshable catalog while keeping existing preview routes. |
+| PUB-04 | Course details and outline | Partial | Course guides show the bundled previews. Add live module details, benefits, pricing and entitlement checks. |
+| PUB-05 | Free preview | Native | The existing catalog includes 20 free lessons. Recheck preview availability as the site changes. |
+| PUB-06 | Timed promotions and coupons | Planned | Use the server’s terms, validity periods and prices. Test expired offers. |
+| PUB-07 | Bundle detail | Planned | Show included courses, pricing and eligibility before checkout. |
+| PUB-08 | Promotional landing page | Planned | Map promotional pages to the current offer and handle an expired campaign. |
+| PUB-09 | Workshop catalog | Planned | List upcoming, past and unavailable workshops. |
+| PUB-10 | Workshop enrollment and attendance | Planned | Check eligibility, event times, attendance and access after enrollment. |
+| PUB-11 | Privacy and terms | Web | The app links to the official privacy policy and terms. Add readable native versions with source links. |
+| PUB-12 | Refund guidance | Planned | Present the current refund policy and route the user to support. |
+
+## Purchases and gifts
+
+| ID | User task | Status | Current behavior or next check |
+| --- | --- | --- | --- |
+| BUY-01 | Course checkout | Planned | Handle guests, existing learners without access and enrolled learners separately. |
+| BUY-02 | Bundle checkout | Planned | Review the included courses, applicable extras, duplicate ownership and the final amount. |
+| BUY-03 | E-book checkout | Planned | Distinguish owned titles, free claims, paid digital books and print orders. |
+| BUY-04 | Apply a coupon | Planned | Check invalid and expired codes, removal and server-confirmed totals. |
+| BUY-05 | Hosted payment and return | Planned | Use the authorized payment provider and verify order status on return. |
+| BUY-06 | Pending, failed and duplicate transactions | Planned | Reconcile pending, cancelled and failed payments before offering another attempt. |
+| BUY-07 | Public gift selection | Planned | Choose an eligible gift product and keep sender and recipient identities separate. |
+| BUY-08 | Gift checkout | Planned | Preview the message, recipient, price and delivery details before purchase. |
+| BUY-09 | Signed-in gift composer | Planned | Support the signed-in sender’s choices, contact limits and delivery preview. |
+| BUY-10 | Delivery and recipient access | Planned | Verify receipt, access, an already-owned product and failure recovery. |
+
+## Scholarships, affiliates and sessions
+
+| ID | User task | Status | Current behavior or next check |
+| --- | --- | --- | --- |
+| SVC-01 | Choose a scholarship to give | Planned | Display available sponsorships and program details. |
+| SVC-02 | Sponsor by count or amount | Planned | Show contribution units, amount, privacy and the provider-confirmed total. |
+| SVC-03 | Choose a scholarship to receive | Planned | Show eligible scholarships, deadlines and conditions. |
+| SVC-04 | Application step one | Planned | Preserve step validation and show only required fields for the current applicant. |
+| SVC-05 | Education, Seerah background and consent | Planned | Verify the gated steps and consent text using a test profile. |
+| SVC-06 | My scholarship requests | Planned | Represent no requests, pending, declined and awarded statuses. |
+| SVC-07 | Full or partial award | Planned | Check partial payment and full access for each type of award. |
+| SVC-08 | Affiliate introduction | Planned | Explain eligibility and the current program terms. |
+| SVC-09 | Affiliate application | Planned | Test the application and document requirements using synthetic data. |
+| SVC-10 | Links, referrals, balance and payouts | Planned | Verify referral attribution, balances and payout states with an eligible test account. |
+| SVC-11 | One-to-one session availability | Planned | Show availability, timezone and empty states. |
+| SVC-12 | Choose a slot, book and join | Planned | Verify slot conflicts, confirmation, cancellation and joining without double booking. |
