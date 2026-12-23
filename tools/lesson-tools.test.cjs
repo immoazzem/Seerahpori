@@ -120,3 +120,42 @@ test('the last quiz step cannot advance with Next or submit a stale selection',(
   assert.equal(run('submit',review).state,'clicked');
   assert.deepEqual(events,['finish']);
 });
+
+function homeworkAttachmentFixture() {
+  const f=fixture('homework'); const {frame,node}=f;
+  frame.selectors.set('.hw-task__text',node('task',{},'Write a comment'));
+  frame.selectors.set('.hw-form textarea',Object.assign(node('area'),{value:'Answer'}));
+  frame.selectors.set('.hw-form__submit',node('submit'));
+  return {...f,params:{body:'Answer',link:'',task:'Write a comment'}};
+}
+test('homework cannot submit without requesting an existing attachment',()=>{
+ const {run,frame,node,events,params}=homeworkAttachmentFixture();
+ frame.selectors.set('.hw-form input[type=file]',[Object.assign(node('field'),{files:[{name:'homework.png'}]})]);
+ assert.equal(run('submit',params).state,'changed'); assert.deepEqual(events,[]);
+});
+test('unrelated preview cannot satisfy requested homework filename',()=>{
+ const {run,frame,node,events,params}=homeworkAttachmentFixture();
+ frame.selectors.set('.hw-form input[type=file]',[Object.assign(node('field'),{files:[{name:'stale.png'}]})]);
+ frame.selectors.set('.hw-media img,.hw-media audio,.hw-media__preview,.hw-media__remove',node('preview'));
+ assert.equal(run('submit',{...params,file:'homework.png'}).state,'changed'); assert.deepEqual(events,[]);
+});
+test('preview-only homework without requested file fails closed',()=>{
+ const {run,frame,node,events,params}=homeworkAttachmentFixture();
+ frame.selectors.set('.hw-media img,.hw-media audio,.hw-media__preview,.hw-media__remove',node('preview'));
+ assert.equal(run('submit',params).state,'changed'); assert.deepEqual(events,[]);
+ assert.equal(run('submit',{...params,file:'homework.png'}).state,'changed'); assert.deepEqual(events,[]);
+});
+test('multiple homework files cannot match a single requested filename',()=>{
+ const {run,frame,node,events,params}=homeworkAttachmentFixture();
+ frame.selectors.set('.hw-form input[type=file]',[Object.assign(node('field'),{files:[{name:'homework.png'},{name:'unexpected.png'}]})]);
+ assert.equal(run('submit',{...params,file:'homework.png'}).state,'changed'); assert.deepEqual(events,[]);
+});
+test('homework exact single requested filename is permitted by name guard only',()=>{
+ const {run,frame,node,events,params}=homeworkAttachmentFixture();
+ frame.selectors.set('.hw-form input[type=file]',[Object.assign(node('field'),{files:[{name:'homework.png'}]})]);
+ assert.equal(run('submit',{...params,file:'homework.png'}).state,'clicked'); assert.deepEqual(events,['submit']);
+});
+test('text-only homework with no attachments remains permitted',()=>{
+ const {run,events,params}=homeworkAttachmentFixture();
+ assert.equal(run('submit',params).state,'clicked'); assert.deepEqual(events,['submit']);
+});
