@@ -213,6 +213,7 @@ internal class ToolSession(context:Context,private val url:String,private val ta
         fun args(action:String)=JSONObject().put("op",action).put("at",before.at)
             .put("index",index).put("question",before.question).put("options",JSONArray(before.options))
             .put("label",before.label).put("task",before.task)
+            .put("selected",before.selected).put("answered",JSONArray(before.answered))
             .put("body",answer.body).put("link",answer.link)
         if(tab!=LessonTool.Quiz) {
             check(op=="submit" && answer.valid(tab) && before.canWrite)

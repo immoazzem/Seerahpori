@@ -79,7 +79,9 @@
     if (request.op==='jump' && request.index!==at) return click(dots[request.index]);
     if (request.op==='back') return click(back);
     if (request.op==='next' && snap.next) return click(next);
-    if (request.op==='submit' && snap.submit && label===request.label) return click(next);
+    if (request.op==='submit' && snap.submit && label===request.label &&
+        snap.selected===request.selected &&
+        JSON.stringify(snap.answered)===JSON.stringify(request.answered)) return click(next);
     return denied;
   }
   const hw=request.tab==='homework';

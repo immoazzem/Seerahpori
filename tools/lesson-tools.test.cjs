@@ -120,3 +120,37 @@ test('the last quiz step cannot advance with Next or submit a stale selection',(
   assert.equal(run('submit',review).state,'clicked');
   assert.deepEqual(events,['finish']);
 });
+
+test('submit must not click after the reviewed quiz selection changes',()=>{
+  const {run,events,frame,node}=fixture();
+  const card=node('card');
+  const dot=node('current');
+  dot.classList={contains:cl=>cl==='is-current'||cl==='is-answered'};
+  const next=node('finish',{},'Submit');
+  const choices=['A','B'].map((label,i)=>{
+    const choice=node('label');
+    const radio=Object.assign(node('radio'),{checked:i===0});
+    choice.selectors.set('.quiz-opt__text',node('text',{},label));
+    choice.selectors.set('input[type=radio]',radio);
+    return {choice,radio};
+  });
+  card.selectors.set('.quiz-q__text',node('text',{},'Example question'));
+  frame.selectors.set('.quiz-q',card);
+  frame.selectors.set('button.quiz-step__dot',[dot]);
+  frame.selectors.set('label.quiz-opt',choices.map(c=>c.choice));
+  frame.selectors.set('button.quiz-step__next,button.quiz__submit,button.quiz-step__submit',next);
+  const reviewed=run();
+  assert.equal(reviewed.selected,0);
+  choices[0].radio.checked=false;
+  choices[1].radio.checked=true;
+  assert.equal(run('submit',reviewed).state,'changed');
+  assert.deepEqual(events,[]);
+  choices[0].radio.checked=true;
+  choices[1].radio.checked=false;
+  dot.classList={contains:cl=>cl==='is-current'};
+  assert.equal(run('submit',reviewed).state,'changed');
+  assert.deepEqual(events,[]);
+  dot.classList={contains:cl=>cl==='is-current'||cl==='is-answered'};
+  assert.equal(run('submit',reviewed).state,'clicked');
+  assert.deepEqual(events,['finish']);
+});
