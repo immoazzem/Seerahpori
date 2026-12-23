@@ -139,8 +139,11 @@
     return {state:'prepared'};
   }
   if (request.op==='submit' && area.value===request.body && (link?.value||'')===request.link) {
-    if (request.file && !all(p,'.hw-form input[type=file]').some(i=>i.files?.length && i.files[0].name===request.file) &&
-        !q(p,'.hw-media img,.hw-media audio,.hw-media__preview,.hw-media__remove')) return denied;
+    // A preview alone cannot establish that the reviewed attachment is present.
+    // Reject unexpected or multiple files; a name match is not byte identity.
+    const files=all(p,'.hw-form input[type=file]').flatMap(i=>Array.from(i.files||[]));
+    const preview=!!q(p,'.hw-media img,.hw-media audio,.hw-media__preview,.hw-media__remove');
+    if (request.file ? files.length!==1 || files[0].name!==request.file : files.length>0 || preview) return denied;
     return click(send);
   }
   return denied;
