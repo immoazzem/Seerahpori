@@ -80,6 +80,15 @@ class AccountSessionStoreTest {
         assertEquals(0,reloaded.playbackPosition(privateLesson,b))
     }
 
+    @Test fun legacyPublicPreviewRecentAndPositionRemainReadableAfterAuthBoundary() {
+        store.visit(publicLesson,"Public preview")
+        store.savePosition(publicLesson,47)
+        store.resetPrivateHistory()
+        val reloaded=StudyStore(ctx)
+        assertEquals(publicLesson,reloaded.playbackRecent()?.link)
+        assertEquals(47,reloaded.playbackPosition(publicLesson,reloaded.historyTicket()))
+    }
+
     @Test fun recheckingAndSignedOutStatesCannotRenderOrAcceptStaleAccountCatalog() {
         val a=Library(LibraryState.Ready,listOf(Enrollment("Synthetic A",privateLesson,"",1,8)))
         val b=Library(LibraryState.Ready,emptyList())

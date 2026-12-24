@@ -76,9 +76,11 @@ class PreviewPlaybackTest {
             if(!awaitUntil(45) { controls(true) }) {
                 fail("Play unavailable, UI state $state, "+previewState(url))
             }
-            if(!awaitUntil(60) { store.position(url)>=5 && store.recent?.link==url }) {
+            if(!awaitUntil(60) { store.position(url)>=5 && store.playbackRecent()?.link==url }) {
                 controls(false)
-                fail("Player did not advance five seconds, UI state $state")
+                val advanced=store.position(url)>=5
+                val currentRecent=store.playbackRecent()?.link==url
+                fail("Preview checkpoint failed: advanced=$advanced, visibleRecent=$currentRecent, UI state $state")
             }
         } finally {
             test.runOnMainSync { activity.finish() }
