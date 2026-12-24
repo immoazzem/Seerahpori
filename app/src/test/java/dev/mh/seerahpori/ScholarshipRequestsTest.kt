@@ -45,6 +45,16 @@ class ScholarshipRequestsTest {
         }
     }
 
+    @Test fun templateOrContradictoryHeaderCannotMasqueradeAsAnEmptyAccount() {
+        val hidden=page().also { it.select("p.my-books__none").attr("hidden","") }
+        val ariaHidden=page().also { it.select("main").attr("aria-hidden","true") }
+        val contradictoryHeader=page().also { it.selectFirst("header")!!.appendText("Synthetic unknown state") }
+        val contradictoryTitleGroup=page().also { it.selectFirst("header div")!!.appendText("Synthetic request status") }
+        for(doc in listOf(hidden,ariaHidden,contradictoryHeader,contradictoryTitleGroup)) {
+            assertEquals(UnverifiedStudentService(route),StudentServices.parse(route,doc))
+        }
+    }
+
     @Test fun staleScholarshipRequestsDoNotFetchOrEscapeIntoAnotherAccount() {
         var reads=0
         assertThrows(SignInNeeded::class.java) {

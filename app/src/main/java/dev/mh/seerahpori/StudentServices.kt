@@ -98,7 +98,9 @@ object StudentServices {
         val subtitle=required(header,"p.my-courses__subtitle")
         val info=title.parent()
         check(info!=null && info.tagName()=="div" && info.parent()==header && subtitle.parent()==info)
-        check(header.childrenSize()==2 && info.childrenSize()==2)
+        check(header.childrenSize()==2 && info.childrenSize()==2 && header.ownText().isBlank() && info.ownText().isBlank())
+        // Do not treat an inactive/template empty-message (or its hidden ancestor) as account evidence.
+        check(listOf(empty,title,subtitle).all { it.closest("[hidden],[aria-hidden=true],template")==null })
         check(normal(title.text())==normal("স্কলারশিপ"))
         check(normal(subtitle.text())==normal("আপনার স্কলারশিপের আবেদন আর তার অবস্থা।"))
         check(normal(empty.text())==normal("আপনি এখনো কোনো স্কলারশিপের জন্য আবেদন করেননি।"))
