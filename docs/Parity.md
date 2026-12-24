@@ -153,7 +153,7 @@ The native Home now opens four exact public routes: workshops, gifts, and schola
 | SVC-03 | Choose a scholarship to receive | Partial | Native public receive tab with published products, seat descriptions and price labels; personal eligibility, deadlines and actual applications not verified. |
 | SVC-04 | Application step one | Planned | Preserve step validation and show only required fields for the current applicant. |
 | SVC-05 | Education, Seerah background and consent | Planned | Verify the gated steps and consent text using a test profile. |
-| SVC-06 | My scholarship requests | Planned | Represent no requests, pending, declined and awarded statuses. |
+| SVC-06 | My scholarship requests | Partial | Signed-in Home shows the provider’s explicit no-request state and a native, read-only scholarship Receive preview. Other request states are labeled unverified; no application is sent. [Scholarship requests QA](Native-Scholarship-Requests-QA.md). |
 | SVC-07 | Full or partial award | Planned | Check partial payment and full access for each type of award. |
 | SVC-08 | Affiliate introduction | Partial | Native observed pre-application information: dynamic terms, how-it-works, displayed commissions and FAQ. No personal eligibility or approved status inferred. [QA](Native-Student-Services-QA.md). |
 | SVC-09 | Affiliate application | Planned | Test the application and document requirements using synthetic data. |
