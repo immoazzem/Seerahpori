@@ -12,6 +12,7 @@ import org.jsoup.nodes.Document
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.net.URI
+import java.util.UUID
 import kotlin.coroutines.resume
 
 enum class LessonTool(val id:String,val limit:Int) {
@@ -213,7 +214,11 @@ internal class ToolSession(context:Context,private val url:String,private val ta
         fun args(action:String)=JSONObject().put("op",action).put("at",before.at)
             .put("index",index).put("question",before.question).put("options",JSONArray(before.options))
             .put("label",before.label).put("task",before.task)
+            .put("total",before.total).put("selected",before.selected).put("answered",JSONArray(before.answered))
+            .put("submit",before.submit).put("restart",before.restart).put("confirmed",before.confirmed)
+            .put("result",before.result)
             .put("body",answer.body).put("link",answer.link)
+        val attachmentId=answer.attachment?.let { UUID.randomUUID().toString() }
         if(tab!=LessonTool.Quiz) {
             check(op=="submit" && answer.valid(tab) && before.canWrite)
             check(invoke(args("prepare")).getString("state")=="prepared")
@@ -225,14 +230,18 @@ internal class ToolSession(context:Context,private val url:String,private val ta
                     val length=minOf(step,file.bytes.size-offset)
                     val data=Base64.encodeToString(file.bytes,offset,length,Base64.NO_WRAP)
                     check(invoke(args("attach").put("mime",file.mime).put("filename",file.filename)
-                        .put("offset",offset).put("size",file.bytes.size).put("data",data))
+                        .put("offset",offset).put("size",file.bytes.size).put("data",data)
+                        .put("attachmentId",attachmentId))
                         .getString("state")=="prepared")
                 }
             }
             delay(350)
         }
         val command=args(op)
-        answer.attachment?.let {command.put("file",it.filename)}
+        answer.attachment?.let { file ->
+            command.put("file",file.filename).put("mime",file.mime).put("size",file.bytes.size)
+                .put("attachmentId",attachmentId)
+        }
         check(invoke(command).getString("state")=="clicked")
         repeat(if(op=="submit") 20 else 12) {
             delay(if(op=="submit") 550 else 150)

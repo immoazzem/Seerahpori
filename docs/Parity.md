@@ -11,6 +11,10 @@ This register tracks 83 user tasks across guest, signed-in and entitled accounts
 | Web | The app offers a link to the website for this task. |
 | Planned | No dedicated app flow is available. |
 
+## Lesson-tool safety QA (24 December 2026)
+
+The confirmation-guard QA branch keeps the 0.5.0 trial controls and the existing playback path. Attachment upload now requires one native-staged File identity, matching MIME, size and attempt ID; unexpected or incomplete media and preview-only states fail closed. Quiz grading checks the visible reviewed progress/selection, and a retake checks the reviewed result. The 23 lesson-tool host tests and four unchanged player-adapter tests passed. Android instrumentation has been updated but not run for this branch. Live uploads, grading, retakes and real account reconciliation remain unverified; the status rows below do not advance. See [confirmation-guard verification](Lesson-Tool-Guard-QA.md).
+
 ## Next checks
 
 1. On a test account, verify the account note survives a reload, the device note stays local and the correct lesson receives the note.
@@ -62,7 +66,7 @@ This register tracks 83 user tasks across guest, signed-in and entitled accounts
 | CLS-10 | Create and reconcile private notes | Trial | Check text length and ask for confirmation. Compare the returned entry with a fresh read in a test account. |
 | CLS-11 | Homework prompt and status | Trial | Read the assignment, status and available answer controls. Check previously submitted and graded work. |
 | CLS-12 | Text and link answers | Trial | Support text and a validated link where offered. Exercise text-only, link-only and combined answers. |
-| CLS-13 | Photo and audio homework | Trial | Offer one supported image or recording when the form exposes the corresponding input. Check real upload receipts and device recorders. |
+| CLS-13 | Photo and audio homework | Trial | Offer one supported image or recording when the form exposes the corresponding input. Require the verified staged file; preview-only handling is blocked pending a supported website protocol. Check real upload receipts and device recorders. |
 | CLS-14 | Submit homework and check the result | Trial | Require confirmation and block immediate retries after an uncertain response. Verify an interrupted upload with a test account. |
 | CLS-15 | Questions to the teacher | Partial | Present the question thread and text composer. Check voice and image questions separately. |
 | CLS-16 | Send a question and read replies | Trial | Confirm before sending text. Verify teacher replies, message history and delivery after relaunch. |
@@ -76,7 +80,7 @@ This register tracks 83 user tasks across guest, signed-in and entitled accounts
 | QUI-02 | Public play, score and correct answers | Web | Test answer navigation, scoring, corrections and restart without mixing practice with course marks. |
 | QUI-03 | Course quiz hub | Native | Display quiz summaries, status and rankings. The lesson can open its quiz directly. |
 | QUI-04 | Course question controls | Trial | Read the active question and answer choices. Support numbered jumps, Previous and Next when enabled. |
-| QUI-05 | Grading and retake rules | Trial | Require confirmation for grading and another attempt. Verify actual results, corrections, attempts and updated scores. |
+| QUI-05 | Grading and retake rules | Trial | Require confirmation with a matching visible reviewed snapshot for grading/another attempt. Verify the actual grade, corrections, previous-answer persistence, attempts and updated scores. |
 | QUI-06 | Rankings by course and period | Native | Use the periods and ranking links offered by each course. Check ranked and unranked views. |
 
 ## Library and bookstore

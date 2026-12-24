@@ -69,7 +69,8 @@
       submit:!!submit && enabled(next),restart:enabled(again),label,confirmed:finalView,
       result:!card ? text(root) : ''});
     if (request.op==='read') return snap;
-    if (request.op==='restart') return finalView ? click(again) : denied;
+    if (request.op==='restart') return finalView && request.confirmed===true && request.restart===true &&
+      !!snap.result && request.result===snap.result ? click(again) : denied;
     if (at<0 || at!==request.at || !question || question!==request.question ||
         JSON.stringify(options)!==JSON.stringify(request.options)) return denied;
     if (request.op==='select') {
@@ -79,7 +80,9 @@
     if (request.op==='jump' && request.index!==at) return click(dots[request.index]);
     if (request.op==='back') return click(back);
     if (request.op==='next' && snap.next) return click(next);
-    if (request.op==='submit' && snap.submit && label===request.label) return click(next);
+    if (request.op==='submit' && snap.submit && request.submit===true && label===request.label &&
+        snap.total===request.total && snap.selected===request.selected &&
+        JSON.stringify(snap.answered)===JSON.stringify(request.answered)) return click(next);
     return denied;
   }
   const hw=request.tab==='homework';
@@ -105,7 +108,16 @@
   }
   if (request.op==='read') return snap;
   if (!snap.canWrite || (hw && (!snap.task || snap.task!==request.task))) return denied;
+  // A known staged File is stronger evidence than a filename or a preview element.
+  // Never submit a preexisting/ambiguous attachment or a partially staged upload.
+  const attachmentFields = () => all(p,'.hw-form input[type=file],.hw-media input[type=file]');
+  const preview = () => q(p,'.hw-media img,.hw-media audio,.hw-media__preview,.hw-media__remove');
+  const stagedKey=Symbol.for('study.attachment');
+  const readyKey=Symbol.for('study.attachment.ready');
+  const attachmentId = request.attachmentId;
+  const validId = id => typeof id==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id);
   if (request.op==='prepare') {
+    if (hw && (preview() || attachmentFields().some(i=>i.files?.length || i[stagedKey] || i[readyKey]))) return denied;
     if (!setText(area,request.body)) return denied;
     if (hw && (link ? !setText(link,request.link) : !!request.link)) return denied;
     return {state:'prepared'};
@@ -116,14 +128,19 @@
     if (!isImage && !['audio/mpeg','audio/mp4','audio/x-m4a','audio/ogg','audio/wav','audio/x-wav','audio/aac','audio/webm','audio/3gpp'].includes(type)) return denied;
     const field=q(p,isImage?'.hw-media input[type=file][accept*="image"],.hw-form input[accept*=".jpg"]':
       '.hw-media input[type=file][accept*="audio"],.hw-form input[accept*=".mp3"]');
-    if (!enabled(field) || field.type!=='file') return denied;
+    const fields=attachmentFields();
+    if (!enabled(field) || field.type!=='file' || !fields.includes(field) || !validId(attachmentId)) return denied;
+    if (preview() || fields.some(i=>i.files?.length || i[readyKey] || (i!==field && i[stagedKey]))) return denied;
     const {size,offset,filename}=request;
     if (!Number.isInteger(size) || size<1 || size>(isImage?5:12)*1024*1024 ||
         !Number.isInteger(offset) || offset<0 || offset>=size || !/^homework\.[a-z0-9]+$/.test(filename)) return denied;
-    const key=Symbol.for('study.attachment');
-    if (!offset) field[key]={offset:0,size,type,filename,chunks:[]};
-    const file=field[key];
-    if (!file || file.offset!==offset || file.size!==size || file.type!==type || file.filename!==filename) return denied;
+    if (!offset) {
+      if (field[stagedKey]) return denied;
+      field[stagedKey]={offset:0,size,type,filename,attachmentId,chunks:[]};
+    }
+    const file=field[stagedKey];
+    if (!file || file.offset!==offset || file.size!==size || file.type!==type ||
+        file.filename!==filename || file.attachmentId!==attachmentId) return denied;
     const raw=atob(request.data);
     if (!raw.length || raw.length>96*1024 || offset+raw.length>size) return denied;
     const bytes=new Uint8Array(raw.length);
@@ -131,16 +148,40 @@
     file.chunks.push(bytes);
     file.offset+=bytes.length;
     if (file.offset<size) return {state:'prepared'};
-    delete field[key];
+    delete field[stagedKey];
     const transfer=new DataTransfer();
     transfer.items.add(new File(file.chunks,filename,{type}));
     field.files=transfer.files;
+    if (field.files?.length!==1 || field.files[0].name!==filename ||
+        field.files[0].type!==type || field.files[0].size!==size) return denied;
+    const selected=field.files[0];
+    field[readyKey]={file:selected,attachmentId,filename,type,size};
     field.dispatchEvent(new Event('change',{bubbles:true}));
+    // A website may consume the input and show a preview only. That protocol
+    // needs verification before it is safe to submit from native controls.
+    if (field.files?.length!==1 || field.files[0]!==selected) return denied;
     return {state:'prepared'};
   }
   if (request.op==='submit' && area.value===request.body && (link?.value||'')===request.link) {
-    if (request.file && !all(p,'.hw-form input[type=file]').some(i=>i.files?.length && i.files[0].name===request.file) &&
-        !q(p,'.hw-media img,.hw-media audio,.hw-media__preview,.hw-media__remove')) return denied;
+    if (hw) {
+      const fields=attachmentFields();
+      if (fields.some(i=>i[stagedKey])) return denied;
+      const occupied=fields.filter(i=>i.files?.length || i[readyKey]);
+      if (!request.file) {
+        if (attachmentId || request.mime || request.size || occupied.length || preview()) return denied;
+      } else {
+        if (!validId(attachmentId) || occupied.length!==1) return denied;
+        const field=occupied[0], receipt=field[readyKey], actual=field.files?.[0];
+        if (!enabled(field) || field.files?.length!==1 || !receipt || !actual ||
+            receipt.file!==actual || receipt.attachmentId!==attachmentId ||
+            receipt.filename!==request.file || receipt.type!==request.mime || receipt.size!==request.size ||
+            actual.name!==request.file || actual.type!==request.mime || actual.size!==request.size ||
+            !enabled(send)) return denied;
+        // Consume the staged receipt before clicking, so the same attachment
+        // cannot be dispatched a second time after an uncertain response.
+        delete field[readyKey];
+      }
+    }
     return click(send);
   }
   return denied;
