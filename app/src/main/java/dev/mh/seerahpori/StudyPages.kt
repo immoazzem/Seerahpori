@@ -10,6 +10,8 @@ object StudyRoutes {
     const val PROFILE = Site.ROOT + "/dashboard/profile"
     const val QUIZZES = Site.ROOT + "/dashboard/quizzes"
     const val RANKS = Site.ROOT + "/dashboard/leaderboard"
+    const val AFFILIATE = Site.ROOT + "/dashboard/affiliate"
+    const val SESSIONS = Site.ROOT + "/dashboard/sessions"
     private val bookPattern = Regex("/dashboard/books/[a-zA-Z0-9_-]{1,128}")
     private val period = Regex("course=[a-zA-Z0-9_-]{1,96}(&period=(month|six|all))?")
     private fun canonical(raw: String): String? {
@@ -28,6 +30,7 @@ object StudyRoutes {
         return link.takeIf { it.startsWith(RANKS + "?") && period.matches(it.substringAfter('?')) }
     }
     fun allowed(url: String) = url == SHELF || url == PROFILE || url == QUIZZES ||
+        url == AFFILIATE || url == SESSIONS ||
         book(url) == url || ranking(url) == url
 }
 

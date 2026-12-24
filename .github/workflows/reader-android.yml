@@ -1,7 +1,7 @@
 name: Android update, classroom, reader and preview
 on:
   push:
-    branches: [study/lesson-tools-0.5, qa/public-course-details-help, qa/public-policies-practice, qa/public-student-discovery, qa/public-learning-guide, qa/public-campaign-preview, qa/public-course-categories, qa/native-account-isolation, qa/public-support-actions, qa/native-account-bookshelf]
+    branches: [study/lesson-tools-0.5, qa/public-course-details-help, qa/public-policies-practice, qa/public-student-discovery, qa/public-learning-guide, qa/public-campaign-preview, qa/public-course-categories, qa/native-account-isolation, qa/public-support-actions, qa/native-account-bookshelf, qa/native-student-services]
     paths:
       - '.github/workflows/reader-android.yml'
       - 'app/src/androidTest/**'
@@ -86,28 +86,31 @@ jobs:
           runCheck UpgradeDeviceTest -e upgradePhase verify
           runCheck LessonToolsDeviceTest
           runCheck ReaderDeviceTest
-          if [[ "$GITHUB_REF_NAME" == "qa/public-learning-guide" || "$GITHUB_REF_NAME" == "qa/public-campaign-preview" || "$GITHUB_REF_NAME" == "qa/public-course-categories" || "$GITHUB_REF_NAME" == "qa/native-account-isolation" || "$GITHUB_REF_NAME" == "qa/public-support-actions" || "$GITHUB_REF_NAME" == "qa/native-account-bookshelf" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "qa/public-learning-guide" || "$GITHUB_REF_NAME" == "qa/public-campaign-preview" || "$GITHUB_REF_NAME" == "qa/public-course-categories" || "$GITHUB_REF_NAME" == "qa/native-account-isolation" || "$GITHUB_REF_NAME" == "qa/public-support-actions" || "$GITHUB_REF_NAME" == "qa/native-account-bookshelf" || "$GITHUB_REF_NAME" == "qa/native-student-services" ]]; then
             runCheck PublicLearningDeviceTest
           fi
-          if [[ "$GITHUB_REF_NAME" == "qa/public-campaign-preview" || "$GITHUB_REF_NAME" == "qa/public-course-categories" || "$GITHUB_REF_NAME" == "qa/native-account-isolation" || "$GITHUB_REF_NAME" == "qa/public-support-actions" || "$GITHUB_REF_NAME" == "qa/native-account-bookshelf" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "qa/public-campaign-preview" || "$GITHUB_REF_NAME" == "qa/public-course-categories" || "$GITHUB_REF_NAME" == "qa/native-account-isolation" || "$GITHUB_REF_NAME" == "qa/public-support-actions" || "$GITHUB_REF_NAME" == "qa/native-account-bookshelf" || "$GITHUB_REF_NAME" == "qa/native-student-services" ]]; then
             runCheck PublicCampaignDeviceTest
           fi
-          if [[ "$GITHUB_REF_NAME" == "qa/public-course-categories" || "$GITHUB_REF_NAME" == "qa/native-account-isolation" || "$GITHUB_REF_NAME" == "qa/public-support-actions" || "$GITHUB_REF_NAME" == "qa/native-account-bookshelf" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "qa/public-course-categories" || "$GITHUB_REF_NAME" == "qa/native-account-isolation" || "$GITHUB_REF_NAME" == "qa/public-support-actions" || "$GITHUB_REF_NAME" == "qa/native-account-bookshelf" || "$GITHUB_REF_NAME" == "qa/native-student-services" ]]; then
             runCheck PublicCourseCategoryDeviceTest
             runCheck PublicGuestMetadataDeviceTest
           fi
-          if [[ "$GITHUB_REF_NAME" == "qa/public-support-actions" || "$GITHUB_REF_NAME" == "qa/native-account-bookshelf" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "qa/public-support-actions" || "$GITHUB_REF_NAME" == "qa/native-account-bookshelf" || "$GITHUB_REF_NAME" == "qa/native-student-services" ]]; then
             runCheck PublicSupportDeviceTest
           fi
-          if [[ "$GITHUB_REF_NAME" == "qa/native-account-bookshelf" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "qa/native-account-bookshelf" || "$GITHUB_REF_NAME" == "qa/native-student-services" ]]; then
             runCheck AccountBookShelfDeviceTest
+          fi
+          if [[ "$GITHUB_REF_NAME" == "qa/native-student-services" ]]; then
+            runCheck StudentServiceDeviceTest
           fi
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
           runCheck PreviewPlaybackTest -e publicPreview yes
 
   host:
-    if: github.ref_name == 'qa/public-course-details-help' || github.ref_name == 'qa/public-policies-practice' || github.ref_name == 'qa/public-student-discovery' || github.ref_name == 'qa/public-learning-guide' || github.ref_name == 'qa/public-campaign-preview' || github.ref_name == 'qa/public-course-categories' || github.ref_name == 'qa/native-account-isolation' || github.ref_name == 'qa/public-support-actions' || github.ref_name == 'qa/native-account-bookshelf'
+    if: github.ref_name == 'qa/public-course-details-help' || github.ref_name == 'qa/public-policies-practice' || github.ref_name == 'qa/public-student-discovery' || github.ref_name == 'qa/public-learning-guide' || github.ref_name == 'qa/public-campaign-preview' || github.ref_name == 'qa/public-course-categories' || github.ref_name == 'qa/native-account-isolation' || github.ref_name == 'qa/public-support-actions' || github.ref_name == 'qa/native-account-bookshelf' || github.ref_name == 'qa/native-student-services'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

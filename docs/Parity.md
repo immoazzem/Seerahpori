@@ -59,7 +59,7 @@ The native Home now opens four exact public routes: workshops, gifts, and schola
 | ACC-01 | Phone or email sign-in | Partial | Provider-hosted sign-in is available. Check recovery, invalid codes and account switching. |
 | ACC-02 | Google sign-in | Planned | Confirm a supported Google sign-in flow and return to the intended class. |
 | ACC-03 | Student home | Partial | Home has enrolled courses, progress and recent study. Compare notices, empty states and account details. |
-| ACC-04 | Ten signed-in destinations | Partial | Courses, grouped account library, quizzes, rankings and profile are available. Add the remaining student services. |
+| ACC-04 | Ten signed-in destinations | Partial | Courses, grouped account library, quizzes, rankings, profile, affiliate introduction and explicit-empty one-to-one availability are available. Other student-service destinations remain. |
 | ACC-05 | My courses · আমার কোর্স | Native | See courses with ongoing and completed filters, then continue the selected course. |
 | ACC-06 | Course WhatsApp groups | Partial | Show eligible group invitations and hand off to WhatsApp. Test expired invitations. |
 | ACC-07 | Account summary and restrictions | Native | Read the profile summary. Reveal masked contact details only on request. |
@@ -155,8 +155,8 @@ The native Home now opens four exact public routes: workshops, gifts, and schola
 | SVC-05 | Education, Seerah background and consent | Planned | Verify the gated steps and consent text using a test profile. |
 | SVC-06 | My scholarship requests | Planned | Represent no requests, pending, declined and awarded statuses. |
 | SVC-07 | Full or partial award | Planned | Check partial payment and full access for each type of award. |
-| SVC-08 | Affiliate introduction | Planned | Explain eligibility and the current program terms. |
+| SVC-08 | Affiliate introduction | Partial | Native observed pre-application information: dynamic terms, how-it-works, displayed commissions and FAQ. No personal eligibility or approved status inferred. [QA](Native-Student-Services-QA.md). |
 | SVC-09 | Affiliate application | Planned | Test the application and document requirements using synthetic data. |
 | SVC-10 | Links, referrals, balance and payouts | Planned | Verify referral attribution, balances and payout states with an eligible test account. |
-| SVC-11 | One-to-one session availability | Planned | Show availability, timezone and empty states. |
+| SVC-11 | One-to-one session availability | Partial | Native observed explicit-empty availability, explanation, guidance and native course navigation. Active slots, time zones and booking remain unverified. [QA](Native-Student-Services-QA.md). |
 | SVC-12 | Choose a slot, book and join | Planned | Verify slot conflicts, confirmation, cancellation and joining without double booking. |

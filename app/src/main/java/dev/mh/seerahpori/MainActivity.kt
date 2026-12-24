@@ -122,7 +122,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library: Library, sync: () -> Unit, launch: (String) -> Unit,
                   toggleLanguage: () -> Unit, change: (Page, Boolean) -> Unit, clear: () -> Unit,
-                  accountGeneration:Int=0,loadLearning: () -> LearningGuide = PublicLearning::fetch) {
+                  accountGeneration:Int=0,loadStudentService:((String)->StudentServiceView)?=null,
+                  openOfficialStudentService:((String)->Unit)?=null,loadLearning: () -> LearningGuide = PublicLearning::fetch) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var detail by rememberSaveable { mutableIntStateOf(-1) }
     var edit by remember { mutableStateOf<Page?>(null) }
@@ -181,7 +182,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                     publicCourses -> PublicCourseCatalog(back,launch)
                     publicCatalog -> PublicBookCatalog(back,launch)
                     publicLearning -> PublicLearningPage(back,open,launch,loadLearning)
-                    screen.isNotEmpty() -> key(accountGeneration) { StudentDestination(screen,library,sync,open,back) }
+                    screen.isNotEmpty() -> key(accountGeneration) { StudentDestination(screen,library,sync,open,back,loadStudentService,openOfficialStudentService) }
                     detail >= 0 -> CoursePage(detail, saved, ready, back, open) { edit = it }
                     tab == 0 -> Home(homeScroll, recent, library, sync, open, toggleLanguage) { detail = it }
                     tab == 1 -> key(accountGeneration) { BookShelf(library,open,sync) }

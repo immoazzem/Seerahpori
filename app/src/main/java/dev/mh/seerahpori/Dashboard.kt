@@ -88,6 +88,20 @@ internal fun DashboardLinks(library:Library, open:(String)->Unit) {
             }
         }
     }
+    if(library.status==LibraryState.Ready) {
+        Row(Modifier.fillMaxWidth().padding(bottom=8.dp).testTag("student-services-shortcuts"),
+            horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+            listOf(Triple(Glyph.LINK,tr("অ্যাফিলিয়েট প্রোগ্রাম","Affiliate program"),StudyRoutes.AFFILIATE),
+                Triple(Glyph.HISTORY,tr("ওয়ান-টু-ওয়ান সেশন","One-to-one sessions"),StudyRoutes.SESSIONS)).forEach { (icon,title,link) ->
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Soft)
+                    .clickable { open(link) }.padding(vertical=12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                    Mark(icon,Pine,21)
+                    Spacer(Modifier.height(5.dp))
+                    Label(title,13,FontWeight.SemiBold,Pine,lines=2)
+                }
+            }
+        }
+    }
     if(library.courses.isEmpty()) {
         TextButton(onClick={open(Student.MINE)}) { Label(tr("আমার কোর্স","My courses"),15,FontWeight.SemiBold,Pine) }
     }
@@ -115,7 +129,8 @@ private val pageInsets=PaddingValues(start=18.dp,end=18.dp,top=8.dp,bottom=24.dp
 private val pageSpacing=Arrangement.spacedBy(12.dp)
 
 @Composable
-internal fun StudentDestination(screen:String, library:Library, sync:()->Unit, open:(String)->Unit, back:()->Unit) {
+internal fun StudentDestination(screen:String, library:Library, sync:()->Unit, open:(String)->Unit, back:()->Unit,
+    loadService:((String)->StudentServiceView)?=null,officialService:((String)->Unit)?=null) {
     var sub by remember(screen) { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     val route=sub ?: screen
@@ -129,9 +144,15 @@ internal fun StudentDestination(screen:String, library:Library, sync:()->Unit, o
         Student.MINE -> tr("আমার কোর্স","My courses")
         StudyRoutes.PROFILE -> tr("আমার অ্যাকাউন্ট","My account")
         StudyRoutes.QUIZZES -> tr("কোর্সের কুইজ","Course quizzes")
+        StudyRoutes.AFFILIATE -> tr("অ্যাফিলিয়েট প্রোগ্রাম","Affiliate program")
+        StudyRoutes.SESSIONS -> tr("ওয়ান-টু-ওয়ান সেশন","One-to-one sessions")
         else -> tr("লিডারবোর্ড","Leaderboard")
     }
     val login:()->Unit={open(Site.DASHBOARD)}
+    val context=LocalContext.current
+    val english=Lang.current
+    val ticket=remember(route,library.status) {PrivateStudySession.ticket()}
+    val current={PrivateStudySession.current(ticket)}
     Column(Modifier.fillMaxSize()) {
         Header(title,up) { refresh++; if(route==Student.MINE || library.status!=LibraryState.Ready) sync() }
         when(library.status) {
@@ -146,6 +167,19 @@ internal fun StudentDestination(screen:String, library:Library, sync:()->Unit, o
                     }
                     StudyRoutes.QUIZZES -> Online(route,login,{StudyPages.quizzes(Student.fetch(it))}) { data ->
                         CourseQuizzes(data,open) { sub=it }
+                    }
+                    StudyRoutes.AFFILIATE, StudyRoutes.SESSIONS -> Online(route,login,{ url ->
+                        if(!current()) throw SignInNeeded()
+                        val result=loadService?.invoke(url) ?: StudentServices.load(url,current)
+                        if(!current()) throw SignInNeeded()
+                        check(result.url==url)
+                        result
+                    }) { data ->
+                        StudentServiceContent(data,open,{url ->
+                            if(current() && url==route && StudentServices.allowed(url)) {
+                                if(officialService!=null) officialService(url) else context.openOutside(url,english)
+                            }
+                        })
                     }
                     else -> Leaderboard(route,login)
                 }
