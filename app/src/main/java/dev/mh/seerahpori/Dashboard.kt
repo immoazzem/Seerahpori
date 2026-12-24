@@ -103,6 +103,9 @@ internal fun DashboardLinks(library:Library, open:(String)->Unit) {
             }
         }
     }
+    if(library.status==LibraryState.Ready && library.courses.isNotEmpty()) {
+        TextButton(onClick={open(StudyRoutes.RANKS)}) { Label(tr("লিডারবোর্ড","Leaderboard"),15,FontWeight.SemiBold,Pine) }
+    }
     if(library.courses.isEmpty()) {
         TextButton(onClick={open(Student.MINE)}) { Label(tr("আমার কোর্স","My courses"),15,FontWeight.SemiBold,Pine) }
     }
@@ -193,7 +196,12 @@ internal fun StudentDestination(screen:String, library:Library, sync:()->Unit, o
                             }
                         })
                     }
-                    else -> Leaderboard(route,login)
+                    else -> Leaderboard(route,library,current,login,readQuizDocument) {
+                        if(current()) {
+                            sub=null
+                            if(screen!=StudyRoutes.QUIZZES) open(StudyRoutes.QUIZZES)
+                        }
+                    }
                 }
             }
         }
@@ -363,28 +371,48 @@ internal fun CourseQuizzes(groups:List<QuizGroup>,open:(String)->Unit,rank:(Stri
 }
 
 @Composable
-private fun Leaderboard(initial:String,login:()->Unit) {
+private fun Leaderboard(initial:String,library:Library,current:()->Boolean,login:()->Unit,
+    fetch:(String)->org.jsoup.nodes.Document,toQuizzes:()->Unit) {
     var board by remember(initial) { mutableStateOf(initial) }
-    Online(board,login,{StudyPages.ranking(Student.fetch(it))}) { ranking ->
-        LazyColumn(Modifier.fillMaxSize(),contentPadding=pageInsets,verticalArrangement=pageSpacing) {
+    Online(board,login,{ url -> RankResult(EnrolledRanking.load(url,library,current,fetch)) }) { result ->
+        val ranking=result.ranking
+        if(!current()) LoadError(true,login)
+        else if(ranking==null) SummaryCard(tr("লিডারবোর্ডের তথ্য যাচাই করা যায়নি","Leaderboard details unavailable"))
+        else LazyColumn(Modifier.fillMaxSize().testTag("enrolled-leaderboard"),contentPadding=pageInsets,verticalArrangement=pageSpacing) {
             item {
+                Label(ranking.summary,15,color=Muted)
                 Label(ranking.title,18,FontWeight.Bold)
-                val index=ranking.tabs.indexOfFirst { it.second==board }.coerceAtLeast(0)
-                Filters(ranking.tabs.map { it.first },index) { board=ranking.tabs[it].second }
-                if(ranking.own.isNotEmpty()) Label(ranking.own,14,color=Muted)
-            }
-            if(ranking.rows.isEmpty()) item { Label(tr("এখনো কেউ নেই","No rankings yet"),color=Muted) }
-            items(ranking.rows) { row ->
-                Row(Modifier.fillMaxWidth().background(Paper,RoundedCornerShape(16.dp)).padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Label(tr(row.place.bengaliDigits(),row.place.western()),17,FontWeight.Bold,Pine,Modifier.widthIn(min=36.dp))
-                    Column(Modifier.weight(1f)) {
-                        Label(row.name,15,FontWeight.SemiBold)
-                        Label(row.detail,12,color=Muted)
-                    }
-                    Label(row.points,14,FontWeight.Bold,Pine)
+                Label(ranking.description,14,color=Muted)
+                Filters(ranking.tabs.map { it.first },ranking.active) {
+                    if(current()) board=ranking.tabs[it].second
                 }
             }
+            items(ranking.podium) { RankEntry(it) }
+            item {
+                Label(ranking.own,14,color=Muted)
+                ranking.quizLabel?.let { label ->
+                    Action(tr(label,"Open quiz overview"),Modifier.fillMaxWidth().testTag("ranking-to-quizzes")) {
+                        if(current()) toQuizzes()
+                    }
+                }
+            }
+            item { Label(ranking.listTitle,17,FontWeight.Bold) }
+            items(ranking.rows) { RankEntry(it) }
             item { Label(ranking.rule,13,color=Muted) }
         }
+    }
+}
+private data class RankResult(val ranking:Ranking?)
+
+@Composable
+private fun RankEntry(row:RankRow) {
+    Row(Modifier.fillMaxWidth().background(Paper,RoundedCornerShape(16.dp)).padding(14.dp),
+        verticalAlignment=Alignment.CenterVertically) {
+        Label(tr(row.place.bengaliDigits(),row.place.western()),17,FontWeight.Bold,Pine,Modifier.widthIn(min=36.dp))
+        Column(Modifier.weight(1f)) {
+            Label(row.name,15,FontWeight.SemiBold)
+            Label(row.detail,12,color=Muted)
+        }
+        Label(row.points,14,FontWeight.Bold,Pine)
     }
 }

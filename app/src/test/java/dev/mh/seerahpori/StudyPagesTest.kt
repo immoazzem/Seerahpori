@@ -91,15 +91,11 @@ class StudyPagesTest {
         assertThrows(IllegalStateException::class.java) { StudyPages.quizzes(doc) }
     }
 
-    @Test fun rankingSortsPodiumAndLimitsPeriods() {
-        val rows=listOf(2,1,3).joinToString("") {
-            """<li class="lb-podium__spot lb-podium__spot--$it"><span class=lb-podium__name>Student $it</span></li>"""
-        }
-        val result=StudyPages.ranking(Jsoup.parse("""<div class=lb><a class=lb-tab href="$board">Six months</a>
-           <a class=lb-tab href="/untrusted">Ignore</a><ol>$rows</ol><li class=lb-row>
-           <span class=lb-row__rank>৪</span><span class=lb-row__name>Student 4</span></li></div>"""))
-        assertEquals(listOf("1","2","3","৪"),result.rows.map { it.place })
-        assertEquals("Six months",result.tabs.single().first)
+    @Test fun rankingSortsPodiumAndPreservesSeparateFullList() {
+        val result=StudyPages.ranking(RankFixture.doc("six"))
+        assertEquals(listOf("1","2","3"),result.podium.map { it.place })
+        assertEquals(listOf("৪"),result.rows.map { it.place })
+        assertEquals("গত ৬ মাস",result.tabs[result.active].first)
     }
 
     @Test fun profileRespectsLockedIdentifier() {

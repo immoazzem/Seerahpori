@@ -43,7 +43,9 @@ data class QuizRow(val title:String, val number:String, val url:String, val stat
 data class QuizGroup(val course:String, val stats:List<Pair<String,String>>, val entries:List<QuizRow>, val ranks:String?,
     val progress:String="", val next:QuizNext?=null)
 data class RankRow(val place:String, val name:String, val points:String, val detail:String)
-data class Ranking(val title:String, val tabs:List<Pair<String,String>>, val rows:List<RankRow>, val own:String, val rule:String)
+data class Ranking(val title:String,val summary:String,val description:String,val tabs:List<Pair<String,String>>,
+    val active:Int,val podium:List<RankRow>,val listTitle:String,val rows:List<RankRow>,
+    val own:String,val quizLabel:String?,val rule:String)
 
 private fun Element.label(css:String) = selectFirst(css)?.text()?.trim()?.take(240).orEmpty()
 private fun Element.href(css:String) = selectFirst(css)?.attr("href").orEmpty()
@@ -71,21 +73,7 @@ object StudyPages {
 
     fun quizzes(doc:Document):List<QuizGroup> = EnrolledQuizzes.parse(doc).groups
 
-    fun ranking(doc:Document):Ranking {
-        val tabs=doc.select("a.lb-tab").mapNotNull { tab ->
-            StudyRoutes.ranking(tab.attr("href"))?.let { tab.text().take(48) to it }
-        }
-        check(tabs.isNotEmpty() || doc.selectFirst(".lb,.lb-empty")!=null)
-        val podium=doc.select(".lb-podium__spot").mapNotNull { item ->
-            val n=(1..3).find { item.hasClass("lb-podium__spot--"+it) } ?: return@mapNotNull null
-            RankRow(n.toString(),item.label(".lb-podium__name"),item.label(".lb-podium__points"),item.label(".lb-podium__quizzes"))
-        }.sortedBy { it.place }
-        val rows=doc.select(".lb-row").map {
-            RankRow(it.label(".lb-row__rank"),it.label(".lb-row__name"),it.label(".lb-row__points"),it.label(".lb-row__meta"))
-        }
-        val all=(podium+rows).filter { it.name.isNotBlank() }.distinctBy { it.place.western().filter(Char::isDigit) to it.name }
-        return Ranking(doc.label(".lb-stage__title"),tabs,all,doc.label(".lb-unranked,.lb-me"),doc.label(".lb-rule"))
-    }
+    fun ranking(doc:Document):Ranking = EnrolledRanking.parse(doc)
 }
 
 /** These links come from the current learner's actual Read and Download controls. */
