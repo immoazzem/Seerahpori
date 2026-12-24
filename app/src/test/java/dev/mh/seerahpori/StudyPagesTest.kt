@@ -82,15 +82,13 @@ class StudyPagesTest {
     }
 
     @Test fun quizResultsLinkOnlyToLessons() {
-        val quiz="""<section class=mq><h2 class=mq-head__title>Overview</h2><a class=mq-head__lb href="$board">Rank</a>
-        <dl class=mq-stats><div><dt>Score</dt><dd>7/10</dd></div></dl>
-        <a class=mq-item href="/learn/course-a/unit-1"><span class=mq-item__title>Lesson</span><span class=mq-item__no>২.৩</span></a>
-        <a class=mq-item href="/logout"><span class=mq-item__title>Other</span></a></section>"""
-        val group=StudyPages.quizzes(Jsoup.parse(quiz)).single()
-        assertEquals(listOf("Score" to "7/10"),group.stats)
-        assertEquals(Site.ROOT+board,group.ranks)
-        assertEquals(fakeFirst,group.entries.single().url)
-        assertEquals("2.3",group.entries.single().number.western())
+        val doc=QuizFixture.doc()
+        val group=StudyPages.quizzes(doc).single()
+        assertEquals(StudyRoutes.RANKS+"?course="+QuizFixture.slug,group.ranks)
+        assertEquals(listOf(QuizFixture.first,QuizFixture.second).map { Site.ROOT+it },group.entries.map { it.url })
+        assertEquals("2.1",group.entries.first().number.western())
+        doc.selectFirst(".mq-item")!!.attr("href","/logout")
+        assertThrows(IllegalStateException::class.java) { StudyPages.quizzes(doc) }
     }
 
     @Test fun rankingSortsPodiumAndLimitsPeriods() {

@@ -40,7 +40,8 @@ data class GroupLink(val title:String, val url:String)
 data class ProfileField(val label:String, val value:String, val locked:Boolean)
 data class Profile(val name:String, val joined:String, val fields:List<ProfileField>, val google:String)
 data class QuizRow(val title:String, val number:String, val url:String, val status:String)
-data class QuizGroup(val course:String, val stats:List<Pair<String,String>>, val entries:List<QuizRow>, val ranks:String?)
+data class QuizGroup(val course:String, val stats:List<Pair<String,String>>, val entries:List<QuizRow>, val ranks:String?,
+    val progress:String="", val next:QuizNext?=null)
 data class RankRow(val place:String, val name:String, val points:String, val detail:String)
 data class Ranking(val title:String, val tabs:List<Pair<String,String>>, val rows:List<RankRow>, val own:String, val rule:String)
 
@@ -68,23 +69,7 @@ object StudyPages {
         return Profile(name,doc.label(".profile-hero__joined"),fields,doc.label(".profile-google__state"))
     }
 
-    fun quizzes(doc:Document):List<QuizGroup> {
-        val groups=doc.select("section.mq")
-        check(groups.isNotEmpty() || doc.selectFirst(".mq-empty,.mq__empty")!=null)
-        return groups.map { group ->
-            val stats=group.select(".mq-stats dt").mapNotNull { term ->
-                val value=term.nextElementSibling()?.takeIf { it.tagName()=="dd" } ?: return@mapNotNull null
-                term.text().take(60) to value.text().take(80)
-            }
-            val entries=group.select("a.mq-item").mapNotNull { item ->
-                val url=Student.lesson(item.attr("href")) ?: return@mapNotNull null
-                val title=item.label(".mq-item__title").ifBlank { return@mapNotNull null }
-                QuizRow(title,item.label(".mq-item__no"),url,item.label(".mq-item__score,.mq-item__result,.mq-item__start"))
-            }.distinctBy { it.url }
-            check(entries.isNotEmpty() || group.selectFirst(".mq-item")==null)
-            QuizGroup(group.label(".mq-head__title"),stats,entries,StudyRoutes.ranking(group.href(".mq-head__lb")))
-        }
-    }
+    fun quizzes(doc:Document):List<QuizGroup> = EnrolledQuizzes.parse(doc).groups
 
     fun ranking(doc:Document):Ranking {
         val tabs=doc.select("a.lb-tab").mapNotNull { tab ->

@@ -124,6 +124,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                   toggleLanguage: () -> Unit, change: (Page, Boolean) -> Unit, clear: () -> Unit,
                   accountGeneration:Int=0,loadStudentService:((String)->StudentServiceView)?=null,
                   openOfficialStudentService:((String)->Unit)?=null,loadDiscovery:(String)->DiscoveryInfo=PublicDiscovery::load,
+                  readQuizDocument:(String)->org.jsoup.nodes.Document=Student::fetch,
                   loadLearning: () -> LearningGuide = PublicLearning::fetch) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var detail by rememberSaveable { mutableIntStateOf(-1) }
@@ -183,7 +184,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                     publicCourses -> PublicCourseCatalog(back,launch)
                     publicCatalog -> PublicBookCatalog(back,launch)
                     publicLearning -> PublicLearningPage(back,open,launch,loadLearning)
-                    screen.isNotEmpty() -> key(accountGeneration) { StudentDestination(screen,library,sync,open,back,loadStudentService,openOfficialStudentService) }
+                    screen.isNotEmpty() -> key(accountGeneration) { StudentDestination(screen,library,sync,open,back,loadStudentService,openOfficialStudentService,readQuizDocument) }
                     detail >= 0 -> CoursePage(detail, saved, ready, back, open) { edit = it }
                     tab == 0 -> Home(homeScroll, recent, library, sync, open, toggleLanguage) { detail = it }
                     tab == 1 -> key(accountGeneration) { BookShelf(library,open,sync) }

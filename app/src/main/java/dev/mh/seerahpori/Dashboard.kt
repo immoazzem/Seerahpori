@@ -131,7 +131,8 @@ private val pageSpacing=Arrangement.spacedBy(12.dp)
 
 @Composable
 internal fun StudentDestination(screen:String, library:Library, sync:()->Unit, open:(String)->Unit, back:()->Unit,
-    loadService:((String)->StudentServiceView)?=null,officialService:((String)->Unit)?=null) {
+    loadService:((String)->StudentServiceView)?=null,officialService:((String)->Unit)?=null,
+    readQuizDocument:(String)->org.jsoup.nodes.Document=Student::fetch) {
     var sub by remember(screen) { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     val route=sub ?: screen
@@ -167,8 +168,17 @@ internal fun StudentDestination(screen:String, library:Library, sync:()->Unit, o
                     StudyRoutes.PROFILE -> Online(route,login,{StudyPages.profile(Student.fetch(it))}) { profile ->
                         ProfilePage(profile,library) { sub=it }
                     }
-                    StudyRoutes.QUIZZES -> Online(route,login,{StudyPages.quizzes(Student.fetch(it))}) { data ->
-                        CourseQuizzes(data,open) { sub=it }
+                    StudyRoutes.QUIZZES -> Online(route,login,{ EnrolledQuizzes.load(library,current,readQuizDocument) }) { page ->
+                        when {
+                            !current() -> LoadError(true,login)
+                            page is QuizOverview -> CourseQuizzes(page.groups,{ link ->
+                                if(current() && page.groups.any { group -> group.entries.any { it.url==link } }) open(link)
+                            },{ link ->
+                                if(current() && page.groups.any { it.ranks==link }) sub=link
+                            },page.summary)
+                            else -> SummaryCard(tr("কুইজের তথ্য যাচাই করা যায়নি","Quiz details unavailable"),
+                                tr("এই পাতার তথ্য থেকে কুইজের অবস্থা নিশ্চিত করা যায়নি।","This page didn’t confirm your quiz status."))
+                        }
                     }
                     StudyRoutes.AFFILIATE, StudyRoutes.SESSIONS, StudyRoutes.SCHOLARSHIP_REQUESTS -> Online(route,login,{ url ->
                         if(!current()) throw SignInNeeded()
@@ -313,28 +323,30 @@ internal fun BookShelf(library:Library,open:(String)->Unit,sync:()->Unit,back:((
 }
 
 @Composable
-internal fun CourseQuizzes(groups:List<QuizGroup>,open:(String)->Unit,rank:(String)->Unit) {
-    var selected by rememberSaveable { mutableIntStateOf(0) }
-    var query by rememberSaveable { mutableStateOf("") }
+internal fun CourseQuizzes(groups:List<QuizGroup>,open:(String)->Unit,rank:(String)->Unit,summary:String="") {
+    var selected by remember(groups) { mutableIntStateOf(0) }
+    var query by remember(groups) { mutableStateOf("") }
     val picked=selected.coerceAtMost(groups.lastIndex)
     val group=groups.getOrNull(picked)
     val state=rememberLazyListState()
     LaunchedEffect(query,picked) { state.scrollToItem(0) }
-    LazyColumn(Modifier.fillMaxSize(),state=state,contentPadding=pageInsets,verticalArrangement=pageSpacing) {
-        if(group==null) item { SummaryCard(tr("কুইজ পাওয়া যায়নি","No course quizzes")) }
+    LazyColumn(Modifier.fillMaxSize().testTag("course-quiz-hub"),state=state,contentPadding=pageInsets,verticalArrangement=pageSpacing) {
+        if(summary.isNotBlank()) item { Label(summary,15,color=Muted) }
+        if(group==null) item { SummaryCard(tr("কুইজের তথ্য যাচাই করা যায়নি","Quiz details unavailable")) }
         if(groups.size>1) item { Filters(groups.map { it.course },picked){selected=it;query=""} }
         if(group!=null) {
             item {
-                SummaryCard(group.course) {
+                SummaryCard(group.course,group.progress) {
                     group.stats.forEach { (k,v) ->
                         Row(Modifier.fillMaxWidth()) {
                             Label(k,14,color=Muted,modifier=Modifier.weight(1f))
                             Label(v,14,FontWeight.SemiBold,Pine)
                         }
                     }
-                    Action(tr("লিডারবোর্ড","Leaderboard"),Modifier.fillMaxWidth()) {rank(group.ranks ?: StudyRoutes.RANKS)}
+                    group.ranks?.let { url -> Action(tr("লিডারবোর্ড","Leaderboard"),Modifier.fillMaxWidth()) {rank(url)} }
                 }
             }
+            group.next?.let { next -> item { SummaryCard(next.label,next.title,Modifier.testTag("course-next-quiz")) } }
             item {
                 Label(tr("কুইজের ক্লাস","Lessons with quizzes"),17,FontWeight.Bold)
                 Label(tr("ক্লাসটি খুলতে চাপুন। কুইজ জমা দিতে সাইট ব্যবহার করুন।","Tap to study the lesson. Graded attempts are still on the website."),13,color=Muted)
