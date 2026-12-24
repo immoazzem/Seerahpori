@@ -109,12 +109,12 @@ The anonymous public catalog now has a native read-only browse/search/category s
 | ID | User task | Status | Current behavior or next check |
 | --- | --- | --- | --- |
 | PUB-01 | Home and learning approach | Partial | The home screen includes course guides. Add the introduction, teaching approach, reviews and statistics. |
-| PUB-02 | Help, FAQ and contact | Planned | Provide help, frequently asked questions, contact details and intentional external handoffs. |
-| PUB-03 | Live course catalog | Partial | Native refreshable public course and bundle list, category/title search, observed prices and explicit official detail handoff. Existing preview routes stay intact. Android transport/UI and full catalog filters remain unverified. |
-| PUB-04 | Course details and outline | Partial | Course guides show the bundled previews. Add live module details, benefits, pricing and entitlement checks. |
+| PUB-02 | Help, FAQ and contact | Partial | Native read-only public homepage FAQ, expandable answers and published telephone/address; explicit official-site handoff. Android navigation and network transport unverified. |
+| PUB-03 | Live course catalog | Partial | Native refreshable public course and bundle list, category/title search, observed prices and native detail navigation. Existing preview routes stay intact. Android transport/UI and full catalog filters remain unverified. |
+| PUB-04 | Course details and outline | Partial | Native current public title, instructor, benefits, price, expandable modules/lesson headings and course FAQs. Open only the 20 existing app-supported free previews when advertised by the same course. Paid access, entitlement checks, enrollment and Android validation remain unresolved. |
 | PUB-05 | Free preview | Native | The existing catalog includes 20 free lessons. Recheck preview availability as the site changes. |
 | PUB-06 | Timed promotions and coupons | Planned | Use the server’s terms, validity periods and prices. Test expired offers. |
-| PUB-07 | Bundle detail | Planned | Show included courses, pricing and eligibility before checkout. |
+| PUB-07 | Bundle detail | Partial | Native read-only bundle identity, included course/book metadata and displayed prices, with explicit first-party official item links only. Ownership, eligibility, checkout and Android validation remain unresolved. |
 | PUB-08 | Promotional landing page | Planned | Map promotional pages to the current offer and handle an expired campaign. |
 | PUB-09 | Workshop catalog | Planned | List upcoming, past and unavailable workshops. |
 | PUB-10 | Workshop enrollment and attendance | Planned | Check eligibility, event times, attendance and access after enrollment. |

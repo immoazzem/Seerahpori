@@ -1,6 +1,8 @@
 package dev.mh.seerahpori
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -15,19 +17,35 @@ import androidx.compose.ui.unit.dp
 /** Public browsing never changes the authenticated course shelf or creates an enrollment. */
 @Composable
 internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
-    load:(String)->List<PublicCourse> = { PublicCourses.list(PublicCourses.fetch(it)) }) {
+    load:(String)->List<PublicCourse> = { PublicCourses.list(PublicCourses.fetch(it)) },
+    loadDetail:(String)->PublicCourseDetail = { PublicCourseDetails.parse(it,PublicCourseDetails.fetch(it)) }) {
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
+    var selected by rememberSaveable { mutableStateOf("") }
+    var detailRefresh by remember { mutableIntStateOf(0) }
+    val up:()->Unit={ if(selected.isNotEmpty()) selected="" else close() }
+    BackHandler(selected.isNotEmpty(),onBack=up)
     Column(Modifier.fillMaxSize().testTag("public-course-catalog")) {
         Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
-            IconAction(Glyph.BACK,tr("ফিরুন","Back"),onClick=close)
-            Label(tr("কোর্সের তালিকা","Course catalog"),23,FontWeight.Bold,
+            IconAction(Glyph.BACK,tr("ফিরুন","Back"),onClick=up)
+            Label(if(selected.isBlank()) tr("কোর্সের তালিকা","Course catalog") else tr("বিস্তারিত","Course details"),23,FontWeight.Bold,
                 modifier=Modifier.weight(1f).padding(start=2.dp))
-            IconAction(Glyph.REFRESH,tr("হালনাগাদ","Refresh")) { refresh++ }
+            IconAction(Glyph.REFRESH,tr("হালনাগাদ","Refresh")) { if(selected.isBlank()) refresh++ else detailRefresh++ }
         }
         key(refresh) {
             Online(Site.CATALOG,{},load) { courses ->
+                if(selected.isNotBlank()) {
+                    if(courses.none { it.url==selected }) {
+                        SummaryCard(tr("আইটেমটি আর তালিকায় নেই","This item is no longer listed")) {
+                            Action(tr("তালিকায় ফিরুন","Return to catalog"),onClick=up)
+                        }
+                    } else key(selected,detailRefresh) {
+                        Online(selected,{},loadDetail) { details ->
+                            if(details.url==selected) PublicCourseDetailsPage(details,openPage)
+                        }
+                    }
+                } else {
                 val categories=courses.map { it.category }.filter { it.isNotBlank() }.distinct()
                 val activeCategory=category.takeIf { it in categories }.orEmpty()
                 val results=PublicCourses.search(courses,query,activeCategory)
@@ -62,12 +80,139 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
                             else Label(tr("মূল্য সাইটে দেখুন","Check price on site"),13,color=Muted)
                             if(course.original.isNotBlank()) Label(tr("আগের মূল্য · ","Previous price · ")+course.original,12,color=Muted)
                             if(course.offer.isNotBlank()) Label(course.offer,12,FontWeight.Medium,Pine)
-                            Action(tr("অফিসিয়াল পাতা দেখুন ↗","Open official page ↗"),
+                            Action(tr("বিস্তারিত দেখুন","View details"),
                                 Modifier.fillMaxWidth(),onClick={
-                                    if(PublicCourseRoutes.detail(course.url)==course.url) openPage(course.url)
+                                    if(PublicCourseRoutes.detail(course.url)==course.url) { selected=course.url; detailRefresh=0 }
                                 })
                         }
                     }
+                }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->Unit) {
+    LazyColumn(Modifier.fillMaxSize().testTag("public-course-detail"),
+        contentPadding=PaddingValues(18.dp,8.dp,18.dp,24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        item {
+            SummaryCard(info.title) {
+                if(info.bundle) Label(tr("বান্ডেল","Bundle"),14,FontWeight.Bold,Pine)
+                if(info.category.isNotBlank()) Label(info.category,14,color=Muted)
+                if(info.description.isNotBlank()) Label(info.description,14)
+                if(info.instructor.isNotBlank()) Label(tr("শিক্ষক · ","Instructor · ")+info.instructor,14,FontWeight.SemiBold)
+                if(info.designation.isNotBlank()) Label(info.designation,13,color=Muted)
+                if(info.stats.isNotEmpty()) Label(info.stats.joinToString(" · "),14,color=Muted)
+            }
+        }
+        item {
+            SummaryCard(tr("সাইটে প্রদর্শিত মূল্য","Published price")) {
+                if(info.price.isNotBlank()) Label(info.price,22,FontWeight.Bold,Pine)
+                else Label(tr("মূল্য সাইটে দেখুন","Check price on site"),14,color=Muted)
+                if(info.original.isNotBlank()) Label(tr("আগের মূল্য · ","Previous price · ")+info.original,13,color=Muted)
+                if(info.savings.isNotBlank()) Label(info.savings,13,color=Pine)
+                Label(tr("মূল্য, অফার, ভর্তি ও প্রবেশাধিকার অফিসিয়াল সাইটে যাচাই করুন।",
+                    "Confirm price, offers, enrollment and access on the official site."),13,color=Muted)
+                Action(tr("অফিসিয়াল পাতা দেখুন ↗","Open official page ↗"),Modifier.fillMaxWidth(),
+                    onClick={if(PublicCourseRoutes.detail(info.url)==info.url) openPage(info.url)})
+            }
+        }
+        items(info.points) { section ->
+            SummaryCard(section.title) { section.items.forEach { Label("• "+it,14) } }
+        }
+        if(info.modules.isNotEmpty()) {
+            item { Label(tr("কোর্সের পাঠ্যক্রম","Public course outline"),18,FontWeight.Bold) }
+            itemsIndexed(info.modules) { index,module ->
+                var expanded by rememberSaveable(info.url,index) { mutableStateOf(false) }
+                SummaryCard(module.title) {
+                    if(module.meta.isNotBlank()) Label(module.meta,13,color=Muted)
+                    TextButton(onClick={ expanded=!expanded }) {
+                        Label(if(expanded) tr("ক্লাস গুটিয়ে নিন","Collapse lessons") else tr("ক্লাস দেখুন","Show lessons"),14,color=Pine)
+                    }
+                    if(expanded) module.lessons.forEach { lesson ->
+                        Column(Modifier.fillMaxWidth().padding(vertical=5.dp)) {
+                            Label(listOf(lesson.number,lesson.title).filter { it.isNotBlank() }.joinToString(" · "),14)
+                            if(lesson.preview!=null) TextButton(onClick={ lesson.preview.let(openPage) }) {
+                                Label(tr("ফ্রি ক্লাস দেখুন","Watch free lesson"),14,color=Pine)
+                            } else if(lesson.free) Label(tr("ফ্রি ক্লাস অফিসিয়াল পাতায় দেখুন","Free lesson on official page"),12,color=Muted)
+                            else Label(tr("প্রকাশিত পাঠ্যক্রম","Outline only"),12,color=Muted)
+                        }
+                    }
+                }
+            }
+        }
+        if(info.included.isNotEmpty()) {
+            item { Label(tr("বান্ডেলে যা আছে","Included in bundle"),18,FontWeight.Bold) }
+            items(info.included) { entry ->
+                SummaryCard(entry.title) {
+                    if(entry.meta.isNotBlank()) Label(entry.meta,13,color=Muted)
+                    if(entry.price.isNotBlank()) Label(entry.price,14,color=Pine)
+                    if(entry.url!=null) TextButton(onClick={
+                        if(PublicCourseRoutes.detail(entry.url)==entry.url || PublicBookRoutes.detail(entry.url)==entry.url)
+                            openPage(entry.url)
+                    }) { Label(tr("অফিসিয়াল পাতা ↗","Official item page ↗"),14,color=Pine) }
+                }
+            }
+        }
+        if(info.bonus.isNotEmpty()) item {
+            SummaryCard(tr("সাইটে প্রকাশিত অতিরিক্ত সুবিধা","Published extras")) {
+                info.bonus.forEach { Label("• "+it,14) }
+            }
+        }
+        if(info.relatedBundle!=null) item {
+            SummaryCard(tr("সম্পর্কিত বান্ডেল","Related bundle")) {
+                Action(tr("অফিসিয়াল বান্ডেল ↗","Official bundle ↗"),Modifier.fillMaxWidth(),onClick={
+                    if(PublicCourseRoutes.detail(info.relatedBundle)==info.relatedBundle) openPage(info.relatedBundle)
+                })
+            }
+        }
+        if(info.faq.isNotEmpty()) {
+            item { Label(tr("সাধারণ প্রশ্ন","Course FAQ"),18,FontWeight.Bold) }
+            items(info.faq) { entry -> PublicFaqCard(entry) }
+        }
+    }
+}
+
+@Composable
+private fun PublicFaqCard(entry:PublicFaq) {
+    var expanded by rememberSaveable(entry.question) { mutableStateOf(false) }
+    SummaryCard(entry.question) {
+        TextButton(onClick={expanded=!expanded}) {
+            Label(if(expanded) tr("উত্তর গুটান","Hide answer") else tr("উত্তর দেখুন","Show answer"),14,color=Pine)
+        }
+        if(expanded) Label(entry.answer,14)
+    }
+}
+
+@Composable
+internal fun PublicHelpPage(close:()->Unit,openPage:(String)->Unit,
+    load:(String)->PublicHelpInfo = { PublicHelp.parse(PublicHelp.fetch()) }) {
+    var refresh by remember { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxSize().testTag("public-help")) {
+        Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
+            IconAction(Glyph.BACK,tr("ফিরুন","Back"),onClick=close)
+            Label(tr("সহায়তা ও যোগাযোগ","Help and contact"),22,FontWeight.Bold,modifier=Modifier.weight(1f))
+            IconAction(Glyph.REFRESH,tr("হালনাগাদ","Refresh")) { refresh++ }
+        }
+        key(refresh) {
+            Online(PublicHelp.ROOT,{},load) { info ->
+                LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(18.dp,8.dp,18.dp,24.dp),
+                    verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    item {
+                        SummaryCard(tr("অফিসিয়াল যোগাযোগ","Official contact")) {
+                            SelectionContainer {
+                                Column {
+                                    if(info.phone.isNotBlank()) Label(tr("ফোন · ","Phone · ")+info.phone,16,FontWeight.SemiBold)
+                                    if(info.address.isNotBlank()) Label(info.address,14)
+                                }
+                            }
+                            Action(tr("সাইটে যোগাযোগ দেখুন ↗","Open official site ↗"),Modifier.fillMaxWidth(),onClick={openPage(PublicHelp.ROOT)})
+                        }
+                    }
+                    if(info.faq.isNotEmpty()) item { Label(tr("সাধারণ প্রশ্ন","Frequently asked questions"),18,FontWeight.Bold) }
+                    items(info.faq) { entry -> PublicFaqCard(entry) }
                 }
             }
         }

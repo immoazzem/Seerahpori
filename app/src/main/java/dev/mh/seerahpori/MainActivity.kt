@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
                 library=Library()
                 startActivity(Intent(this,LoginActivity::class.java))
             }
-            link in listOf(Site.BOOKS,Site.QUIZ,Site.POLICY,Site.TERMS,Site.CATALOG) ||
+            link in listOf(Site.BOOKS,Site.QUIZ,Site.POLICY,Site.TERMS,Site.CATALOG,PublicHelp.ROOT) ||
                 PublicBookRoutes.detail(link)==link || PublicCourseRoutes.detail(link)==link || courses.any { it.url==link } ->
                 openOutside(link,english)
             else -> Unit
@@ -117,10 +117,11 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
     var screen by rememberSaveable { mutableStateOf("") }
     var publicCatalog by rememberSaveable { mutableStateOf(false) }
     var publicCourses by rememberSaveable { mutableStateOf(false) }
+    var publicHelp by rememberSaveable { mutableStateOf(false) }
     var afterLogin by rememberSaveable { mutableStateOf("") }
     val ready = library.status==LibraryState.Ready
     LaunchedEffect(library.status,clearing) {
-        if(clearing) { screen=""; afterLogin=""; publicCatalog=false; publicCourses=false }
+        if(clearing) { screen=""; afterLogin=""; publicCatalog=false; publicCourses=false; publicHelp=false }
         else if(ready && afterLogin.isNotEmpty()) { screen=afterLogin; afterLogin="" }
         else if(library.status==LibraryState.SignedOut) afterLogin=""
     }
@@ -128,6 +129,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
         if(!clearing) when {
             url==Site.BOOKS -> publicCatalog=true
             url==Site.CATALOG -> publicCourses=true
+            url==PublicHelp.ROOT -> publicHelp=true
             url==Site.DASHBOARD -> launch(Site.DASHBOARD)
             url==Student.MINE || StudyRoutes.allowed(url) -> {
                 if(library.status==LibraryState.SignedOut) {
@@ -141,6 +143,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
     }
     val back:()->Unit = {
         when {
+            publicHelp -> publicHelp=false
             publicCourses -> publicCourses=false
             publicCatalog -> publicCatalog=false
             screen.isNotEmpty() -> screen=""
@@ -148,11 +151,12 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
             else -> tab=0
         }
     }
-    BackHandler(enabled = publicCourses || publicCatalog || screen.isNotEmpty() || detail >= 0 || tab != 0,onBack=back)
+    BackHandler(enabled = publicHelp || publicCourses || publicCatalog || screen.isNotEmpty() || detail >= 0 || tab != 0,onBack=back)
     Surface(Modifier.fillMaxSize(), color = Backdrop) {
         Column(Modifier.safeDrawingPadding().fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth()) {
                 when {
+                    publicHelp -> PublicHelpPage(back,launch)
                     publicCourses -> PublicCourseCatalog(back,launch)
                     publicCatalog -> PublicBookCatalog(back,launch)
                     screen.isNotEmpty() -> StudentDestination(screen,library,sync,open,back)
@@ -163,7 +167,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                     else -> Settings(ready, clearing, toggleLanguage, open, clear)
                 }
             }
-            if (!publicCourses && !publicCatalog && detail < 0 && screen.isEmpty()) BottomBar(tab) { tab = it }
+            if (!publicHelp && !publicCourses && !publicCatalog && detail < 0 && screen.isEmpty()) BottomBar(tab) { tab = it }
         }
         edit?.let { page ->
             EditPage(page, saved.any { it.link == page.link }, { edit = null }) { updated, remove ->
@@ -287,6 +291,8 @@ private fun Home(scroll: LazyListState, recent: Page?, library: Library, sync: (
                     }
                 }
             }
+            Spacer(Modifier.height(12.dp))
+            Action(tr("সহায়তা ও যোগাযোগ","Help and contact"),Modifier.fillMaxWidth(),onClick={open(PublicHelp.ROOT)})
         }
     }
 }

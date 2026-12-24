@@ -161,6 +161,9 @@ class DashboardTest {
             PublicCourseCatalog({}, {launches.add(it)}, {url->
                 Assert.assertEquals(Site.CATALOG,url)
                 items
+            }, {url ->
+                Assert.assertEquals(first,url)
+                PublicCourseDetail(first,"Sample history",false,category="Seerah",price="৳100",instructor="Teacher A")
             })
         } }
         ui.waitUntil(10000) { ui.onAllNodesWithTag("public-course-list").fetchSemanticsNodes().isNotEmpty() }
@@ -168,8 +171,30 @@ class DashboardTest {
         ui.onNodeWithText("Arabic bundle").assertDoesNotExist()
         ui.onNodeWithText("Sample history").assertExists()
         ui.runOnIdle { Assert.assertTrue(launches.isEmpty()) }
+        ui.onNodeWithText("View details").performClick()
+        ui.waitUntil(10000) { ui.onAllNodesWithTag("public-course-detail").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Instructor · Teacher A").assertExists()
+        ui.runOnIdle { Assert.assertTrue(launches.isEmpty()) }
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Open official page ↗"))
         ui.onNodeWithText("Open official page ↗").performClick()
         ui.runOnIdle { Assert.assertEquals(listOf(first),launches) }
+        ui.onNodeWithContentDescription("Back").performClick()
+        ui.onNodeWithTag("public-course-list").assertExists()
+        ui.onNodeWithText("Arabic bundle").assertDoesNotExist()
+    }
+
+    @Test fun publicHelpShowsNativeFaqWithoutLaunchingWebsite() {
+        ui.setContent { StudyTheme(true) {
+            PublicHelpPage({}, {launches.add(it)}) {
+                PublicHelpInfo(listOf(PublicFaq("Example question?","Example answer.")),"+8801234567890","Example office")
+            }
+        } }
+        ui.waitUntil(10000) { ui.onAllNodesWithText("Official contact").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Phone · +8801234567890").assertExists()
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Show answer"))
+        ui.onNodeWithText("Show answer").performClick()
+        ui.onNodeWithText("Example answer.").assertExists()
+        ui.runOnIdle { Assert.assertTrue(launches.isEmpty()) }
     }
 
     @Test fun quizOpensMatchingClassAndNoSubmission() {
