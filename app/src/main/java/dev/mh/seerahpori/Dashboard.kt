@@ -155,7 +155,8 @@ internal fun StudentDestination(screen:String, library:Library, sync:()->Unit, o
 }
 
 @Composable
-private fun MyCourses(library:Library, open:(String)->Unit) {
+internal fun MyCourses(library:Library, open:(String)->Unit,
+    loadGroups:()->List<GroupLink> = { StudyPages.groups(Student.fetch(Site.DASHBOARD)) }) {
     var filter by rememberSaveable { mutableIntStateOf(0) }
     val all=library.courses
     val done=all.filter { it.total>0 && it.done==it.total }
@@ -165,7 +166,7 @@ private fun MyCourses(library:Library, open:(String)->Unit) {
     var notices by remember { mutableStateOf(emptyList<GroupLink>()) }
     LaunchedEffect(all) {
         if(all.isNotEmpty()) notices=withContext(Dispatchers.IO) {
-            runCatching { StudyPages.groups(Student.fetch(Site.DASHBOARD)) }.getOrDefault(emptyList())
+            runCatching { loadGroups() }.getOrDefault(emptyList())
         }
     }
     LazyColumn(Modifier.fillMaxSize().testTag("course-list"),contentPadding=pageInsets,verticalArrangement=pageSpacing) {

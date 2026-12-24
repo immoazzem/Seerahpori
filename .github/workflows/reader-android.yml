@@ -1,7 +1,7 @@
 name: Android update, classroom, reader and preview
 on:
   push:
-    branches: [study/lesson-tools-0.5, qa/public-course-details-help, qa/public-policies-practice, qa/public-student-discovery, qa/public-learning-guide, qa/public-campaign-preview, qa/public-course-categories]
+    branches: [study/lesson-tools-0.5, qa/public-course-details-help, qa/public-policies-practice, qa/public-student-discovery, qa/public-learning-guide, qa/public-campaign-preview, qa/public-course-categories, qa/native-account-isolation]
     paths:
       - '.github/workflows/reader-android.yml'
       - 'app/src/androidTest/**'
@@ -15,6 +15,7 @@ permissions:
 
 jobs:
   reader:
+    if: github.ref_name != 'qa/native-account-isolation'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -101,7 +102,7 @@ jobs:
           runCheck PreviewPlaybackTest -e publicPreview yes
 
   host:
-    if: github.ref_name == 'qa/public-course-details-help' || github.ref_name == 'qa/public-policies-practice' || github.ref_name == 'qa/public-student-discovery' || github.ref_name == 'qa/public-learning-guide' || github.ref_name == 'qa/public-campaign-preview' || github.ref_name == 'qa/public-course-categories'
+    if: github.ref_name == 'qa/public-course-details-help' || github.ref_name == 'qa/public-policies-practice' || github.ref_name == 'qa/public-student-discovery' || github.ref_name == 'qa/public-learning-guide' || github.ref_name == 'qa/public-campaign-preview' || github.ref_name == 'qa/public-course-categories' || github.ref_name == 'qa/native-account-isolation'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -115,7 +116,11 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager "platforms;android-36" "build-tools;35.0.0"
-          ./gradlew :app:testDebugUnitTest :app:lintRelease
+          if [[ "$GITHUB_REF_NAME" == "qa/native-account-isolation" ]]; then
+            ./gradlew :app:testDebugUnitTest --tests 'dev.mh.seerahpori.AccountIsolationScreenTest'
+          else
+            ./gradlew :app:testDebugUnitTest :app:lintRelease
+          fi
       - name: Verify JavaScript player and lesson-tool regressions
         shell: bash
         run: node --test tools/media-panel.test.cjs tools/lesson-tools.test.cjs
