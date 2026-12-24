@@ -1,7 +1,7 @@
 name: Android update, classroom, reader and preview
 on:
   push:
-    branches: [study/lesson-tools-0.5, qa/public-course-details-help]
+    branches: [study/lesson-tools-0.5, qa/public-course-details-help, qa/public-policies-practice]
     paths:
       - '.github/workflows/reader-android.yml'
       - 'app/src/androidTest/**'
@@ -91,7 +91,7 @@ jobs:
           runCheck PreviewPlaybackTest -e publicPreview yes
 
   host:
-    if: github.ref_name == 'qa/public-course-details-help'
+    if: github.ref_name == 'qa/public-course-details-help' || github.ref_name == 'qa/public-policies-practice'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
                 library=Library()
                 startActivity(Intent(this,LoginActivity::class.java))
             }
-            link in listOf(Site.BOOKS,Site.QUIZ,Site.POLICY,Site.TERMS,Site.CATALOG,PublicHelp.ROOT) ||
+            link in listOf(Site.BOOKS,Site.QUIZ,Site.POLICY,Site.TERMS,Site.REFUND,Site.CATALOG,PublicHelp.ROOT) ||
                 PublicBookRoutes.detail(link)==link || PublicCourseRoutes.detail(link)==link || courses.any { it.url==link } ->
                 openOutside(link,english)
             else -> Unit
@@ -118,10 +118,11 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
     var publicCatalog by rememberSaveable { mutableStateOf(false) }
     var publicCourses by rememberSaveable { mutableStateOf(false) }
     var publicHelp by rememberSaveable { mutableStateOf(false) }
+    var publicService by rememberSaveable { mutableStateOf("") }
     var afterLogin by rememberSaveable { mutableStateOf("") }
     val ready = library.status==LibraryState.Ready
     LaunchedEffect(library.status,clearing) {
-        if(clearing) { screen=""; afterLogin=""; publicCatalog=false; publicCourses=false; publicHelp=false }
+        if(clearing) { screen=""; afterLogin=""; publicCatalog=false; publicCourses=false; publicHelp=false; publicService="" }
         else if(ready && afterLogin.isNotEmpty()) { screen=afterLogin; afterLogin="" }
         else if(library.status==LibraryState.SignedOut) afterLogin=""
     }
@@ -130,6 +131,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
             url==Site.BOOKS -> publicCatalog=true
             url==Site.CATALOG -> publicCourses=true
             url==PublicHelp.ROOT -> publicHelp=true
+            PublicServices.allowed(url) -> publicService=url
             url==Site.DASHBOARD -> launch(Site.DASHBOARD)
             url==Student.MINE || StudyRoutes.allowed(url) -> {
                 if(library.status==LibraryState.SignedOut) {
@@ -143,6 +145,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
     }
     val back:()->Unit = {
         when {
+            publicService.isNotEmpty() -> publicService=""
             publicHelp -> publicHelp=false
             publicCourses -> publicCourses=false
             publicCatalog -> publicCatalog=false
@@ -151,11 +154,12 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
             else -> tab=0
         }
     }
-    BackHandler(enabled = publicHelp || publicCourses || publicCatalog || screen.isNotEmpty() || detail >= 0 || tab != 0,onBack=back)
+    BackHandler(enabled = publicService.isNotEmpty() || publicHelp || publicCourses || publicCatalog || screen.isNotEmpty() || detail >= 0 || tab != 0,onBack=back)
     Surface(Modifier.fillMaxSize(), color = Backdrop) {
         Column(Modifier.safeDrawingPadding().fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth()) {
                 when {
+                    publicService.isNotEmpty() -> PublicServicesPage(publicService,back,launch)
                     publicHelp -> PublicHelpPage(back,launch)
                     publicCourses -> PublicCourseCatalog(back,launch)
                     publicCatalog -> PublicBookCatalog(back,launch)
@@ -167,7 +171,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                     else -> Settings(ready, clearing, toggleLanguage, open, clear)
                 }
             }
-            if (!publicHelp && !publicCourses && !publicCatalog && detail < 0 && screen.isEmpty()) BottomBar(tab) { tab = it }
+            if (publicService.isEmpty() && !publicHelp && !publicCourses && !publicCatalog && detail < 0 && screen.isEmpty()) BottomBar(tab) { tab = it }
         }
         edit?.let { page ->
             EditPage(page, saved.any { it.link == page.link }, { edit = null }) { updated, remove ->
@@ -281,7 +285,7 @@ private fun Home(scroll: LazyListState, recent: Page?, library: Library, sync: (
         }
         item {
             Row(Modifier.fillMaxWidth().padding(top = 6.dp),horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf(Glyph.QUIZ to tr("ফ্রি কুইজ ↗","Practice ↗"), Glyph.BOOK to tr("বই","Books")).forEachIndexed { i,pair ->
+                listOf(Glyph.QUIZ to tr("ফ্রি কুইজ","Practice"), Glyph.BOOK to tr("বই","Books")).forEachIndexed { i,pair ->
                     Row(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Soft)
                         .clickable { open(if (i == 0) Site.QUIZ else Site.BOOKS) }.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {

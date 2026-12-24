@@ -246,4 +246,35 @@ class DashboardTest {
         ui.onNodeWithText("Save PDF",substring=true).assertDoesNotExist()
         ui.onNodeWithText("Print").assertDoesNotExist()
     }
+
+    @Test fun publicPolicyShowsNativePreviewAndOfficialLinkIsExplicit() {
+        ui.setContent { StudyTheme(true) {
+            PublicServicesPage(Site.REFUND,{}, { launches.add(it) },loadPolicy={
+                PublicPolicy(it,"Example refund policy","Sample introduction","Sample revision",
+                    listOf(PolicySection("Example section",listOf("Sample guidance"))))
+            })
+        } }
+        ui.waitUntil(10000) { ui.onAllNodesWithTag("public-policy").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Example refund policy").assertExists()
+        ui.runOnIdle { Assert.assertTrue(launches.isEmpty()) }
+        tap("Open official page ↗")
+        ui.runOnIdle { Assert.assertEquals(listOf(Site.REFUND),launches) }
+    }
+
+    @Test fun publicPracticePreviewDoesNotSubmitAnAttempt() {
+        ui.setContent { StudyTheme(true) {
+            PublicServicesPage(Site.QUIZ,{}, { launches.add(it) },loadPractice={
+                PracticeInfo("Example practice","Example preview",
+                    listOf(PracticeOption("Mixed","Any"),PracticeOption("Easy","Basic")),
+                    listOf(PracticeOption("10 questions","Short")),"Account may be created or linked.")
+            })
+        } }
+        ui.waitUntil(10000) { ui.onAllNodesWithTag("public-practice-preview").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Example practice").assertExists()
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Account may be created or linked."))
+        ui.onNodeWithText("Account may be created or linked.").assertExists()
+        ui.runOnIdle { Assert.assertTrue(launches.isEmpty()) }
+        tap("Open official page ↗")
+        ui.runOnIdle { Assert.assertEquals(listOf(Site.QUIZ),launches) }
+    }
 }

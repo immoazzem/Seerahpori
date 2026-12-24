@@ -196,6 +196,7 @@ fun Settings(signedIn: Boolean, clearing: Boolean, toggle: () -> Unit, open: (St
             "This is an unofficial study app for personal use. Course navigation runs on your phone. Seerahpori provides the sign-in form. Bunny Stream delivers videos. Bookmarks, notes and playback positions stay on this phone. Android playback may not update course completion on the site. Links marked ↗ open externally."),15,color = Muted) }
         item { RowItem(Glyph.LINK,tr("সীরাহ পড়ির গোপনীয়তা নীতি","Seerahpori privacy policy")) { open(Site.POLICY) } }
         item { RowItem(Glyph.BOOK,tr("ব্যবহারের শর্তাবলি","Terms of use")) { open(Site.TERMS) } }
+        item { RowItem(Glyph.BOOK,tr("ফেরত নীতি","Refund policy")) { open(Site.REFUND) } }
         item { Label("Seerahpori Study  ·  0.4.0",13,FontWeight.Medium,Muted,Modifier.padding(vertical = 10.dp)) }
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },containerColor = Paper,

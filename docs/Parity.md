@@ -21,7 +21,11 @@ The public catalog is now connected to native screens from Home and Library on a
 
 ## Public course discovery source milestone (24 December 2026)
 
-The anonymous public catalog now has a native read-only browse/search/category screen from Home, including separately identified bundles and current displayed price metadata. The existing free lesson guides and owned courses were not replaced. PUB-03 moves from Web to Partial, not complete: Android build/transport, the official detail hand-off and entitlement state need verification. Public quiz setup remains Web: the observed guest start form creates or links an account using name, mobile and email; no real attempt was started. See [public course discovery QA](Public-Course-Catalog-QA.md).
+The anonymous public catalog now has a native read-only browse/search/category screen from Home, including separately identified bundles and current displayed price metadata. The existing free lesson guides and owned courses were not replaced. PUB-03 moves from Web to Partial, not complete: Android build/transport, the official detail hand-off and entitlement state need verification. The observed guest quiz start form creates or links an account using name, mobile and email; no real attempt was started. See [public course discovery QA](Public-Course-Catalog-QA.md).
+
+## Public policy and practice preview milestone (24 December 2026)
+
+Native read-only previews cover the current public privacy, terms and refund policies, and the published public quiz setup options, with explicit official handoffs. No quiz is started in-app; the account warning is retained, and no personal details or form tokens are collected. PUB-11, PUB-12 and QUI-01 move to Partial. See [public policy and practice QA](Public-Policies-Practice-QA.md). Full interactive practice and actual refund/account operations remain unverified.
 
 ## Next checks
 
@@ -84,7 +88,7 @@ The anonymous public catalog now has a native read-only browse/search/category s
 
 | ID | User task | Status | Current behavior or next check |
 | --- | --- | --- | --- |
-| QUI-01 | Public practice setup | Web | Build the guest and signed-in paths for all combinations of four difficulty options and three lengths. |
+| QUI-01 | Public practice setup | Partial | Native read-only preview of the four published difficulties, three lengths and account warning; official page opens only on tap. Selecting settings and starting the guest or signed-in quiz remain official-site tasks. |
 | QUI-02 | Public play, score and correct answers | Web | Test answer navigation, scoring, corrections and restart without mixing practice with course marks. |
 | QUI-03 | Course quiz hub | Native | Display quiz summaries, status and rankings. The lesson can open its quiz directly. |
 | QUI-04 | Course question controls | Trial | Read the active question and answer choices. Support numbered jumps, Previous and Next when enabled. |
@@ -118,8 +122,8 @@ The anonymous public catalog now has a native read-only browse/search/category s
 | PUB-08 | Promotional landing page | Planned | Map promotional pages to the current offer and handle an expired campaign. |
 | PUB-09 | Workshop catalog | Planned | List upcoming, past and unavailable workshops. |
 | PUB-10 | Workshop enrollment and attendance | Planned | Check eligibility, event times, attendance and access after enrollment. |
-| PUB-11 | Privacy and terms | Web | The app links to the official privacy policy and terms. Add readable native versions with source links. |
-| PUB-12 | Refund guidance | Planned | Present the current refund policy and route the user to support. |
+| PUB-11 | Privacy and terms | Partial | Native anonymous current policy reader with ordered sections and explicit official source links. Account-related changes remain untested. |
+| PUB-12 | Refund guidance | Partial | Native anonymous current refund policy and contact guidance plus explicit official page handoff; no refund initiated. |
 
 ## Purchases and gifts
 
