@@ -25,12 +25,32 @@ class PublicSupportScreenTest {
         </section></main>"""
     @Test fun officialSupportControlsAreAvailableWithoutLeavingNativeHelp() {
         val external=mutableListOf<String>()
+        val selected=mutableListOf<PublicSupportAction>()
         ui.setContent { StudyTheme(true) {
-            PublicHelpPage({}, {external.add(it)}) { PublicHelp.parse(Jsoup.parse(html)) }
+            PublicHelpPage({}, {external.add(it)}, {selected.add(it); true}) { PublicHelp.parse(Jsoup.parse(html)) }
         } }
         ui.waitUntil(15000) { ui.onAllNodesWithText("Official contact").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("Call support").assertExists()
         ui.onNodeWithText("WhatsApp support").assertExists()
+        ui.runOnIdle { assertTrue(external.isEmpty()); assertTrue(selected.isEmpty()) }
+        ui.onNodeWithText("Call support").performClick()
+        ui.onNodeWithText("WhatsApp support").performClick()
+        ui.runOnIdle {
+            assertEquals(listOf(PublicSupportAction(SupportChannel.Dial,"tel:+8801234567890"),
+                PublicSupportAction(SupportChannel.WhatsApp,"https://api.whatsapp.com/send/?phone=8801234567890")),selected)
+            assertTrue(external.isEmpty())
+        }
+    }
+    @Test fun missingContactHandlerKeepsTheOfficialSiteFallback() {
+        val external=mutableListOf<String>()
+        ui.setContent { StudyTheme(true) {
+            PublicHelpPage({}, {external.add(it)}, {false}) { PublicHelp.parse(Jsoup.parse(html)) }
+        } }
+        ui.waitUntil(15000) { ui.onAllNodesWithText("Official contact").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Call support").performClick()
+        ui.onNodeWithText("No compatible app found. You can use the official site.").assertExists()
         ui.runOnIdle { assertTrue(external.isEmpty()) }
+        ui.onNodeWithText("Open official site ↗").performClick()
+        ui.runOnIdle { assertEquals(listOf(PublicHelp.ROOT),external) }
     }
 }

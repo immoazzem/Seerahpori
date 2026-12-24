@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -222,7 +223,10 @@ private fun PublicFaqCard(entry:PublicFaq) {
 
 @Composable
 internal fun PublicHelpPage(close:()->Unit,openPage:(String)->Unit,
+    openSupport:((PublicSupportAction)->Boolean)?=null,
     load:(String)->PublicHelpInfo = { PublicHelp.parse(PublicHelp.fetch()) }) {
+    val context=LocalContext.current
+    var missingHandler by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize().testTag("public-help")) {
         Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -242,6 +246,23 @@ internal fun PublicHelpPage(close:()->Unit,openPage:(String)->Unit,
                                     if(info.address.isNotBlank()) Label(info.address,14)
                                 }
                             }
+                            if(info.support.isNotEmpty()) {
+                                Label(tr("অ্যাপ বেছে নিয়ে যোগাযোগ করুন। এই অ্যাপ নিজে কল বা বার্তা পাঠায় না।",
+                                    "Choose an external app. No call or message is sent by this app."),13,color=Muted)
+                                info.support.forEach { support ->
+                                    val label=when(support.channel) {
+                                        SupportChannel.Dial -> tr("সাপোর্টে কল করুন","Call support")
+                                        SupportChannel.WhatsApp -> tr("হোয়াটসঅ্যাপে সাপোর্ট","WhatsApp support")
+                                    }
+                                    Action(label,Modifier.fillMaxWidth(),onClick={
+                                        val ok=PublicSupportRoutes.valid(support) && (openSupport?.invoke(support)
+                                            ?: PublicSupportIntents.open(context,support,label))
+                                        missingHandler=!ok
+                                    })
+                                }
+                            }
+                            if(missingHandler) Label(tr("উপযুক্ত অ্যাপ পাওয়া যায়নি। অফিসিয়াল সাইট ব্যবহার করুন।",
+                                "No compatible app found. You can use the official site."),13,color=Muted)
                             Action(tr("সাইটে যোগাযোগ দেখুন ↗","Open official site ↗"),Modifier.fillMaxWidth(),onClick={openPage(PublicHelp.ROOT)})
                         }
                     }

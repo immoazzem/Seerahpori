@@ -10,7 +10,7 @@ data class PublicLesson(val title:String,val number:String,val free:Boolean,val 
 data class PublicModule(val title:String,val meta:String,val lessons:List<PublicLesson>)
 data class BundleEntry(val title:String,val price:String,val meta:String,val url:String?)
 data class PublicCourseDetail(val url:String,val title:String,val bundle:Boolean,val category:String="",val description:String="",val instructor:String="",val designation:String="",val stats:List<String> = emptyList(),val points:List<PointSection> = emptyList(),val modules:List<PublicModule> = emptyList(),val included:List<BundleEntry> = emptyList(),val faq:List<PublicFaq> = emptyList(),val price:String="",val original:String="",val savings:String="",val bonus:List<String> = emptyList(),val relatedBundle:String?=null)
-data class PublicHelpInfo(val faq:List<PublicFaq>,val phone:String,val address:String)
+data class PublicHelpInfo(val faq:List<PublicFaq>,val phone:String,val address:String, val support:List<PublicSupportAction> = emptyList())
 
 private fun Element.readText(css:String,limit:Int=240)=selectFirst(css)?.text()?.trim()?.take(limit).orEmpty()
 private fun Element.readTexts(css:String,limit:Int=240)=select(css).map { it.text().trim().take(limit) }.filter { it.isNotBlank() }
@@ -98,6 +98,6 @@ object PublicHelp {
             .firstOrNull { Regex("tel:\\+?[0-9]{7,16}").matches(it) }?.removePrefix("tel:").orEmpty()
         val address=main.readText("section.contact-cta .contact-cta__address",400)
         check(faq.isNotEmpty() || phone.isNotBlank() || address.isNotBlank())
-        return PublicHelpInfo(faq,phone,address)
+        return PublicHelpInfo(faq,phone,address,PublicSupportRoutes.actions(main))
     }
 }
