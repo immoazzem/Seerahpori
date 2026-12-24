@@ -141,7 +141,7 @@ The native Home now opens four exact public routes: workshops, gifts, and schola
 | BUY-06 | Pending, failed and duplicate transactions | Planned | Reconcile pending, cancelled and failed payments before offering another attempt. |
 | BUY-07 | Public gift selection | Partial | Native read-only public gift offer titles, available descriptions and published prices; no recipient data, entitlement inference or checkout. |
 | BUY-08 | Gift checkout | Planned | Preview the message, recipient, price and delivery details before purchase. |
-| BUY-09 | Signed-in gift composer | Planned | Support the signed-in sender’s choices, contact limits and delivery preview. |
+| BUY-09 | Signed-in gift composer | Partial | Native signed-in course choices and displayed current/previous prices. Selection is a local preview only; recipient, message, delivery and checkout stages are unverified. |
 | BUY-10 | Delivery and recipient access | Planned | Verify receipt, access, an already-owned product and failure recovery. |
 
 ## Scholarships, affiliates and sessions

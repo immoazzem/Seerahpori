@@ -12,6 +12,7 @@ object StudyRoutes {
     const val RANKS = Site.ROOT + "/dashboard/leaderboard"
     const val AFFILIATE = Site.ROOT + "/dashboard/affiliate"
     const val SCHOLARSHIP_REQUESTS = Site.ROOT + "/dashboard/scholarship"
+    const val GIFTS = Site.ROOT + "/dashboard/gift"
     const val SESSIONS = Site.ROOT + "/dashboard/sessions"
     private val bookPattern = Regex("/dashboard/books/[a-zA-Z0-9_-]{1,128}")
     private val period = Regex("course=[a-zA-Z0-9_-]{1,96}(&period=(month|six|all))?")
@@ -31,7 +32,7 @@ object StudyRoutes {
         return link.takeIf { it.startsWith(RANKS + "?") && period.matches(it.substringAfter('?')) }
     }
     fun allowed(url: String) = url == SHELF || url == PROFILE || url == QUIZZES ||
-        url == AFFILIATE || url == SESSIONS || url == SCHOLARSHIP_REQUESTS ||
+        url == GIFTS || url == AFFILIATE || url == SESSIONS || url == SCHOLARSHIP_REQUESTS ||
         book(url) == url || ranking(url) == url
 }
 

@@ -1,6 +1,9 @@
 package dev.mh.seerahpori
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -12,9 +15,44 @@ import androidx.compose.ui.unit.dp
 /** Read-only display of the current, observed account service contract. */
 @Composable
 internal fun StudentServiceContent(view:StudentServiceView,navigate:(String)->Unit,official:(String)->Unit) {
+    // This preview has no form state. It is deliberately discarded on Back, refresh and account change.
+    var chosen by remember(view) { mutableStateOf<GiftChoice?>(null) }
     LazyColumn(Modifier.fillMaxSize().testTag("student-service-content"),contentPadding=PaddingValues(18.dp,10.dp,18.dp,24.dp),
         verticalArrangement=Arrangement.spacedBy(12.dp)) {
         when(view) {
+            is SignedInGiftCatalog -> {
+                item {
+                    SummaryCard(view.title) {
+                        Label(view.introduction,15)
+                        Label(tr("এখানে কোর্স বেছে দাম দেখতে পারবেন। কাউকে উপহার পাঠানো বা টাকা পরিশোধ করা হবে না।",
+                            "Choose a course to preview its price. No gift is sent and no payment is taken."),14,color=Muted)
+                    }
+                }
+                item {
+                    Column(Modifier.fillMaxWidth().selectableGroup(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Label(view.choiceLabel,16,FontWeight.SemiBold,Pine)
+                        view.choices.forEachIndexed { index,offer ->
+                            Row(Modifier.fillMaxWidth().testTag("gift-choice-$index").selectable(
+                                selected=chosen==offer,role=Role.RadioButton,onClick={chosen=offer}
+                            ).padding(vertical=8.dp)) {
+                                RadioButton(selected=chosen==offer,onClick=null)
+                                Spacer(Modifier.width(10.dp))
+                                Column {
+                                    Label(offer.kind,13,color=Muted)
+                                    Label(offer.title,16,FontWeight.SemiBold)
+                                    Label(tr("বর্তমান দাম: ","Current price: ")+offer.price,15,color=Pine)
+                                    offer.crossedPrice?.let { Label(tr("আগের দাম: ","Previous price: ")+it,13,color=Muted) }
+                                }
+                            }
+                        }
+                    }
+                }
+                chosen?.let { offer -> item {
+                    SummaryCard(tr("আপনার বাছাই","Your selection"),offer.title,Modifier.testTag("gift-local-preview")) {
+                        Label(tr("প্রদর্শিত দাম: ","Displayed price: ")+offer.price,16,FontWeight.SemiBold,Pine)
+                    }
+                } }
+            }
             is AffiliateIntroduction -> {
                 item {
                     SummaryCard(view.title) {

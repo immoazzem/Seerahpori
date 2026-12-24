@@ -103,6 +103,9 @@ internal fun DashboardLinks(library:Library, open:(String)->Unit) {
             }
         }
     }
+    if(library.status==LibraryState.Ready) {
+        TextButton(onClick={open(StudyRoutes.GIFTS)}) { Label(tr("উপহারের কোর্স","Gift course catalog"),15,FontWeight.SemiBold,Pine) }
+    }
     if(library.status==LibraryState.Ready && library.courses.isNotEmpty()) {
         TextButton(onClick={open(StudyRoutes.RANKS)}) { Label(tr("লিডারবোর্ড","Leaderboard"),15,FontWeight.SemiBold,Pine) }
     }
@@ -150,6 +153,7 @@ internal fun StudentDestination(screen:String, library:Library, sync:()->Unit, o
         StudyRoutes.PROFILE -> tr("আমার অ্যাকাউন্ট","My account")
         StudyRoutes.QUIZZES -> tr("কোর্সের কুইজ","Course quizzes")
         StudyRoutes.AFFILIATE -> tr("অ্যাফিলিয়েট প্রোগ্রাম","Affiliate program")
+        StudyRoutes.GIFTS -> tr("উপহারের কোর্স","Gift course catalog")
         StudyRoutes.SESSIONS -> tr("ওয়ান-টু-ওয়ান সেশন","One-to-one sessions")
         StudyRoutes.SCHOLARSHIP_REQUESTS -> tr("আমার স্কলারশিপ","Scholarship requests")
         else -> tr("লিডারবোর্ড","Leaderboard")
@@ -183,14 +187,14 @@ internal fun StudentDestination(screen:String, library:Library, sync:()->Unit, o
                                 tr("এই পাতার তথ্য থেকে কুইজের অবস্থা নিশ্চিত করা যায়নি।","This page didn’t confirm your quiz status."))
                         }
                     }
-                    StudyRoutes.AFFILIATE, StudyRoutes.SESSIONS, StudyRoutes.SCHOLARSHIP_REQUESTS -> Online(route,login,{ url ->
+                    StudyRoutes.GIFTS, StudyRoutes.AFFILIATE, StudyRoutes.SESSIONS, StudyRoutes.SCHOLARSHIP_REQUESTS -> Online(route,login,{ url ->
                         if(!current()) throw SignInNeeded()
                         val result=loadService?.invoke(url) ?: StudentServices.load(url,current)
                         if(!current()) throw SignInNeeded()
                         check(result.url==url)
                         result
                     }) { data ->
-                        StudentServiceContent(data,open,{url ->
+                        if(!current()) LoadError(true,login) else StudentServiceContent(data,open,{url ->
                             if(current() && url==route && StudentServices.allowed(url)) {
                                 if(officialService!=null) officialService(url) else context.openOutside(url,english)
                             }

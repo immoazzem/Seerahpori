@@ -24,7 +24,7 @@ data class UnverifiedStudentService(override val url:String):StudentServiceView
 /** Observed read-only service entries only. No dynamic referrals, form fields, application
  * destinations, booking slots, balances, payouts, user identifiers or eligibility claims. */
 object StudentServices {
-    fun allowed(url:String)=url==StudyRoutes.AFFILIATE || url==StudyRoutes.SESSIONS || url==StudyRoutes.SCHOLARSHIP_REQUESTS
+    fun allowed(url:String)=url==StudyRoutes.GIFTS || url==StudyRoutes.AFFILIATE || url==StudyRoutes.SESSIONS || url==StudyRoutes.SCHOLARSHIP_REQUESTS
     private fun normal(value:String)=Normalizer.normalize(value.trim(),Normalizer.Form.NFC)
     private fun required(root:Element,selector:String):Element =
         root.select(selector).singleOrNull() ?: error("Service layout not verified")
@@ -116,6 +116,7 @@ object StudentServices {
         val main=required(doc,"main.dash")
         return try {
             when(url) {
+                StudyRoutes.GIFTS -> GiftCatalogReader.parse(main)
                 StudyRoutes.AFFILIATE -> affiliate(main)
                 StudyRoutes.SESSIONS -> sessions(main)
                 StudyRoutes.SCHOLARSHIP_REQUESTS -> scholarship(main)
