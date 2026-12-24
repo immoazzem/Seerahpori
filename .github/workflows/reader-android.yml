@@ -1,11 +1,13 @@
 name: Android update, classroom, reader and preview
 on:
   push:
-    branches: [study/lesson-tools-0.5]
+    branches: [study/lesson-tools-0.5, qa/public-course-details-help]
     paths:
       - '.github/workflows/reader-android.yml'
       - 'app/src/androidTest/**'
       - 'app/src/main/**'
+      - 'app/src/test/**'
+      - 'tools/**'
       - 'app/build.gradle'
 
 permissions:
@@ -87,3 +89,23 @@ jobs:
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
           runCheck PreviewPlaybackTest -e publicPreview yes
+
+  host:
+    if: github.ref_name == 'qa/public-course-details-help'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build, run all Android host tests and release lint
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+          ./gradlew :app:testDebugUnitTest :app:lintRelease
+      - name: Verify JavaScript player and lesson-tool regressions
+        shell: bash
+        run: node --test tools/media-panel.test.cjs tools/lesson-tools.test.cjs
