@@ -192,8 +192,8 @@ fun Settings(signedIn: Boolean, clearing: Boolean, toggle: () -> Unit, open: (St
         item { RowItem(Glyph.EXIT,if (clearing) tr("মুছে ফেলা হচ্ছে…","Clearing…") else tr("সেশন মুছুন","Clear session"),
             tr("এই অ্যাপ থেকে লগআউট করুন","Sign out on this device")) { if (!clearing) confirm = true } }
         item { Spacer(Modifier.height(6.dp)); Label(tr("গোপনীয়তা","Privacy"),19,FontWeight.Bold) }
-        item { Label(tr("এটি ব্যক্তিগত ব্যবহারের জন্য তৈরি অনানুষ্ঠানিক অ্যাপ। কোর্স ও পাঠের তালিকা ফোনে দেখানো হয়। সীরাহ পড়ির ফর্মে লগইন করুন। ভিডিও চালাতে Bunny Stream ব্যবহৃত হয়। বুকমার্ক, নোট ও ভিডিওর সময় এই ফোনেই থাকে। অ্যান্ড্রয়েড প্লেয়ারে দেখা ক্লাস সাইটে সম্পন্ন হিসেবে নাও দেখাতে পারে।",
-            "This is an unofficial study app for personal use. Course navigation runs on your phone. Seerahpori provides the sign-in form. Bunny Stream delivers videos. Bookmarks, notes and playback positions stay on this phone. Android playback may not update course completion on the site. Links marked ↗ open externally."),15,color = Muted) }
+        item { Label(tr("এটি ব্যক্তিগত ব্যবহারের জন্য তৈরি অনানুষ্ঠানিক অ্যাপ। কোর্স ও পাঠের তালিকা ফোনে দেখানো হয়। সীরাহ পড়ির ফর্মে লগইন করুন। ভিডিও চালাতে Bunny Stream ব্যবহৃত হয়। বুকমার্ক ও নোট এই ফোনে থাকে এবং লগআউটের পরও দেখা যায়। ফ্রি ক্লাসের সময় ফোনে সংরক্ষিত থাকে। গোপনীয়তার জন্য ব্যক্তিগত ক্লাসের সময় শুধু বর্তমান অ্যাপ সেশনে থাকে। আবার লগইন করে কোর্সের চালিয়ে যান অপশন ব্যবহার করুন। অ্যান্ড্রয়েড প্লেয়ারে দেখা ক্লাস সাইটে সম্পন্ন হিসেবে নাও দেখাতে পারে।",
+            "This is an unofficial study app for personal use. Course navigation runs on your phone. Seerahpori provides the sign-in form. Bunny Stream delivers videos. Bookmarks and notes stay on this phone and remain visible after sign-out. Public preview positions are saved on the device. For privacy, private lesson resume positions last only for the current app session; after signing in again, use the website-backed Continue action. Android playback may not update course completion on the site. Links marked ↗ open externally."),15,color = Muted) }
         item { RowItem(Glyph.LINK,tr("সীরাহ পড়ির গোপনীয়তা নীতি","Seerahpori privacy policy")) { open(Site.POLICY) } }
         item { RowItem(Glyph.BOOK,tr("ব্যবহারের শর্তাবলি","Terms of use")) { open(Site.TERMS) } }
         item { RowItem(Glyph.BOOK,tr("ফেরত নীতি","Refund policy")) { open(Site.REFUND) } }
@@ -201,8 +201,8 @@ fun Settings(signedIn: Boolean, clearing: Boolean, toggle: () -> Unit, open: (St
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },containerColor = Paper,
         title = { Label(tr("সেশন মুছবেন?","Clear session?"),20,FontWeight.Bold) },
-        text = { Label(tr("এই অ্যাপের লগইন ও সর্বশেষ খোলা পাতা মুছে যাবে। সংরক্ষিত নোট থেকে যাবে।",
-            "This removes the app’s site data and last page. Saved pages and notes will remain.")) },
+        text = { Label(tr("এই অ্যাপের লগইন, সর্বশেষ খোলা পাতা ও ভিডিওর সময় মুছে যাবে। সংরক্ষিত পাঠ এবং নোট এই ফোনে দেখা যাবে।",
+            "This removes the app’s site data, last page and playback positions. Saved pages and notes will remain visible on this device.")) },
         confirmButton = { TextButton(onClick = { confirm = false; clear() }) { Label(tr("মুছুন","Clear"),15,FontWeight.Bold,Pine) } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Label(tr("বাতিল","Cancel")) } })
 }

@@ -41,4 +41,20 @@ class AccountIsolationScreenTest {
         ui.onNodeWithText("No courses here").assertExists()
         ui.onNodeWithText("Fixture group for A").assertDoesNotExist()
     }
+    @Test fun loadingAndSignOutHidePriorCourseCard() {
+        val a=Library(LibraryState.Ready,listOf(Enrollment("Synthetic A course",Site.ROOT+"/learn/example/lesson","",0,1)))
+        val b=Library(LibraryState.Ready,emptyList())
+        var snapshot by mutableStateOf(DashboardSnapshot(1,a))
+        ui.setContent { StudyTheme(true) {
+            Shell(emptyList(),null,false,snapshot.library,{},{},{},{_,_->},{},snapshot.generation)
+        } }
+        ui.onNodeWithText("Synthetic A course").assertExists()
+        ui.runOnIdle { snapshot=snapshot.checking() }
+        ui.onNodeWithText("Synthetic A course").assertDoesNotExist()
+        ui.runOnIdle { snapshot=snapshot.finish(snapshot.generation,b) }
+        ui.onNodeWithText("No enrolled courses found").assertExists()
+        ui.onNodeWithText("Synthetic A course").assertDoesNotExist()
+        ui.runOnIdle { snapshot=snapshot.signOut() }
+        ui.onNodeWithText("Synthetic A course").assertDoesNotExist()
+    }
 }

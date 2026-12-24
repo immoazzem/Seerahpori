@@ -46,7 +46,7 @@ The native Home now opens four exact public routes: workshops, gifts, and schola
 | BASE-02 | Home, Saved and Settings | Native | Home, Saved and Settings remain available with or without a course. |
 | BASE-03 | Curriculum search and navigation | Native | Search by name or class number, switch modules and move between classes. |
 | BASE-04 | On-device bookmarks and notes | Native | Device notes stay on the phone. Never reuse their text as a draft for an account note. |
-| BASE-05 | Recent lesson and resume seconds | Native | Resume the last lesson and retain the playback offset for each lesson. |
+| BASE-05 | Recent lesson and resume seconds | Native | Public preview offsets stay on the phone; private local recent/offset lasts for the current verified app session only. Legacy unscoped history remains preserved but hidden; use provider-backed Continue after reauthentication. [Account-isolation QA](Native-Account-Isolation-QA.md). |
 | BASE-06 | বাংলা and English interface | Native | Switch interface language. The site controls the language of course content. |
 | BASE-07 | Working Android video path | Native | The Android player uses the provider’s SDK. Recheck video and audio on a purchased class. |
 | BASE-08 | Fallback, loading and retry | Native | Keep the media fallback and recovery controls for stalled and failed streams. |
@@ -64,7 +64,7 @@ The native Home now opens four exact public routes: workshops, gifts, and schola
 | ACC-06 | Course WhatsApp groups | Partial | Show eligible group invitations and hand off to WhatsApp. Test expired invitations. |
 | ACC-07 | Account summary and restrictions | Native | Read the profile summary. Reveal masked contact details only on request. |
 | ACC-08 | Update account information | Planned | Respect locked identifiers, validate changes and read the updated profile after saving. |
-| ACC-09 | Server logout and reauthentication | Partial | Local session clearing works. Confirm server sign-out and restore the intended route after authentication. |
+| ACC-09 | Server logout and reauthentication | Partial | Local session clearing and new account-read generation prevent old cached private metadata being re-rendered. Private resume checkpoints are session-only; device bookmarks/notes remain. Confirm actual server sign-out and account transitions. [Account-isolation QA](Native-Account-Isolation-QA.md). |
 
 ## Classroom
 

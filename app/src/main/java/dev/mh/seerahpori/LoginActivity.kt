@@ -51,7 +51,10 @@ class LoginActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val english=StudyStore(this).english
+        // Reauthentication can select a different learner. Old classroom callbacks have an older ticket.
+        val store=StudyStore(this)
+        store.resetPrivateHistory()
+        val english=store.english
         form=WebView(this).apply {
             configureForStudy()
             webViewClient=object:WebViewClient() {

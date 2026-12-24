@@ -163,7 +163,7 @@ internal fun MyCourses(library:Library, open:(String)->Unit,
     val groups=listOf(all,all-done.toSet(),done)
     val context=LocalContext.current
     val en=Lang.current
-    var notices by remember { mutableStateOf(emptyList<GroupLink>()) }
+    var notices by remember(all) { mutableStateOf(emptyList<GroupLink>()) }
     LaunchedEffect(all) {
         if(all.isNotEmpty()) notices=withContext(Dispatchers.IO) {
             runCatching { loadGroups() }.getOrDefault(emptyList())
@@ -186,7 +186,7 @@ internal fun MyCourses(library:Library, open:(String)->Unit,
 
 @Composable
 internal fun ProfilePage(profile:Profile,library:Library,open:(String)->Unit) {
-    var visible by remember { mutableStateOf(false) }
+    var visible by remember(profile) { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(),contentPadding=pageInsets,verticalArrangement=pageSpacing) {
         item {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Forest).padding(22.dp)) {
@@ -201,8 +201,8 @@ internal fun ProfilePage(profile:Profile,library:Library,open:(String)->Unit) {
                     Label(field.label + if(field.locked) tr(" · লগইনের জন্য"," · Sign-in ID") else "",13,color=Muted)
                     Label(if(visible) field.value.ifBlank { "—" } else "•••••••",16,FontWeight.Medium)
                 }
-                if(profile.google.isNotBlank()) Label("Google · "+profile.google,14,FontWeight.Medium,Pine)
-                if(profile.fields.isNotEmpty()) TextButton(onClick={visible=!visible}) {
+                if(profile.google.isNotBlank()) Label("Google · "+if(visible) profile.google else "•••••••",14,FontWeight.Medium,Pine)
+                if(profile.fields.isNotEmpty() || profile.google.isNotBlank()) TextButton(onClick={visible=!visible}) {
                     Label(if(visible) tr("লুকান","Hide details") else tr("তথ্য দেখুন","Show details"),14,FontWeight.Bold,Pine)
                 }
             }

@@ -33,16 +33,24 @@ class MainActivity : ComponentActivity() {
     private var saved by mutableStateOf<List<Page>>(emptyList())
     private var recent by mutableStateOf<Page?>(null)
     private var clearing by mutableStateOf(false)
-    private var library by mutableStateOf(Library())
+    private var account by mutableStateOf(DashboardSnapshot())
     private var job:Job? = null
 
     private fun loadCourses() {
         if(clearing) return
         job?.cancel()
-        if(library.status!=LibraryState.Ready) library=library.copy(status=LibraryState.Checking)
+        account=account.checking()
+        val generation=account.generation
+        val ticket=store.historyTicket()
         job=lifecycleScope.launch {
             val data=withContext(Dispatchers.IO) { Student.library() }
-            if(isActive) library=data
+            if(isActive && generation==account.generation) {
+                if(data.status==LibraryState.SignedOut) {
+                    store.resetPrivateHistory(ticket)
+                    refresh()
+                }
+                account=account.finish(generation,data)
+            }
         }
     }
 
@@ -53,13 +61,13 @@ class MainActivity : ComponentActivity() {
         english = store.english
         setContent {
             StudyTheme(english) {
-                Shell(saved, recent, clearing, library, ::loadCourses, ::open, {
+                Shell(saved, recent, clearing, account.library, ::loadCourses, ::open, {
                     english = !english
                     store.english = english
                 }, { page, remove ->
                     if (remove) store.remove(page.link) else store.save(page)
                     refresh()
-                }, ::clearSession)
+                }, ::clearSession,account.generation)
             }
         }
     }
@@ -72,7 +80,9 @@ class MainActivity : ComponentActivity() {
             Student.isLibrary(link) -> {
                 // Drop stale private data and reload the active screen after re-authentication.
                 job?.cancel()
-                library=Library()
+                account=account.checking()
+                store.resetPrivateHistory()
+                refresh()
                 startActivity(Intent(this,LoginActivity::class.java))
             }
             link in listOf(Site.BOOKS,Site.QUIZ,Site.POLICY,Site.TERMS,Site.REFUND,Site.CATALOG,PublicHelp.ROOT,
@@ -87,11 +97,12 @@ class MainActivity : ComponentActivity() {
         refresh()
         loadCourses()
     }
-    private fun refresh() { saved = store.all(); recent = store.recent }
+    private fun refresh() { saved = store.all(); recent = store.playbackRecent() }
     private fun clearSession() {
         clearing = true
         job?.cancel()
-        library=Library(LibraryState.SignedOut)
+        account=account.signOut()
+        store.resetPrivateHistory()
         store.clearPosition()
         store.clearRecent()
         refresh()
@@ -111,7 +122,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library: Library, sync: () -> Unit, launch: (String) -> Unit,
                   toggleLanguage: () -> Unit, change: (Page, Boolean) -> Unit, clear: () -> Unit,
-                  loadLearning: () -> LearningGuide = PublicLearning::fetch) {
+                  accountGeneration:Int=0,loadLearning: () -> LearningGuide = PublicLearning::fetch) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var detail by rememberSaveable { mutableIntStateOf(-1) }
     var edit by remember { mutableStateOf<Page?>(null) }
@@ -170,10 +181,10 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                     publicCourses -> PublicCourseCatalog(back,launch)
                     publicCatalog -> PublicBookCatalog(back,launch)
                     publicLearning -> PublicLearningPage(back,open,launch,loadLearning)
-                    screen.isNotEmpty() -> StudentDestination(screen,library,sync,open,back)
+                    screen.isNotEmpty() -> key(accountGeneration) { StudentDestination(screen,library,sync,open,back) }
                     detail >= 0 -> CoursePage(detail, saved, ready, back, open) { edit = it }
                     tab == 0 -> Home(homeScroll, recent, library, sync, open, toggleLanguage) { detail = it }
-                    tab == 1 -> BookShelf(library,open,sync)
+                    tab == 1 -> key(accountGeneration) { BookShelf(library,open,sync) }
                     tab == 2 -> SavedPage(saved, open, { edit = it }) { tab = 0 }
                     else -> Settings(ready, clearing, toggleLanguage, open, clear)
                 }

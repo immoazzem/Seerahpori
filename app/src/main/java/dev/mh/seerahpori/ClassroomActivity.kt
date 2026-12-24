@@ -51,9 +51,17 @@ class ClassroomActivity : ComponentActivity() {
     private var loadJob:Job?=null
     private var observe:Job?=null
     private var serial=0
+    private var historyTicket=0L
+    private var accountViewEpoch by mutableIntStateOf(0)
     private var monitor=VideoState()
     private val login=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if(it.resultCode==RESULT_OK) { syllabus=null; select(selected) }
+        if(it.resultCode==RESULT_OK) {
+            historyTicket=store.historyTicket()
+            playback=Playback()
+            resumeAt=0
+            syllabus=null
+            select(selected)
+        }
     }
 
     override fun onCreate(savedInstanceState:Bundle?) {
@@ -62,6 +70,7 @@ class ClassroomActivity : ComponentActivity() {
         if(initial==null || !Student.isMedia(initial)) { finish();return }
         enableEdgeToEdge()
         store=StudyStore(this)
+        historyTicket=store.historyTicket()
         onBackPressedDispatcher.addCallback(this,object:OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if(fullView!=null) leaveFullscreen() else finish()
@@ -69,16 +78,16 @@ class ClassroomActivity : ComponentActivity() {
         })
         if(savedInstanceState==null && intent.getBooleanExtra("openQuiz",false)) quizTarget=initial
         select(initial)
-        setContent { StudyTheme(store.english) {
+        setContent { StudyTheme(store.english) { key(accountViewEpoch) {
             LessonScreen(selected,syllabus,listError,androidVideo?.view ?: player,panel,playback,resumeAt,saved,
                 { if(fullView!=null) leaveFullscreen() else finish() },::select,
-                { if(panel==Panel.Login) login.launch(Intent(this,LoginActivity::class.java)) else openLesson(selected,embeddedOnly) },
+                { if(panel==Panel.Login) requestSignIn() else openLesson(selected,embeddedOnly) },
                 ::command,{ item,remove ->
                     if(remove) store.remove(item.link) else store.save(item)
                     saved=store.all().find { it.link==selected }
-                },resources,{login.launch(Intent(this,LoginActivity::class.java))},lessonTools,
+                },resources,::requestSignIn,lessonTools,
                 quizTarget==selected,{quizTarget=null},::refreshProgress,updating,::seek)
-        } }
+        } } }
     }
     override fun onSaveInstanceState(outState:Bundle) {
         outState.putString("lesson",selected)
@@ -115,7 +124,7 @@ class ClassroomActivity : ComponentActivity() {
         selected=link
         saved=store.all().find { it.link==link }
         playback=Playback()
-        resumeAt=store.position(link)
+        resumeAt=store.playbackPosition(link,historyTicket)
         panel=Panel.Loading
         listError=false
         Student.preview(link)?.let { syllabus=Student.free(it,store.english) }
@@ -137,7 +146,7 @@ class ClassroomActivity : ComponentActivity() {
             }
             if(round!=serial) return@launch
             if(result.exceptionOrNull() is SignInNeeded) {
-                panel=Panel.Login
+                fail(Panel.Login)
                 return@launch
             }
             result.getOrNull()?.first?.let { syllabus=it }
@@ -184,7 +193,7 @@ class ClassroomActivity : ComponentActivity() {
                 lessonTools=tools
                 discoverIfNeeded(round,link)
             } catch(e:CancellationException) { throw e }
-            catch(_:SignInNeeded) { if(round==serial) login.launch(Intent(this@ClassroomActivity,LoginActivity::class.java)) }
+            catch(_:SignInNeeded) { if(round==serial) requestSignIn() }
             catch(_:Exception) {
                 if(round==serial) android.widget.Toast.makeText(this@ClassroomActivity,
                     if(store.english) "Couldn’t update progress" else "অগ্রগতি হালনাগাদ করা যায়নি",
@@ -283,13 +292,13 @@ class ClassroomActivity : ComponentActivity() {
     private fun recordVisit() {
         if(panel!=Panel.Ready && panel!=Panel.NativeReady) return
         val title=syllabus?.all?.find { it.link==selected }?.name ?: return
-        store.visit(selected,title)
+        store.visitPlayback(selected,title,historyTicket)
     }
     private fun rememberPosition() {
         if(selected.isBlank() || !playback.connected) return
         if(playback.ended || (playback.duration>0 && playback.seconds>=playback.duration-3)) {
-            store.savePosition(selected,0)
-        } else if(playback.seconds>3) store.savePosition(selected,playback.seconds)
+            store.savePlaybackPosition(selected,0,historyTicket)
+        } else if(playback.seconds>3) store.savePlaybackPosition(selected,playback.seconds,historyTicket)
     }
     private fun command(action:MediaAction) {
         if(action==MediaAction.Embedded) {
@@ -336,10 +345,36 @@ class ClassroomActivity : ComponentActivity() {
         }
         player?.evaluateJavascript("(()=>{const m=window.__studyPanel;if(m){"+script+"}})()",null)
     }
+    private fun requestSignIn() {
+        if(Student.lesson(selected)==selected) fail(Panel.Login)
+        login.launch(Intent(this,LoginActivity::class.java))
+    }
+
     private fun fail(reason:Panel) {
         observe?.cancel()
         if(panel.showing) command(MediaAction.Pause)
         leaveFullscreen()
+        if(reason==Panel.Login && Student.lesson(selected)==selected) {
+            // Close account-backed dialogs, media and cached lesson metadata before another sign-in.
+            store.resetPrivateHistory(historyTicket)
+            serial++
+            loadJob?.cancel()
+            refreshJob?.cancel()
+            discoverJob?.cancel()
+            updating=false
+            androidVideo?.close()
+            androidVideo=null
+            nativeSource=null
+            val old=player
+            player=null
+            old?.let { destroyPlayer(it) }
+            syllabus=null
+            resources=emptyList()
+            lessonTools=emptyList()
+            playback=Playback()
+            resumeAt=0
+            accountViewEpoch++
+        }
         panel=reason
     }
     private suspend fun WebView.js(script:String):String? = suspendCancellableCoroutine { task ->
@@ -514,7 +549,13 @@ class ClassroomActivity : ComponentActivity() {
         web.webViewClient=WebViewClient()
         web.destroy()
     }
-    override fun onResume() { super.onResume();player?.onResume() }
+    override fun onResume() {
+        super.onResume()
+        if(Student.lesson(selected)==selected && !store.historyIsCurrent(historyTicket) && panel!=Panel.Login) {
+            fail(Panel.Login)
+        }
+        player?.onResume()
+    }
     override fun onPause() {
         rememberPosition()
         if(player!=null) command(MediaAction.Pause)

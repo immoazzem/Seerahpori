@@ -22,13 +22,43 @@ class StudyStore(context: Context) {
         decode(JSONObject(prefs.getString("last", "")!!))
     }.getOrNull()
 
-    fun visit(url: String?, title: String?) {
-        val clean = Site.studyLink(url) ?: return
-        val name = localizedTitle(clean, english) ?: title?.takeIf { it.isNotBlank() && !it.startsWith("http") }
-            ?.substringBefore(" | ")?.take(120) ?: if (english) "Study page" else "পাঠের পাতা"
-        prefs.edit().putString("last", Page(clean, name).json().toString()).apply()
+    private fun visitPage(url:String?,title:String?):Page? {
+        val clean=Site.studyLink(url) ?: return null
+        val name=localizedTitle(clean,english) ?: title?.takeIf {it.isNotBlank() && !it.startsWith("http")}
+            ?.substringBefore(" | ")?.take(120) ?: if(english) "Study page" else "পাঠের পাতা"
+        return Page(clean,name)
     }
-    fun clearRecent() { prefs.edit().remove("last").apply() }
+
+    // Retain the 0.4 preference format and its data. Legacy unscoped private history
+    // cannot be attributed safely, so the playback UI uses only the verified session.
+    fun visit(url:String?,title:String?) {
+        visitPage(url,title)?.let { prefs.edit().putString("last",it.json().toString()).apply() }
+    }
+    fun clearRecent() { prefs.edit().remove("last").remove("last-public").apply() }
+
+    internal fun historyTicket()=PrivateStudySession.ticket()
+    internal fun historyIsCurrent(ticket:Long)=PrivateStudySession.current(ticket)
+    internal fun resetPrivateHistory(expected:Long?=null)=PrivateStudySession.invalidate(expected)
+    internal fun playbackRecent():Page? = PrivateStudySession.recent() ?: runCatching {
+        decode(JSONObject(prefs.getString("last-public","")!!))
+    }.getOrNull()?.takeIf { Student.preview(it.link)!=null }
+        ?: recent?.takeIf { Student.preview(it.link)!=null }
+
+    internal fun visitPlayback(url:String?,title:String?,ticket:Long) {
+        val item=visitPage(url,title) ?: return
+        if(Student.preview(item.link)!=null) {
+            prefs.edit().putString("last-public",item.json().toString()).apply()
+            PrivateStudySession.publicVisit(ticket)
+        } else if(Student.lesson(item.link)==item.link) PrivateStudySession.visit(ticket,item)
+    }
+    internal fun playbackPosition(link:String,ticket:Long):Int=
+        if(Student.preview(link)!=null) position(link)
+        else if(Student.lesson(link)==link) PrivateStudySession.position(ticket,link) else 0
+
+    internal fun savePlaybackPosition(link:String,value:Int,ticket:Long) {
+        if(Student.preview(link)!=null) savePosition(link,value)
+        else if(Student.lesson(link)==link) PrivateStudySession.save(ticket,link,value)
+    }
 
     fun position(link:String)=prefs.getInt("seconds:$link",0)
     fun savePosition(link:String,seconds:Int) {
