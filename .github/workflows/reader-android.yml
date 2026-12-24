@@ -84,18 +84,17 @@ jobs:
           runCheck UpgradeDeviceTest -e upgradePhase seed
           adb install -r -t app/build/outputs/apk/debug/app-debug.apk
           runCheck UpgradeDeviceTest -e upgradePhase verify
-          if [[ "$GITHUB_REF_NAME" == "qa/public-course-categories" ]]; then
-            # Guest-only category QA needs neither an enrolled account nor a live video.
-            runCheck PublicCourseCategoryDeviceTest
-            exit 0
-          fi
           runCheck LessonToolsDeviceTest
           runCheck ReaderDeviceTest
-          if [[ "$GITHUB_REF_NAME" == "qa/public-learning-guide" || "$GITHUB_REF_NAME" == "qa/public-campaign-preview" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "qa/public-learning-guide" || "$GITHUB_REF_NAME" == "qa/public-campaign-preview" || "$GITHUB_REF_NAME" == "qa/public-course-categories" ]]; then
             runCheck PublicLearningDeviceTest
           fi
-          if [[ "$GITHUB_REF_NAME" == "qa/public-campaign-preview" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "qa/public-campaign-preview" || "$GITHUB_REF_NAME" == "qa/public-course-categories" ]]; then
             runCheck PublicCampaignDeviceTest
+          fi
+          if [[ "$GITHUB_REF_NAME" == "qa/public-course-categories" ]]; then
+            runCheck PublicCourseCategoryDeviceTest
+            runCheck PublicGuestMetadataDeviceTest
           fi
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
