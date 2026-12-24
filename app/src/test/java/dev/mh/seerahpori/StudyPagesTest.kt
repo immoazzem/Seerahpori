@@ -28,10 +28,11 @@ class StudyPagesTest {
     }
 
     @Test fun sessionRequestsStayWithinReadOnlyPaths() {
-        listOf(read,board,"/dashboard/books","/dashboard/profile","/dashboard/quizzes").forEach { assertTrue(StudyRoutes.allowed(Site.ROOT+it)) }
+        listOf(read,board,"/dashboard/books","/dashboard/profile","/dashboard/quizzes","/dashboard/gift").forEach { assertTrue(StudyRoutes.allowed(Site.ROOT+it)) }
         listOf("https://someone.invalid"+read, "http://www.seerahpori.com"+read, "//www.seerahpori.com"+read,
             Site.ROOT+read+"?next=other",Site.ROOT+read+"/checkout",Site.ROOT+read+"/../admin",
-            Site.ROOT+board+"&login=other",Site.ROOT+board.replace("six","other"),Site.ROOT+"/dashboard/gift",
+            Site.ROOT+board+"&login=other",Site.ROOT+board.replace("six","other"),
+            Site.ROOT+"/dashboard/gift/recipient", Site.ROOT+"/dashboard/gift/checkout", Site.ROOT+"/dashboard/gift?offer=fixture",
             Site.ROOT+"/dashboard/books/%2e%2e").forEach { assertFalse(it,StudyRoutes.allowed(it)) }
         assertNull(StudyRoutes.book("//example.invalid"+read))
         assertNull(StudyRoutes.ranking(Site.ROOT+"@example.invalid"+board))
