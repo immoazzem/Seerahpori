@@ -42,7 +42,8 @@ Switch between **EN** and **বাংলা** on Home. The language switch chang
 | Open a lesson PDF | Choose **Files** beside Curriculum on a supported enrolled lesson. Opening the file pauses the lesson. Close the reader and press Play when ready. |
 | Find an owned book | Search **Library** by title, author or course. The website controls which books appear. The public catalog and free-book claims are separate. |
 | Read a PDF | Swipe between pages, tap the page number to jump, or pinch or double-tap to zoom. Tap a fullscreen page to show the controls again. Save to a location you choose when available. Printing requires a print action from the book provider. |
-| Review quiz progress | **Home → Quizzes** lists course quizzes and the reported scores. Choose a lesson to open its quiz when available. Choose **Leaderboard** to change the period. |
+| Review quiz progress | **Home → Quizzes** lists course quizzes and the reported scores. Choose a lesson to open its quiz when available. Choose **Leaderboard** to compare periods. |
+| Check a leaderboard | When enrolled, open **Home → Leaderboard**, or open it from a course in **Quizzes**. Select one of the periods offered by the website. If **Open quiz overview** is available, it returns to your native quiz list without starting an attempt. |
 
 Course content, dates, profile labels and ranking information can appear in the language supplied by the site. Public practice, enrollment, course details, the bookstore and group invitations open outside the study screens.
 

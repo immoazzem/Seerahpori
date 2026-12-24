@@ -97,7 +97,7 @@ The native Home now opens four exact public routes: workshops, gifts, and schola
 | QUI-03 | Course quiz hub | Native | Native enrolled summary, displayed progress/stats and next quiz metadata. Explicit listed-lesson and separate ranking controls; unknown/completed or unconfirmed entitlement states fail closed. No graded attempt verified. [Quiz overview QA](Native-Enrolled-Quiz-QA.md). |
 | QUI-04 | Course question controls | Trial | Read the active question and answer choices. Support numbered jumps, Previous and Next when enabled. |
 | QUI-05 | Grading and retake rules | Trial | Require confirmation with a matching visible reviewed snapshot for grading/another attempt. Verify the actual grade, corrections, previous-answer persistence, attempts and updated scores. |
-| QUI-06 | Rankings by course and period | Native | Use the periods and ranking links offered by each course. Check ranked and unranked views. |
+| QUI-06 | Rankings by course and period | Native | Native course/period controls, provider-selected period, personal status, separate podium and full list. The provider’s overview link returns to native Quizzes without opening an attempt. Read-only unranked learner verified; other layouts are unverified. [Leaderboard QA](Native-Enrolled-Leaderboard-QA.md). |
 
 ## Library and bookstore
 
