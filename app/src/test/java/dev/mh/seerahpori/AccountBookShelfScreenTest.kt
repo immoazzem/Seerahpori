@@ -48,8 +48,8 @@ class AccountBookShelfScreenTest {
         tab("Free offers")
         ui.onNodeWithText(free.title).assertExists()
         ui.onNodeWithText(a.title).assertDoesNotExist()
-        ui.onNodeWithText("Read",exact=true).assertDoesNotExist()
-        ui.onNodeWithText("Claim",exact=true).assertDoesNotExist()
+        ui.onNodeWithText("Read").assertDoesNotExist()
+        ui.onNodeWithText("Claim").assertDoesNotExist()
         ui.onNodeWithText("View public details").performClick()
         awaitTag("public-book-detail")
         ui.onNodeWithText("Synthetic public detail").assertExists()
@@ -62,7 +62,7 @@ class AccountBookShelfScreenTest {
         ui.onNodeWithText("No printed orders").assertExists()
         tab("More books")
         ui.onNodeWithText(more.title).assertExists()
-        ui.onNodeWithText("Read",exact=true).assertDoesNotExist()
+        ui.onNodeWithText("Read").assertDoesNotExist()
     }
 
     @Test fun newShelfDropsOldPublicDetailAndOwnedMetadata() {
