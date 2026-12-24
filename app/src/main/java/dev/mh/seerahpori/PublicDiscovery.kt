@@ -10,6 +10,7 @@ data class DiscoveryInfo(val route:String,val title:String,val lead:String,val c
 object PublicDiscovery {
     private val routes=setOf(Site.WORKSHOPS,Site.GIFT,Site.SCHOLARSHIP,Site.SCHOLARSHIP_APPLY)
     fun allowed(url:String)=url in routes
+    fun load(url:String):DiscoveryInfo=parse(url,fetch(url))
     fun fetch(url:String):Document {
         require(allowed(url))
         val response=Jsoup.connect(url).userAgent("Seerahpori Study Android (public reader)")

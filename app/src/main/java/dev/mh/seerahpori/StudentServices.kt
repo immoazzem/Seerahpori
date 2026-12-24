@@ -17,12 +17,14 @@ data class EmptySessionAvailability(
     val title:String,val subtitle:String,val emptyTitle:String,val explanation:String,
     val how:String,val steps:List<String>,val browseCourses:Boolean,val myCourses:Boolean
 ):StudentServiceView { override val url=StudyRoutes.SESSIONS }
+/** No personal identifiers or arbitrary provider text are retained for this state. */
+data object NoScholarshipRequests:StudentServiceView { override val url=StudyRoutes.SCHOLARSHIP_REQUESTS }
 data class UnverifiedStudentService(override val url:String):StudentServiceView
 
 /** Observed read-only service entries only. No dynamic referrals, form fields, application
  * destinations, booking slots, balances, payouts, user identifiers or eligibility claims. */
 object StudentServices {
-    fun allowed(url:String)=url==StudyRoutes.AFFILIATE || url==StudyRoutes.SESSIONS
+    fun allowed(url:String)=url==StudyRoutes.AFFILIATE || url==StudyRoutes.SESSIONS || url==StudyRoutes.SCHOLARSHIP_REQUESTS
     private fun normal(value:String)=Normalizer.normalize(value.trim(),Normalizer.Form.NFC)
     private fun required(root:Element,selector:String):Element =
         root.select(selector).singleOrNull() ?: error("Service layout not verified")
@@ -85,6 +87,27 @@ object StudentServices {
             label(empty,"p.ses-empty__text"),label(empty,"p.ses-empty__how",240),steps,true,true)
     }
 
+    // An empty collection is not proof of no requests. Match the current provider's
+    // explicit private empty state and its sole known receive-preview link instead.
+    private fun scholarship(main:Element):StudentServiceView {
+        val header=required(main,"header.my-courses__head")
+        val empty=required(main,"p.my-books__none")
+        check(main.childrenSize()==2 && main.children().containsAll(listOf(header,empty)) && main.ownText().isBlank())
+        check(main.select("form,button,input,textarea,select,table,ul,ol,[role=button]").isEmpty())
+        val title=required(header,"h1.my-courses__title")
+        val subtitle=required(header,"p.my-courses__subtitle")
+        val info=title.parent()
+        check(info!=null && info.tagName()=="div" && info.parent()==header && subtitle.parent()==info)
+        check(header.childrenSize()==2 && info.childrenSize()==2)
+        check(normal(title.text())==normal("স্কলারশিপ"))
+        check(normal(subtitle.text())==normal("আপনার স্কলারশিপের আবেদন আর তার অবস্থা।"))
+        check(normal(empty.text())==normal("আপনি এখনো কোনো স্কলারশিপের জন্য আবেদন করেননি।"))
+        val link=required(main,"a")
+        check(link.parent()==header && link.hasClass("btn") && link.hasClass("btn--primary"))
+        check(exact(link.attr("href"),"/scholarship?tab=apply") && normal(link.text())==normal("নতুন আবেদন"))
+        return NoScholarshipRequests
+    }
+
     fun parse(url:String,doc:Document):StudentServiceView {
         require(allowed(url))
         if(doc.selectFirst("#login-page-title-contact,#login-page-title")!=null) throw SignInNeeded()
@@ -93,6 +116,7 @@ object StudentServices {
             when(url) {
                 StudyRoutes.AFFILIATE -> affiliate(main)
                 StudyRoutes.SESSIONS -> sessions(main)
+                StudyRoutes.SCHOLARSHIP_REQUESTS -> scholarship(main)
                 else -> error("Service not allowed")
             }
         } catch(_:IllegalStateException) { UnverifiedStudentService(url) }

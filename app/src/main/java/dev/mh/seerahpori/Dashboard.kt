@@ -92,7 +92,8 @@ internal fun DashboardLinks(library:Library, open:(String)->Unit) {
         Row(Modifier.fillMaxWidth().padding(bottom=8.dp).testTag("student-services-shortcuts"),
             horizontalArrangement=Arrangement.spacedBy(7.dp)) {
             listOf(Triple(Glyph.LINK,tr("অ্যাফিলিয়েট প্রোগ্রাম","Affiliate program"),StudyRoutes.AFFILIATE),
-                Triple(Glyph.HISTORY,tr("ওয়ান-টু-ওয়ান সেশন","One-to-one sessions"),StudyRoutes.SESSIONS)).forEach { (icon,title,link) ->
+                Triple(Glyph.HISTORY,tr("ওয়ান-টু-ওয়ান সেশন","One-to-one sessions"),StudyRoutes.SESSIONS),
+                Triple(Glyph.BOOK,tr("আমার স্কলারশিপ","Scholarship requests"),StudyRoutes.SCHOLARSHIP_REQUESTS)).forEach { (icon,title,link) ->
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Soft)
                     .clickable { open(link) }.padding(vertical=12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                     Mark(icon,Pine,21)
@@ -146,6 +147,7 @@ internal fun StudentDestination(screen:String, library:Library, sync:()->Unit, o
         StudyRoutes.QUIZZES -> tr("কোর্সের কুইজ","Course quizzes")
         StudyRoutes.AFFILIATE -> tr("অ্যাফিলিয়েট প্রোগ্রাম","Affiliate program")
         StudyRoutes.SESSIONS -> tr("ওয়ান-টু-ওয়ান সেশন","One-to-one sessions")
+        StudyRoutes.SCHOLARSHIP_REQUESTS -> tr("আমার স্কলারশিপ","Scholarship requests")
         else -> tr("লিডারবোর্ড","Leaderboard")
     }
     val login:()->Unit={open(Site.DASHBOARD)}
@@ -168,7 +170,7 @@ internal fun StudentDestination(screen:String, library:Library, sync:()->Unit, o
                     StudyRoutes.QUIZZES -> Online(route,login,{StudyPages.quizzes(Student.fetch(it))}) { data ->
                         CourseQuizzes(data,open) { sub=it }
                     }
-                    StudyRoutes.AFFILIATE, StudyRoutes.SESSIONS -> Online(route,login,{ url ->
+                    StudyRoutes.AFFILIATE, StudyRoutes.SESSIONS, StudyRoutes.SCHOLARSHIP_REQUESTS -> Online(route,login,{ url ->
                         if(!current()) throw SignInNeeded()
                         val result=loadService?.invoke(url) ?: StudentServices.load(url,current)
                         if(!current()) throw SignInNeeded()

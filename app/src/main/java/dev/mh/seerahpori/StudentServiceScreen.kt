@@ -90,6 +90,15 @@ internal fun StudentServiceContent(view:StudentServiceView,navigate:(String)->Un
                     }
                 }
             }
+            NoScholarshipRequests -> item {
+                SummaryCard(tr("কোনো আবেদন নেই","No scholarship requests"),
+                    tr("আপনি এখনো কোনো স্কলারশিপের জন্য আবেদন করেননি।","You haven’t applied for a scholarship yet.")) {
+                    Label(tr("কী কী স্কলারশিপ আছে দেখতে পারেন। এখান থেকে আবেদন জমা হবে না।",
+                        "See the available scholarships. This opens information only, not an application."),14,color=Muted)
+                    Action(tr("স্কলারশিপের তথ্য দেখুন","View scholarship options"),Modifier.fillMaxWidth(),
+                        onClick={navigate(Site.SCHOLARSHIP_APPLY)})
+                }
+            }
             is UnverifiedStudentService -> item {
                 SummaryCard(tr("সেবার বর্তমান অবস্থা যাচাই করা যায়নি","Current service state is not verified"),
                     tr("এখানে আবেদন, আয় বা বুকিংয়ের অবস্থা অনুমান করা হয় না।",

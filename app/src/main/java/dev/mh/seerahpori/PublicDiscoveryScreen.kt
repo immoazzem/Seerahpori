@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)->Unit,openOfficial:(String)->Unit,
-    load:(String)->DiscoveryInfo={ PublicDiscovery.parse(it,PublicDiscovery.fetch(it)) }) {
+    load:(String)->DiscoveryInfo=PublicDiscovery::load) {
     var refresh by remember(route) { mutableIntStateOf(0) }
     if(!PublicDiscovery.allowed(route)) return
     val scholarship=route==Site.SCHOLARSHIP || route==Site.SCHOLARSHIP_APPLY

@@ -123,7 +123,8 @@ class MainActivity : ComponentActivity() {
 internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library: Library, sync: () -> Unit, launch: (String) -> Unit,
                   toggleLanguage: () -> Unit, change: (Page, Boolean) -> Unit, clear: () -> Unit,
                   accountGeneration:Int=0,loadStudentService:((String)->StudentServiceView)?=null,
-                  openOfficialStudentService:((String)->Unit)?=null,loadLearning: () -> LearningGuide = PublicLearning::fetch) {
+                  openOfficialStudentService:((String)->Unit)?=null,loadDiscovery:(String)->DiscoveryInfo=PublicDiscovery::load,
+                  loadLearning: () -> LearningGuide = PublicLearning::fetch) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var detail by rememberSaveable { mutableIntStateOf(-1) }
     var edit by remember { mutableStateOf<Page?>(null) }
@@ -176,7 +177,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
         Column(Modifier.safeDrawingPadding().fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth()) {
                 when {
-                    PublicDiscovery.allowed(publicService) -> PublicDiscoveryPage(publicService,back,open,launch)
+                    PublicDiscovery.allowed(publicService) -> PublicDiscoveryPage(publicService,back,open,launch,loadDiscovery)
                     publicService.isNotEmpty() -> PublicServicesPage(publicService,back,launch)
                     publicHelp -> PublicHelpPage(back,launch)
                     publicCourses -> PublicCourseCatalog(back,launch)
