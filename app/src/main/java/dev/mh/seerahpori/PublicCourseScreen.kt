@@ -13,21 +13,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 /** Public browsing never changes the authenticated course shelf or creates an enrollment. */
 @Composable
 internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
-    load:(String)->List<PublicCourse> = { PublicCourses.list(PublicCourses.fetch(it)) },
+    load:(String)->PublicCourseIndex = PublicCourseCategories::load,
     loadDetail:(String)->PublicCourseDetail = { PublicCourseDetails.parse(it,PublicCourseDetails.fetch(it)) },
     loadCampaign:()->CampaignInfo = PublicCampaign::fetch) {
-    var query by rememberSaveable { mutableStateOf("") }
-    var category by rememberSaveable { mutableStateOf("") }
+    var catalogUrl by rememberSaveable { mutableStateOf(Site.CATALOG) }
+    var rootQuery by rememberSaveable { mutableStateOf("") }
+    var categoryQuery by rememberSaveable { mutableStateOf("") }
+    val query=if(catalogUrl==Site.CATALOG) rootQuery else categoryQuery
+    val rootScroll=rememberLazyListState()
+    val categoryScroll=key(catalogUrl) { rememberLazyListState() }
+    val scope=rememberCoroutineScope()
     var refresh by remember { mutableIntStateOf(0) }
     var selected by rememberSaveable { mutableStateOf("") }
     var detailRefresh by remember { mutableIntStateOf(0) }
     var campaign by rememberSaveable { mutableStateOf(false) }
-    val up:()->Unit={ if(campaign) campaign=false else if(selected.isNotEmpty()) selected="" else close() }
-    BackHandler(selected.isNotEmpty(),onBack=up)
+    val up:()->Unit={
+        when {
+            campaign -> campaign=false
+            selected.isNotEmpty() -> selected=""
+            catalogUrl!=Site.CATALOG -> { catalogUrl=Site.CATALOG; categoryQuery="" }
+            else -> close()
+        }
+    }
+    BackHandler(campaign || selected.isNotEmpty() || catalogUrl!=Site.CATALOG,onBack=up)
     if(campaign && selected==PublicCampaign.BUNDLE) {
         PublicCampaignPage(up,openPage,loadCampaign)
         return
@@ -40,7 +53,8 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
             IconAction(Glyph.REFRESH,tr("হালনাগাদ","Refresh")) { if(selected.isBlank()) refresh++ else detailRefresh++ }
         }
         key(refresh) {
-            Online(Site.CATALOG,{},load) { courses ->
+            Online(catalogUrl,{},load) { page ->
+                val courses=page.items
                 if(selected.isNotBlank()) {
                     if(courses.none { it.url==selected }) {
                         SummaryCard(tr("আইটেমটি আর তালিকায় নেই","This item is no longer listed")) {
@@ -52,11 +66,8 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
                         }
                     }
                 } else {
-                val categories=courses.map { it.category }.filter { it.isNotBlank() }.distinct()
-                val activeCategory=category.takeIf { it in categories }.orEmpty()
-                val results=PublicCourses.search(courses,query,activeCategory)
-                val scroll=rememberLazyListState()
-                LaunchedEffect(query,activeCategory) { scroll.scrollToItem(0) }
+                val results=PublicCourses.search(courses,query)
+                val scroll=if(catalogUrl==Site.CATALOG) rootScroll else categoryScroll
                 LazyColumn(Modifier.fillMaxSize().testTag("public-course-list"),state=scroll,
                     contentPadding=PaddingValues(start=18.dp,end=18.dp,top=8.dp,bottom=24.dp),
                     verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -64,19 +75,32 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
                         Label(tr("সবার জন্য কোর্স","Public courses"),18,FontWeight.Bold,Pine)
                         Label(tr("এটি আপনার ভর্তি হওয়া কোর্সের তালিকা নয়। অফার ও প্রবেশাধিকার সাইটে যাচাই করুন।",
                             "This is the public catalog, not your enrolled courses. Confirm current offers and access on the official site."),13,color=Muted)
-                        OutlinedTextField(query,{ query=it.take(100) },singleLine=true,
+                        OutlinedTextField(query,{
+                            if(catalogUrl==Site.CATALOG) rootQuery=it.take(100) else categoryQuery=it.take(100)
+                            scope.launch { scroll.scrollToItem(0) }
+                        },singleLine=true,
                             shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().testTag("public-course-search"),
                             placeholder={ Label(tr("কোর্স খুঁজুন","Search courses"),14,color=Muted) })
-                        if(categories.isNotEmpty()) LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            item { FilterChip(activeCategory.isBlank(),{ category="" },
-                                label={ Label(tr("সব","All"),13) }) }
-                            items(categories) { value ->
-                                FilterChip(activeCategory==value,{ category=value },label={ Label(value,13) })
+                        if(page.filters.isNotEmpty()) LazyRow(Modifier.testTag("course-category-nav"),
+                            horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            items(page.filters,key={it.url}) { filter ->
+                                val suffix=if(filter.url==Site.CATALOG) "all" else filter.url.substringAfter("category=")
+                                FilterChip(selected=catalogUrl==filter.url,onClick={
+                                    if(catalogUrl!=filter.url && PublicCourseCategories.route(filter.url)==filter.url) {
+                                        categoryQuery=""; catalogUrl=filter.url
+                                    }
+                                },modifier=Modifier.testTag("course-filter-"+suffix),
+                                    label={ Label(filter.title+" · "+tr(filter.count.bangla(),filter.count.toString()),13) })
                             }
                         }
                         Label(tr(results.size.bangla()+"টি ফলাফল",results.size.toString()+" results"),14,color=Muted)
                     }
-                    if(results.isEmpty()) item { SummaryCard(tr("কোর্স পাওয়া যায়নি","No matching courses")) }
+                    if(results.isEmpty()) item {
+                        SummaryCard(if(courses.isEmpty() && catalogUrl!=Site.CATALOG)
+                            tr("এই বিভাগে সাইটে কোনো কোর্স নেই","The site lists no courses in this category")
+                            else if(courses.isEmpty()) tr("সাইটে কোনো কোর্স নেই","The site lists no courses")
+                            else tr("কোর্স পাওয়া যায়নি","No matching courses"))
+                    }
                     items(results,key={ it.url }) { course ->
                         SummaryCard(course.title) {
                             if(course.bundle) Label(tr("বান্ডেল","Bundle"),13,FontWeight.Bold,Pine)

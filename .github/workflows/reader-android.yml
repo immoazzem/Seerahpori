@@ -1,7 +1,7 @@
 name: Android update, classroom, reader and preview
 on:
   push:
-    branches: [study/lesson-tools-0.5, qa/public-course-details-help, qa/public-policies-practice, qa/public-student-discovery, qa/public-learning-guide, qa/public-campaign-preview]
+    branches: [study/lesson-tools-0.5, qa/public-course-details-help, qa/public-policies-practice, qa/public-student-discovery, qa/public-learning-guide, qa/public-campaign-preview, qa/public-course-categories]
     paths:
       - '.github/workflows/reader-android.yml'
       - 'app/src/androidTest/**'
@@ -36,7 +36,7 @@ jobs:
           sdkmanager "platforms;android-36" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
           ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
           (cd .baseline && ./gradlew :app:assembleDebug)
-      - name: Verify the upgrade, class tools, PDF rendering, export and a public preview
+      - name: Verify the upgrade and branch-specific Android checks
         shell: bash
         run: |
           set -euo pipefail
@@ -84,6 +84,11 @@ jobs:
           runCheck UpgradeDeviceTest -e upgradePhase seed
           adb install -r -t app/build/outputs/apk/debug/app-debug.apk
           runCheck UpgradeDeviceTest -e upgradePhase verify
+          if [[ "$GITHUB_REF_NAME" == "qa/public-course-categories" ]]; then
+            # Guest-only category QA needs neither an enrolled account nor a live video.
+            runCheck PublicCourseCategoryDeviceTest
+            exit 0
+          fi
           runCheck LessonToolsDeviceTest
           runCheck ReaderDeviceTest
           if [[ "$GITHUB_REF_NAME" == "qa/public-learning-guide" || "$GITHUB_REF_NAME" == "qa/public-campaign-preview" ]]; then
@@ -97,7 +102,7 @@ jobs:
           runCheck PreviewPlaybackTest -e publicPreview yes
 
   host:
-    if: github.ref_name == 'qa/public-course-details-help' || github.ref_name == 'qa/public-policies-practice' || github.ref_name == 'qa/public-student-discovery' || github.ref_name == 'qa/public-learning-guide' || github.ref_name == 'qa/public-campaign-preview'
+    if: github.ref_name == 'qa/public-course-details-help' || github.ref_name == 'qa/public-policies-practice' || github.ref_name == 'qa/public-student-discovery' || github.ref_name == 'qa/public-learning-guide' || github.ref_name == 'qa/public-campaign-preview' || github.ref_name == 'qa/public-course-categories'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

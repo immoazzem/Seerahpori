@@ -27,7 +27,7 @@ class PublicCampaignScreenTest {
         val b=PublicCampaign.BUNDLE
         ui.setContent { StudyTheme(true) {
             PublicCourseCatalog({}, { calls.add(it) },
-                { listOf(PublicCourse(b,"Separate bundle","","৳333","","",true,"2 resources")) },
+                { PublicCourseIndex(listOf(PublicCourse(b,"Separate bundle","","৳333","","",true,"2 resources")),emptyList()) },
                 { PublicCourseDetail(b,"Separate bundle",true,price="৳333",
                     included=listOf(BundleEntry("Related campaign","","",PublicCampaign.URL))) },
                 { data(Instant.now().plusSeconds(86400)) })

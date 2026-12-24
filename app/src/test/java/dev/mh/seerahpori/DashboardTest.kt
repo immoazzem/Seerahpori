@@ -160,7 +160,7 @@ class DashboardTest {
         ui.setContent { StudyTheme(true) {
             PublicCourseCatalog({}, {launches.add(it)}, {url->
                 Assert.assertEquals(Site.CATALOG,url)
-                items
+                PublicCourseIndex(items,emptyList())
             }, {url ->
                 Assert.assertEquals(first,url)
                 PublicCourseDetail(first,"Sample history",false,category="Seerah",price="৳100",instructor="Teacher A")

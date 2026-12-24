@@ -33,9 +33,9 @@ data class PublicCourse(val url:String,val title:String,val category:String,val 
 private fun Element.courseText(css:String,limit:Int=240)=selectFirst(css)?.text()?.trim()?.take(limit).orEmpty()
 
 object PublicCourses {
-    /** A fresh anonymous GET of the exact catalog; no account cookies, redirects or form actions. */
+    /** A fresh anonymous GET of the catalog or a validated category; no account cookies, redirects or form actions. */
     fun fetch(url:String):Document {
-        require(url==Site.CATALOG)
+        require(PublicCourseCategories.route(url)==url)
         val response=Jsoup.connect(url).userAgent("Seerahpori Study/0.5 public course catalog")
             .header("Accept","text/html").header("Cache-Control","no-cache")
             .followRedirects(false).timeout(18000).maxBodySize(2*1024*1024).execute()
@@ -44,7 +44,7 @@ object PublicCourses {
         return response.parse()
     }
 
-    fun list(doc:Document):List<PublicCourse> {
+    private fun cards(doc:Document):List<PublicCourse> {
         val courses=doc.select("main section.courses article.course-card").mapNotNull { card ->
             val bundle=card.hasClass("bundle-card")
             val link=card.selectFirst(if(bundle) "a.course-card__link" else ".course-card__title a")
@@ -57,9 +57,11 @@ object PublicCourses {
                 card.courseText(if(bundle) ".bundle-card__save" else ".course-card__badge",80),
                 bundle,card.courseText(".bundle-card__count",80))
         }.distinctBy { it.url }
-        // No verified empty-catalog marker exists; unexpected markup is a load error.
-        check(courses.isNotEmpty())
         return courses
+    }
+
+    fun list(doc:Document, expected:String=doc.location()):List<PublicCourse> = cards(doc).also {
+        check(it.isNotEmpty() || PublicCourseCategories.confirmedEmpty(doc,expected)) { "Unrecognized public catalog" }
     }
 
     private fun searchKey(value:String)=Normalizer.normalize(value,Normalizer.Form.NFC)
