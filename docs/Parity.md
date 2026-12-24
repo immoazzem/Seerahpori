@@ -59,7 +59,7 @@ The native Home now opens four exact public routes: workshops, gifts, and schola
 | ACC-01 | Phone or email sign-in | Partial | Provider-hosted sign-in is available. Check recovery, invalid codes and account switching. |
 | ACC-02 | Google sign-in | Planned | Confirm a supported Google sign-in flow and return to the intended class. |
 | ACC-03 | Student home | Partial | Home has enrolled courses, progress and recent study. Compare notices, empty states and account details. |
-| ACC-04 | Ten signed-in destinations | Partial | Courses, grouped account library, quizzes, rankings, profile, affiliate introduction and explicit-empty one-to-one availability are available. Other student-service destinations remain. |
+| ACC-04 | Ten signed-in destinations | Partial | Courses, grouped account library, quizzes, rankings, profile, scholarship requests, signed-in gift choices, affiliate introduction and explicit-empty one-to-one availability have native views. Other student-service flows remain. |
 | ACC-05 | My courses · আমার কোর্স | Native | See courses with ongoing and completed filters, then continue the selected course. |
 | ACC-06 | Course WhatsApp groups | Partial | Show eligible group invitations and hand off to WhatsApp. Test expired invitations. |
 | ACC-07 | Account summary and restrictions | Native | Read the profile summary. Reveal masked contact details only on request. |
@@ -141,7 +141,7 @@ The native Home now opens four exact public routes: workshops, gifts, and schola
 | BUY-06 | Pending, failed and duplicate transactions | Planned | Reconcile pending, cancelled and failed payments before offering another attempt. |
 | BUY-07 | Public gift selection | Partial | Native read-only public gift offer titles, available descriptions and published prices; no recipient data, entitlement inference or checkout. |
 | BUY-08 | Gift checkout | Planned | Preview the message, recipient, price and delivery details before purchase. |
-| BUY-09 | Signed-in gift composer | Partial | Native signed-in course choices and displayed current/previous prices. Selection is a local preview only; recipient, message, delivery and checkout stages are unverified. |
+| BUY-09 | Signed-in gift composer | Partial | Native signed-in course choices and displayed current/previous prices. Selection is a local preview only; recipient, message, delivery and checkout stages are unverified. [Signed-in gift QA](Native-Signed-In-Gift-QA.md). |
 | BUY-10 | Delivery and recipient access | Planned | Verify receipt, access, an already-owned product and failure recovery. |
 
 ## Scholarships, affiliates and sessions
