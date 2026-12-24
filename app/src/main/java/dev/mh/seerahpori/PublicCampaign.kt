@@ -1,0 +1,94 @@
+package dev.mh.seerahpori
+
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
+import java.time.Instant
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+
+internal enum class CampaignState { LISTED, EXPIRED, UNVERIFIED }
+internal data class CampaignPrice(val current: String, val previous: String, val savings: String)
+internal data class CampaignInfo(
+    val title: String,
+    val introduction: String,
+    val features: List<String>,
+    val books: List<String>,
+    val preview: String?,
+    val couponControl: Boolean,
+    val deadline: Instant?,
+    private val price: CampaignPrice?,
+    private val observedAt: Instant,
+    private val observedTick: Long = System.nanoTime(),
+) {
+    fun state(now: Instant): CampaignState = when {
+        deadline == null || price == null -> CampaignState.UNVERIFIED
+        !now.isBefore(deadline) -> CampaignState.EXPIRED
+        else -> CampaignState.LISTED
+    }
+    fun priceAt(now: Instant): CampaignPrice? = price.takeIf { state(now) == CampaignState.LISTED }
+
+    // Do not extend an offer because the wall clock moves backwards while it is on screen.
+    fun currentTime(wall: Instant = Instant.now(), tick: Long = System.nanoTime()): Instant =
+        maxOf(wall, observedAt.plusNanos((tick - observedTick).coerceAtLeast(0L)))
+}
+
+internal object PublicCampaign {
+    const val PATH = "/lp/quran-shikhi"
+    const val URL = Site.ROOT + PATH
+    const val BUNDLE = Site.ROOT + "/bundles/quran-shikhi-bundle"
+
+    fun fromBundle(parent: String, raw: String?): String? =
+        URL.takeIf { parent == BUNDLE && (raw == PATH || raw == URL) }
+
+    /** One exact anonymous first-party GET. No response text, form fields, tokens, accounts or cookies are logged. */
+    fun fetch(): CampaignInfo {
+        val reply = Jsoup.connect(URL).userAgent("Seerahpori Study Android (public reader)")
+            .header("Accept", "text/html").header("Cache-Control", "no-cache")
+            .followRedirects(false).timeout(18000).maxBodySize(2 * 1024 * 1024).execute()
+        require(reply.statusCode() == 200 && reply.url().toExternalForm() == URL)
+        require(reply.contentType()?.startsWith("text/html", ignoreCase = true) == true)
+        val server = reply.header("Date")?.let { runCatching { ZonedDateTime.parse(it, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant() }.getOrNull() }
+        val age = reply.header("Age")?.toLongOrNull()?.coerceIn(0L, 366L * 86400L) ?: 0L
+        return parse(reply.parse(), maxOf(Instant.now(), server?.plusSeconds(age) ?: Instant.MIN))
+    }
+
+    private fun Element.one(selector: String): Element =
+        requireNotNull(select(selector).singleOrNull()) { "Campaign layout changed" }
+
+    private fun Element.copyText(): String {
+        val clean = clone()
+        clean.select("script, style, iframe, form, input, svg, template, [hidden]").remove()
+        return clean.text().trim().also { require(it.isNotBlank() && it.length <= 3000) }
+    }
+    private fun Element.optional(selector: String) = select(selector).singleOrNull()?.copyText().orEmpty()
+
+    fun parse(doc: Document, observedAt: Instant): CampaignInfo {
+        val canonical = doc.one("head link[rel=canonical][href]").attr("href")
+        require(canonical == PATH || canonical == URL)
+        val main = doc.one("main")
+        val hero = main.one("section.lp-hero")
+        val card = main.select("section#price.lp-price .lp-price__card").singleOrNull()
+        val timers = main.select(".offer-timer time")
+        val dates = timers.map { runCatching { Instant.parse(it.attr("datetime")) }.getOrNull() }
+        // Never infer a deadline from a rendered countdown, cookie-specific code, or another offer.
+        val deadline = if (card?.select(".offer-timer time")?.size == 1 && dates.size in 1..8 && dates.none { it == null })
+            dates.distinct().singleOrNull() else null
+        val current = card?.optional(".price-card__price .price-card__final").orEmpty()
+        val price = if (card != null && current.isNotEmpty()) CampaignPrice(current,
+            card.optional(".price-card__price .price-card__original"), card.optional(".price-card__save")) else null
+        val ebookRows = main.select(".lp-ebooks .lp-ebooks__grid > li.lp-ebook:not(.lp-ebook--more)")
+        require(ebookRows.size <= 180)
+        val previews = hero.select(".lp-hero__actions > a.lp-hero__free[href]")
+        val link = previews.singleOrNull()?.attr("href").orEmpty()
+        val normalized = if (link.startsWith("/") && !link.startsWith("//")) Site.ROOT + link else link
+        val course = courses.single { it.slug == "quran-shikhi" }
+        val knownPreview = course.samples.singleOrNull { course.preview(it) == normalized }?.let(course::preview)
+        val features = hero.select(".lp-hero__badges > li").also { require(it.size <= 24) }
+        return CampaignInfo(hero.one("h1.lp-hero__title").copyText(), hero.one("p.lp-hero__highlight").copyText(),
+            features.map { it.copyText() }, ebookRows.map { it.one(".lp-ebook__title").copyText() },
+            knownPreview, card?.select(".enroll__coupon > .coupon__toggle")?.isNotEmpty() == true,
+            deadline, price, observedAt)
+    }
+}
+

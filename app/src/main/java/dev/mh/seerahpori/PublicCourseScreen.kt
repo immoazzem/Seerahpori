@@ -18,14 +18,20 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
     load:(String)->List<PublicCourse> = { PublicCourses.list(PublicCourses.fetch(it)) },
-    loadDetail:(String)->PublicCourseDetail = { PublicCourseDetails.parse(it,PublicCourseDetails.fetch(it)) }) {
+    loadDetail:(String)->PublicCourseDetail = { PublicCourseDetails.parse(it,PublicCourseDetails.fetch(it)) },
+    loadCampaign:()->CampaignInfo = PublicCampaign::fetch) {
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
     var selected by rememberSaveable { mutableStateOf("") }
     var detailRefresh by remember { mutableIntStateOf(0) }
-    val up:()->Unit={ if(selected.isNotEmpty()) selected="" else close() }
+    var campaign by rememberSaveable { mutableStateOf(false) }
+    val up:()->Unit={ if(campaign) campaign=false else if(selected.isNotEmpty()) selected="" else close() }
     BackHandler(selected.isNotEmpty(),onBack=up)
+    if(campaign && selected==PublicCampaign.BUNDLE) {
+        PublicCampaignPage(up,openPage,loadCampaign)
+        return
+    }
     Column(Modifier.fillMaxSize().testTag("public-course-catalog")) {
         Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
             IconAction(Glyph.BACK,tr("ফিরুন","Back"),onClick=up)
@@ -42,7 +48,7 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
                         }
                     } else key(selected,detailRefresh) {
                         Online(selected,{},loadDetail) { details ->
-                            if(details.url==selected) PublicCourseDetailsPage(details,openPage)
+                            if(details.url==selected) PublicCourseDetailsPage(details,openPage) { campaign=true }
                         }
                     }
                 } else {
@@ -94,7 +100,7 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
 }
 
 @Composable
-internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->Unit) {
+internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->Unit,openCampaign:()->Unit) {
     LazyColumn(Modifier.fillMaxSize().testTag("public-course-detail"),
         contentPadding=PaddingValues(18.dp,8.dp,18.dp,24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item {
@@ -149,7 +155,11 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
                 SummaryCard(entry.title) {
                     if(entry.meta.isNotBlank()) Label(entry.meta,13,color=Muted)
                     if(entry.price.isNotBlank()) Label(entry.price,14,color=Pine)
-                    if(entry.url!=null) TextButton(onClick={
+                    if(entry.url==PublicCampaign.URL && info.url==PublicCampaign.BUNDLE) {
+                        TextButton(onClick=openCampaign,modifier=Modifier.testTag("view-campaign")) {
+                            Label(tr("ক্যাম্পেইনের শর্ত দেখুন","View campaign terms"),14,color=Pine)
+                        }
+                    } else if(entry.url!=null) TextButton(onClick={
                         if(PublicCourseRoutes.detail(entry.url)==entry.url || PublicBookRoutes.detail(entry.url)==entry.url)
                             openPage(entry.url)
                     }) { Label(tr("অফিসিয়াল পাতা ↗","Official item page ↗"),14,color=Pine) }

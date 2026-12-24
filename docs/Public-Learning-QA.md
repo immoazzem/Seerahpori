@@ -8,3 +8,5 @@ The app only requests the exact first-party HTML homepage using the existing bou
 
 **Android checks on this branch.** Two Robolectric UI regressions cover native navigation/back, displaying content and the explicit source link. The standard public-host CI is configured to run host unit tests, release lint and JS tests, plus the API 35 upgrade/classroom/reader/preview checks. This branch additionally requests one API 35 public-home HTTPS/parser smoke, without any login. Do not infer a passing CI run, real-device validation or release signature from source alone.
 
+
+**Verified hosted run:** [51577437389](https://github.com/immoazzem/Seerahpori/actions/runs/51577437389) succeeded on learning-guide source `c98244a0`. Host tests, release lint and JS passed; API 35 test log recorded `readsCurrentPublicHomepageOnAndroid` status code 0, plus debug install-over, classroom, PDF and public preview. No owner-signed install or real account mutation.

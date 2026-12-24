@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
                 startActivity(Intent(this,LoginActivity::class.java))
             }
             link in listOf(Site.BOOKS,Site.QUIZ,Site.POLICY,Site.TERMS,Site.REFUND,Site.CATALOG,PublicHelp.ROOT,
-                Site.WORKSHOPS,Site.GIFT,Site.SCHOLARSHIP,Site.SCHOLARSHIP_APPLY) ||
+                Site.WORKSHOPS,Site.GIFT,Site.SCHOLARSHIP,Site.SCHOLARSHIP_APPLY,PublicCampaign.URL) ||
                 PublicBookRoutes.detail(link)==link || PublicCourseRoutes.detail(link)==link || courses.any { it.url==link } ->
                 openOutside(link,english)
             else -> Unit

@@ -1,7 +1,7 @@
 name: Android update, classroom, reader and preview
 on:
   push:
-    branches: [study/lesson-tools-0.5, qa/public-course-details-help, qa/public-policies-practice, qa/public-student-discovery, qa/public-learning-guide]
+    branches: [study/lesson-tools-0.5, qa/public-course-details-help, qa/public-policies-practice, qa/public-student-discovery, qa/public-learning-guide, qa/public-campaign-preview]
     paths:
       - '.github/workflows/reader-android.yml'
       - 'app/src/androidTest/**'
@@ -86,15 +86,18 @@ jobs:
           runCheck UpgradeDeviceTest -e upgradePhase verify
           runCheck LessonToolsDeviceTest
           runCheck ReaderDeviceTest
-          if [[ "$GITHUB_REF_NAME" == "qa/public-learning-guide" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "qa/public-learning-guide" || "$GITHUB_REF_NAME" == "qa/public-campaign-preview" ]]; then
             runCheck PublicLearningDeviceTest
+          fi
+          if [[ "$GITHUB_REF_NAME" == "qa/public-campaign-preview" ]]; then
+            runCheck PublicCampaignDeviceTest
           fi
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
           runCheck PreviewPlaybackTest -e publicPreview yes
 
   host:
-    if: github.ref_name == 'qa/public-course-details-help' || github.ref_name == 'qa/public-policies-practice' || github.ref_name == 'qa/public-student-discovery' || github.ref_name == 'qa/public-learning-guide'
+    if: github.ref_name == 'qa/public-course-details-help' || github.ref_name == 'qa/public-policies-practice' || github.ref_name == 'qa/public-student-discovery' || github.ref_name == 'qa/public-learning-guide' || github.ref_name == 'qa/public-campaign-preview'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

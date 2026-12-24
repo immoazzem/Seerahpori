@@ -72,7 +72,7 @@ object PublicCourseDetails {
             val prefix=if(course) ".bundle-course__" else ".bundle-book__"
             val label=node.readText(prefix+"title").ifBlank { return@mapNotNull null }
             val raw=node.attr("href")
-            val link=if(course) PublicCourseRoutes.detail(raw)?.takeIf { it.startsWith(Site.CATALOG+"/") }
+            val link=if(course) PublicCampaign.fromBundle(url,raw) ?: PublicCourseRoutes.detail(raw)?.takeIf { it.startsWith(Site.CATALOG+"/") }
                 else PublicBookRoutes.detail(raw)
             BundleEntry(label,node.readText(prefix+"price",80),node.readText(prefix+"lessons",80),link)
         }
