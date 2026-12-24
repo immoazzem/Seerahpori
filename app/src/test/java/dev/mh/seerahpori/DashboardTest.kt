@@ -104,7 +104,7 @@ class DashboardTest {
             StudyTheme(true) { Surface(color=Backdrop) {
                 Column {
                     Label("My books",24,modifier=Modifier.padding(18.dp))
-                    BookList(shelf,query,{query=it},{},{})
+                    AccountBookShelfList(AccountBookShelf(shelf),query,{query=it},{},{},{},{})
                 }
             } }
         }

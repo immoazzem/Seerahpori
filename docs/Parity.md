@@ -59,7 +59,7 @@ The native Home now opens four exact public routes: workshops, gifts, and schola
 | ACC-01 | Phone or email sign-in | Partial | Provider-hosted sign-in is available. Check recovery, invalid codes and account switching. |
 | ACC-02 | Google sign-in | Planned | Confirm a supported Google sign-in flow and return to the intended class. |
 | ACC-03 | Student home | Partial | Home has enrolled courses, progress and recent study. Compare notices, empty states and account details. |
-| ACC-04 | Ten signed-in destinations | Partial | Courses, library, quizzes, rankings and profile are available. Add the remaining student services. |
+| ACC-04 | Ten signed-in destinations | Partial | Courses, grouped account library, quizzes, rankings and profile are available. Add the remaining student services. |
 | ACC-05 | My courses · আমার কোর্স | Native | See courses with ongoing and completed filters, then continue the selected course. |
 | ACC-06 | Course WhatsApp groups | Partial | Show eligible group invitations and hand off to WhatsApp. Test expired invitations. |
 | ACC-07 | Account summary and restrictions | Native | Read the profile summary. Reveal masked contact details only on request. |
@@ -103,13 +103,13 @@ The native Home now opens four exact public routes: workshops, gifts, and schola
 
 | ID | User task | Status | Current behavior or next check |
 | --- | --- | --- | --- |
-| LIB-01 | My e-books | Native | Search owned books by title, author or course. Test an empty shelf and an account with books only. |
-| LIB-02 | E-book reader | Native | Read supported PDFs, zoom, turn pages, jump to a page or use fullscreen. |
+| LIB-01 | My e-books | Native | Native observed owned e-book section separated from public offers, printed orders and more books; fresh owned membership gate. Synthetic empty and A/B states checked; actual account reader not exercised. [QA](Native-Account-Bookshelf-QA.md). |
+| LIB-02 | E-book reader | Native | Existing native PDF reader only for explicit provider controls after fresh owned access. Unsupported reader layout directs to the revalidated official handoff; actual paid reader remains unverified. |
 | LIB-03 | Download and print a permitted book | Partial | Save or print where the provider offers that action. Test additional entitlements and restricted files. |
 | LIB-04 | Public book shelf | Partial | Native read-only public catalog and title/author/format search, separate from the owned shelf and available without sign-in. Verify Android loading and ownership-specific actions separately. |
 | LIB-05 | Book information and contents | Partial | Native public title, author, publisher, available formats, metadata, price cards and published contents headings. No claim, purchase, private text or entitlement inference; use the official page for current terms. Android validation and richer promotion/details remain open. |
-| LIB-06 | Claim a free e-book | Planned | Confirm a free claim once and verify that the item appears in the library. |
-| LIB-07 | Printed order history | Planned | Handle no orders, orders in progress and delivered orders. |
+| LIB-06 | Claim a free e-book | Partial | Native read-only account free-offer listings and public details, no claim submitted or entitlement inferred. Claim/reconciliation still requires a separate safe test. |
+| LIB-07 | Printed order history | Partial | Native observed explicit printed-order empty state. Unknown populated layout remains unverified; no order record or purchase invented. |
 | LIB-08 | Printed purchase and delivery | Planned | Separate printed books from digital access and check address, delivery and fees. |
 
 ## Public discovery

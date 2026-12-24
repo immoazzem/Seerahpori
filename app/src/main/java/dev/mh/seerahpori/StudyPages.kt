@@ -16,8 +16,11 @@ object StudyRoutes {
         val link = if (raw.startsWith('/') && !raw.startsWith("//")) Site.ROOT + raw else raw
         return link.takeIf { Site.trusted(it) && it.startsWith(Site.ROOT + "/") }
     }
-    fun book(raw: String): String? = canonical(raw)?.let {
-        if(bookPattern.matches(URI(it).rawPath)) Site.ROOT + URI(it).rawPath else null
+    private val deniedBookParts=setOf("login","logout","claim","checkout","download","print","buy","payment","order","orders","register","account","settings","auth","callback","verify")
+    fun book(raw:String):String? = canonical(raw)?.let {
+        val u=runCatching { URI(it) }.getOrNull() ?: return@let null
+        if(u.rawQuery==null && u.rawFragment==null && bookPattern.matches(u.rawPath) &&
+            u.rawPath.substringAfterLast('/').lowercase() !in deniedBookParts) Site.ROOT+u.rawPath else null
     }
     fun ranking(raw: String): String? {
         val link = canonical(raw) ?: return null
@@ -41,16 +44,7 @@ private fun Element.label(css:String) = selectFirst(css)?.text()?.trim()?.take(2
 private fun Element.href(css:String) = selectFirst(css)?.attr("href").orEmpty()
 
 object StudyPages {
-    fun books(doc:Document):List<StudyBook> {
-        val rows = doc.select(".shelf__item")
-        val books = rows.mapNotNull { row ->
-            val url = StudyRoutes.book(row.href("a.shelf__read")) ?: return@mapNotNull null
-            val title = row.label(".shelf__title").ifBlank { return@mapNotNull null }
-            StudyBook(url,title,row.label(".shelf__course"),row.label(".shelf__via"))
-        }.distinctBy { it.url }
-        check(books.isNotEmpty() || (rows.isEmpty() && doc.selectFirst(".my-books__none,.shelf__empty") != null))
-        return books
-    }
+    fun books(doc:Document):List<StudyBook> = AccountBookPages.parse(doc).owned
 
     fun groups(doc:Document) = doc.select(".join-now__course").mapNotNull {
         val url=it.href("a.join-now__btn--wa")
@@ -149,8 +143,8 @@ object StudyDocuments {
         val title=doc.label(".reader__title")
         check(title.isNotBlank())
         val links=doc.select("a.reader__tool").map { it.attr("href") }
-        val view=links.firstOrNull { driveViewId(it)!=null }
-            ?: doc.selectFirst(".reader iframe,.reader__frame iframe,main iframe")?.attr("src").orEmpty()
+        // Never infer access from a frame or hidden document. Only explicit reader tool links.
+        val view=links.firstOrNull { driveViewId(it)!=null }.orEmpty()
         val download=links.firstOrNull { downloadId(it)!=null }.orEmpty()
         val canPrint=doc.select(".reader__tool").any {
             val label=it.attr("aria-label")+" "+it.attr("title")+" "+it.text()

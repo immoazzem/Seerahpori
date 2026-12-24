@@ -48,7 +48,7 @@ internal fun ResourcesButton(resources:List<StudyDocument>,pause:()->Unit,login:
 }
 
 @Composable
-internal fun DocumentDialog(title:String,resolve:()->StudyDocument,close:()->Unit,login:()->Unit) {
+internal fun DocumentDialog(title:String,resolve:()->StudyDocument,close:()->Unit,login:()->Unit,accessCurrent:()->Boolean={true}) {
     val ctx=LocalContext.current
     val en=Lang.current
     val scope=rememberCoroutineScope()
@@ -62,12 +62,16 @@ internal fun DocumentDialog(title:String,resolve:()->StudyDocument,close:()->Uni
     LaunchedEffect(attempt) {
         var opened:StudyPdf?=null
         try {
+            fun verifyAccess() { if(!accessCurrent()) throw SignInNeeded() }
+            verifyAccess()
             val meta=withContext(Dispatchers.IO) { resolve() }
+            verifyAccess()
             doc=meta
             val link=checkNotNull(meta.download)
             withContext(Dispatchers.IO) {
-                opened=StudyPdf.open(ctx.applicationContext,link) { ensureActive() }
+                opened=StudyPdf.open(ctx.applicationContext,link) { ensureActive(); verifyAccess() }
             }
+            verifyAccess()
             pdf=opened
             awaitCancellation()
         } catch(c:CancellationException) { throw c }
@@ -76,12 +80,12 @@ internal fun DocumentDialog(title:String,resolve:()->StudyDocument,close:()->Uni
     }
     val save=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
         val file=pdf
-        if(target!=null && file!=null) {
+        if(target!=null && file!=null && accessCurrent()) {
             busy=true
             scope.launch {
                 val ok=withContext(Dispatchers.IO) {
                     runCatching { checkNotNull(ctx.contentResolver.openOutputStream(target,"wt")).use { out ->
-                        file.export(out) { !isActive }
+                        file.export(out) { !isActive || !accessCurrent() }
                     } }.isSuccess
                 }
                 busy=false
@@ -106,11 +110,30 @@ internal fun DocumentDialog(title:String,resolve:()->StudyDocument,close:()->Uni
                         file!=null -> ReaderPages(file,fullscreen) {fullscreen=!fullscreen}
                         error!=null -> Column(Modifier.padding(18.dp).verticalScroll(rememberScrollState())) {
                             val expired=error is SignInNeeded
-                            SummaryCard(if(expired) tr("আবার লগইন করুন","Sign in again") else tr("পিডিএফ খোলা যায়নি","Couldn’t open this PDF"),
-                                if(doc?.view!=null) tr("ড্রাইভে লগইন বা অনুমতি লাগতে পারে।","Google Drive may require sign-in or permission.")
-                                else tr("সংযোগ ও বইটির অনুমতি পরীক্ষা করুন।","Check your connection and access.")) {
-                                if(expired) Action(tr("লগইন","Sign in")) { close(); login() }
-                                else Action(tr("আবার চেষ্টা করুন","Retry")) {attempt++}
+                            val changed=error is BookAccessChanged
+                            val unknown=error is ReaderControlsUnverified
+                            val viewOnly=doc?.view!=null && doc?.download==null
+                            val title=when {
+                                expired -> tr("আবার লগইন করুন","Sign in again")
+                                changed -> tr("বইটি বর্তমান তালিকায় নেই","Book access changed")
+                                unknown -> tr("রিডারের নিয়ম যাচাই করা যায়নি","Reader controls not verified")
+                                viewOnly -> tr("শুধু দেখার অনুমতি","View-only document")
+                                else -> tr("পিডিএফ খোলা যায়নি","Couldn’t open this PDF")
+                            }
+                            val hint=when {
+                                changed -> tr("তালিকায় ফিরে হালনাগাদ করুন।","Return to your library and refresh.")
+                                unknown -> tr("তালিকায় ফিরে অফিসিয়াল রিডারে খুলুন।","Return to the shelf and use Open official reader.")
+                                viewOnly -> tr("ড্রাইভে দেখুন। এই ফাইলের ডাউনলোড অনুমতি দেওয়া হয়নি।","Open the provider view in Drive. No download option was supplied.")
+                                doc?.view!=null -> tr("ড্রাইভে লগইন বা অনুমতি লাগতে পারে।","Google Drive may require sign-in or permission.")
+                                else -> tr("সংযোগ ও বইটির অনুমতি পরীক্ষা করুন।","Check your connection and access.")
+                            }
+                            SummaryCard(title,hint) {
+                                when {
+                                    expired -> Action(tr("লগইন","Sign in")) { close(); login() }
+                                    changed || unknown -> Action(tr("তালিকায় ফিরুন","Return to library")) {close()}
+                                    viewOnly -> Unit
+                                    else -> Action(tr("আবার চেষ্টা করুন","Retry")) {attempt++}
+                                }
                             }
                         }
                         else -> Waiting()
@@ -120,18 +143,20 @@ internal fun DocumentDialog(title:String,resolve:()->StudyDocument,close:()->Uni
                     .horizontalScroll(rememberScrollState()).padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
                     if(file!=null && doc?.download!=null) {
                         TextButton(enabled=!busy,onClick={
+                            if(!accessCurrent()) {close(); return@TextButton}
                             val name=title.filter { it.isLetterOrDigit() || it in " _-" }.take(90).trim().ifEmpty { "Study" }
                             runCatching { save.launch(name+".pdf") }.onFailure { unavailable(ctx,en) }
                         }) { Mark(Glyph.DOWNLOAD,Pine,18); Label(tr(" সংরক্ষণ"," Save PDF"),14,FontWeight.Bold,Pine) }
                         if(doc?.print==true) TextButton(enabled=!busy,onClick={
-                            runCatching { ctx.getSystemService(PrintManager::class.java).print(title,BookPrintAdapter(file,title),null) }
+                            if(!accessCurrent()) {close(); return@TextButton}
+                            runCatching { ctx.getSystemService(PrintManager::class.java).print(title,BookPrintAdapter(file,title,accessCurrent),null) }
                                 .onFailure { unavailable(ctx,en) }
                         }) { Label(tr("প্রিন্ট","Print"),14,FontWeight.SemiBold,Pine) }
                     }
-                    doc?.view?.let { link -> TextButton(onClick={ctx.openOutside(link,en)}) {
+                    doc?.view?.let { link -> TextButton(onClick={if(accessCurrent()) ctx.openOutside(link,en) else close()}) {
                         Label(tr("ড্রাইভে খুলুন ↗","Open in Drive ↗"),14,FontWeight.SemiBold,Pine)
                     } }
-                    if(error!=null && doc?.download!=null) TextButton(onClick={ctx.openOutside(doc!!.download!!,en)}) {
+                    if(error!=null && doc?.download!=null) TextButton(onClick={if(accessCurrent()) ctx.openOutside(doc!!.download!!,en) else close()}) {
                         Label(tr("ডাউনলোড ↗","Download ↗"),14,FontWeight.SemiBold,Pine)
                     }
                 }

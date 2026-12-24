@@ -16,13 +16,13 @@ class StudyPagesTest {
         val item="""<li class="shelf__item"><h3 class="shelf__title">Moon</h3>
             <p class="shelf__course">Example Author</p><p class="shelf__via">Course A</p>
             <a class="shelf__read" href="$read">Read</a></li>"""
-        val doc=Jsoup.parse("<ul>"+item+item+item.replace(read,"https://outside.invalid"+read)+
-            """</ul><a href="/books/offered">Buy</a><li class="free-book">Free</li>""")
+        val doc=Jsoup.parse("<main class='dash'><header class='my-courses__head'><h1>আমার বই</h1></header><h2 class='my-books__heading'>ই-বুক</h2><ul class='shelf'>"+item+item+item.replace(read,"https://outside.invalid"+read)+
+            """</ul><a href="/books/offered">Buy</a><li class="free-book">Free</li></main>""")
         assertEquals(StudyBook(Site.ROOT+read,"Moon","Example Author","Course A"),StudyPages.books(doc).single())
     }
 
     @Test fun emptyShelfAndUnknownMarkupDiffer() {
-        assertTrue(StudyPages.books(Jsoup.parse("<p class=my-books__none>Empty</p>")).isEmpty())
+        assertTrue(StudyPages.books(Jsoup.parse("<main class=dash><header class=my-courses__head><h1>আমার বই</h1></header><h2 class=my-books__heading>ই-বুক</h2><p class=my-books__none>Empty</p></main>")).isEmpty())
         assertThrows(IllegalStateException::class.java) { StudyPages.books(Jsoup.parse("login")) }
         assertThrows(IllegalStateException::class.java) { StudyPages.books(Jsoup.parse("<li class=shelf__item>Broken</li>")) }
     }

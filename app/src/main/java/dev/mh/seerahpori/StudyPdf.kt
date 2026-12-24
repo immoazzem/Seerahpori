@@ -128,11 +128,11 @@ internal class StudyPdf private constructor(
     }
 }
 
-internal class BookPrintAdapter(private val pdf:StudyPdf,private val title:String):PrintDocumentAdapter() {
+internal class BookPrintAdapter(private val pdf:StudyPdf,private val title:String,private val allowed:()->Boolean={true}):PrintDocumentAdapter() {
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     override fun onLayout(oldAttributes:PrintAttributes?,newAttributes:PrintAttributes,cancellationSignal:CancellationSignal,
                           callback:LayoutResultCallback,extras:Bundle?) {
-        if(cancellationSignal.isCanceled) callback.onLayoutCancelled()
+        if(cancellationSignal.isCanceled || !allowed()) callback.onLayoutCancelled()
         else callback.onLayoutFinished(PrintDocumentInfo.Builder(title).setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
             .setPageCount(pdf.count).build(),oldAttributes!=newAttributes)
     }
@@ -141,12 +141,12 @@ internal class BookPrintAdapter(private val pdf:StudyPdf,private val title:Strin
             val done=withContext(Dispatchers.IO) {
                 runCatching {
                     ParcelFileDescriptor.AutoCloseOutputStream(destination).use { out ->
-                        pdf.export(out) { signal.isCanceled || !isActive }
+                        pdf.export(out) { signal.isCanceled || !isActive || !allowed() }
                     }
                 }.isSuccess
             }
             when {
-                signal.isCanceled -> callback.onWriteCancelled()
+                signal.isCanceled || !allowed() -> callback.onWriteCancelled()
                 done -> callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
                 else -> callback.onWriteFailed(null)
             }

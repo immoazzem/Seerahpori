@@ -213,9 +213,15 @@ internal fun ProfilePage(profile:Profile,library:Library,open:(String)->Unit) {
 }
 
 @Composable
-internal fun BookShelf(library:Library,open:(String)->Unit,sync:()->Unit,back:(()->Unit)?=null) {
+internal fun BookShelf(library:Library,open:(String)->Unit,sync:()->Unit,back:(()->Unit)?=null,
+    loadShelf:(String)->AccountBookShelf=AccountBookPages::load,
+    loadPublicDetail:(String)->PublicBookDetail={PublicBooks.detail(it,PublicBooks.fetch(it))},
+    loadReader:(String)->org.jsoup.nodes.Document=Student::fetch) {
     var refresh by remember { mutableIntStateOf(0) }
-    var query by rememberSaveable { mutableStateOf("") }
+    var query by remember(library.status) { mutableStateOf("") }
+    val ticket=remember(library.status) { PrivateStudySession.ticket() }
+    val context=LocalContext.current
+    val en=Lang.current
     val login:()->Unit={open(Site.DASHBOARD)}
     Column(Modifier.fillMaxSize().testTag("book-library")) {
         Header(tr("আমার বই","My books"),back) { refresh++; if(library.status!=LibraryState.Ready) sync() }
@@ -231,47 +237,43 @@ internal fun BookShelf(library:Library,open:(String)->Unit,sync:()->Unit,back:((
             }
             LibraryState.Unavailable -> LoadError(false,sync)
             LibraryState.Ready -> key(refresh) {
-                Online(StudyRoutes.SHELF,login,{StudyPages.books(Student.fetch(it))}) { books ->
-                    BookList(books,query,{query=it},open,login)
+                Online(StudyRoutes.SHELF,login,loadShelf) { shelf ->
+                    var reading by remember(shelf) { mutableStateOf<StudyBook?>(null) }
+                    var checking by remember(shelf) { mutableStateOf(false) }
+                    var problem by remember(shelf) { mutableStateOf(false) }
+                    val scope=rememberCoroutineScope()
+                    val current={PrivateStudySession.current(ticket)}
+                    val fresh={loadShelf(StudyRoutes.SHELF)}
+                    if(checking) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if(problem) Label(tr("বইটির বর্তমান প্রবেশাধিকার যাচাই হয়নি। তালিকা হালনাগাদ করুন।",
+                        "Current book access could not be verified. Refresh your library."),13,color=Muted,
+                        modifier=Modifier.padding(horizontal=18.dp))
+                    AccountBookShelfList(shelf,query,{query=it},
+                        {book -> if(current() && shelf.owned.any { it.url==book.url }) reading=book },
+                        {book ->
+                            if(!checking) {
+                                checking=true
+                                problem=false
+                                scope.launch {
+                                    val result=withContext(Dispatchers.IO) {
+                                        runCatching { AccountBookAccess.authorize(book.url,shelf,current,fresh) }
+                                    }
+                                    checking=false
+                                    val authorized=result.getOrNull()
+                                    if(isActive && current() && authorized!=null) context.openOutside(authorized.url,en)
+                                    else problem=true
+                                }
+                            }
+                        },open,{if(current()) context.openOutside(StudyRoutes.SHELF,en)},loadPublicDetail)
+                    reading?.let { book ->
+                        DocumentDialog(book.title,{
+                            AccountBookAccess.document(book.url,shelf,current,fresh,loadReader)
+                        },{reading=null},login,current)
+                    }
                 }
             }
         }
     }
-}
-
-@Composable
-internal fun BookList(books:List<StudyBook>,query:String,filter:(String)->Unit,open:(String)->Unit,login:()->Unit) {
-    var reading by remember { mutableStateOf<StudyBook?>(null) }
-    val results=books.filter { (it.title+" "+it.author+" "+it.via).contains(query.trim(),true) }
-    val state=rememberLazyListState()
-    LaunchedEffect(query) { state.scrollToItem(0) }
-    LazyColumn(Modifier.fillMaxSize().testTag("book-list"),state=state,contentPadding=pageInsets,verticalArrangement=pageSpacing) {
-        item {
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Label(tr(books.size.bangla()+"টি ই-বুক",books.size.toString()+" e-books"),16,FontWeight.Bold,Pine,Modifier.weight(1f))
-            }
-            if(books.isNotEmpty()) OutlinedTextField(query,{filter(it.take(100))},singleLine=true,shape=RoundedCornerShape(16.dp),
-                modifier=Modifier.fillMaxWidth().testTag("book-search"),placeholder={Label(tr("নাম, লেখক বা কোর্স","Search title, author or course"),14,color=Muted)})
-        }
-        if(results.isEmpty()) item { SummaryCard(if(query.isBlank())tr("এখনো কোনো বই নেই","No books yet") else tr("বইটি পাওয়া যায়নি","No matching books")) }
-        items(results,key={it.url}) { book ->
-            Surface(onClick={reading=book},shape=RoundedCornerShape(18.dp),color=Paper,border=BorderStroke(1.dp,Line)) {
-                Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Box(Modifier.width(54.dp).height(76.dp).clip(RoundedCornerShape(3.dp,10.dp,10.dp,3.dp)).background(Forest),contentAlignment=Alignment.Center) {
-                        Box(Modifier.align(Alignment.CenterStart).padding(start=5.dp).width(1.dp).fillMaxHeight().background(Gold.copy(alpha=.45f)))
-                        Mark(Glyph.BOOK,Gold,24)
-                    }
-                    Column(Modifier.weight(1f).padding(horizontal=13.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                        Label(book.title,16,FontWeight.SemiBold)
-                        if(book.author.isNotBlank()) Label(book.author,13,color=Muted)
-                        if(book.via.isNotBlank()) Label(book.via,12,color=Pine,lines=2)
-                    }
-                    Label(tr("পড়ুন","Read"),13,FontWeight.Bold,Pine)
-                }
-            }
-        }
-    }
-    reading?.let { b -> DocumentDialog(b.title,{ StudyDocuments.reader(Student.fetch(b.url)) },{reading=null},login) }
 }
 
 @Composable
