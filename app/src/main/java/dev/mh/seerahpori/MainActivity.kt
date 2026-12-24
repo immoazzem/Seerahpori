@@ -75,7 +75,8 @@ class MainActivity : ComponentActivity() {
                 library=Library()
                 startActivity(Intent(this,LoginActivity::class.java))
             }
-            link in listOf(Site.BOOKS,Site.QUIZ,Site.POLICY,Site.TERMS,Site.REFUND,Site.CATALOG,PublicHelp.ROOT) ||
+            link in listOf(Site.BOOKS,Site.QUIZ,Site.POLICY,Site.TERMS,Site.REFUND,Site.CATALOG,PublicHelp.ROOT,
+                Site.WORKSHOPS,Site.GIFT,Site.SCHOLARSHIP,Site.SCHOLARSHIP_APPLY) ||
                 PublicBookRoutes.detail(link)==link || PublicCourseRoutes.detail(link)==link || courses.any { it.url==link } ->
                 openOutside(link,english)
             else -> Unit
@@ -131,7 +132,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
             url==Site.BOOKS -> publicCatalog=true
             url==Site.CATALOG -> publicCourses=true
             url==PublicHelp.ROOT -> publicHelp=true
-            PublicServices.allowed(url) -> publicService=url
+            PublicServices.allowed(url) || PublicDiscovery.allowed(url) -> publicService=url
             url==Site.DASHBOARD -> launch(Site.DASHBOARD)
             url==Student.MINE || StudyRoutes.allowed(url) -> {
                 if(library.status==LibraryState.SignedOut) {
@@ -159,6 +160,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
         Column(Modifier.safeDrawingPadding().fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth()) {
                 when {
+                    PublicDiscovery.allowed(publicService) -> PublicDiscoveryPage(publicService,back,open,launch)
                     publicService.isNotEmpty() -> PublicServicesPage(publicService,back,launch)
                     publicHelp -> PublicHelpPage(back,launch)
                     publicCourses -> PublicCourseCatalog(back,launch)
@@ -297,6 +299,12 @@ private fun Home(scroll: LazyListState, recent: Page?, library: Library, sync: (
             }
             Spacer(Modifier.height(12.dp))
             Action(tr("সহায়তা ও যোগাযোগ","Help and contact"),Modifier.fillMaxWidth(),onClick={open(PublicHelp.ROOT)})
+            Spacer(Modifier.height(12.dp))
+            RowItem(Glyph.BOOK,tr("কর্মশালা","Workshops")) { open(Site.WORKSHOPS) }
+            Spacer(Modifier.height(8.dp))
+            RowItem(Glyph.BOOK,tr("উপহার","Gifts")) { open(Site.GIFT) }
+            Spacer(Modifier.height(8.dp))
+            RowItem(Glyph.BOOK,tr("বৃত্তি","Scholarships")) { open(Site.SCHOLARSHIP) }
         }
     }
 }

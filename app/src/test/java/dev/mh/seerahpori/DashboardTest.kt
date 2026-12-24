@@ -277,4 +277,20 @@ class DashboardTest {
         tap("Open official page ↗")
         ui.runOnIdle { Assert.assertEquals(listOf(Site.QUIZ),launches) }
     }
+
+    @Test fun scholarshipDiscoverySwitchesTabsWithoutSubmittingAnApplication() {
+        ui.setContent { StudyTheme(true) {
+            var route by remember { mutableStateOf(Site.SCHOLARSHIP) }
+            PublicDiscoveryPage(route,{}, { route=it }, { launches.add(it) }) { requested ->
+                DiscoveryInfo(requested,if(requested==Site.SCHOLARSHIP) "Give preview" else "Receive preview",
+                    "Example lead",listOf(DiscoveryCard("Example course","Example published eligibility","100")),emptyList())
+            }
+        } }
+        ui.waitUntil(10000) { ui.onAllNodesWithText("Give preview").fetchSemanticsNodes().isNotEmpty() }
+        tap("Receive")
+        ui.waitUntil(10000) { ui.onAllNodesWithText("Receive preview").fetchSemanticsNodes().isNotEmpty() }
+        ui.runOnIdle { Assert.assertTrue(launches.isEmpty()) }
+        tap("Open official page ↗")
+        ui.runOnIdle { Assert.assertEquals(listOf(Site.SCHOLARSHIP_APPLY),launches) }
+    }
 }

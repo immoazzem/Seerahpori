@@ -12,6 +12,10 @@ object Site {
     const val POLICY = "$ROOT/privacy"
     const val TERMS = "$ROOT/terms"
     const val REFUND = "$ROOT/refund"
+    const val WORKSHOPS = "$ROOT/workshops"
+    const val GIFT = "$ROOT/gift"
+    const val SCHOLARSHIP = "$ROOT/scholarship"
+    const val SCHOLARSHIP_APPLY = "$ROOT/scholarship?tab=apply"
 
     fun trusted(url: String?): Boolean {
         if (url.isNullOrEmpty() || url.any { it <= ' ' || it == '\\' }) return false

@@ -1,0 +1,69 @@
+package dev.mh.seerahpori
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
+
+data class DiscoveryCard(val title:String,val summary:String,val price:String="",val previousPrice:String="")
+data class DiscoveryInfo(val route:String,val title:String,val lead:String,val cards:List<DiscoveryCard>,val notices:List<String>)
+
+/** Read-only public discovery. No checkout, application, personal data or account state is inferred. */
+object PublicDiscovery {
+    private val routes=setOf(Site.WORKSHOPS,Site.GIFT,Site.SCHOLARSHIP,Site.SCHOLARSHIP_APPLY)
+    fun allowed(url:String)=url in routes
+    fun fetch(url:String):Document {
+        require(allowed(url))
+        val response=Jsoup.connect(url).userAgent("Seerahpori Study Android (public reader)")
+            .followRedirects(false).timeout(15000).maxBodySize(2_000_000).execute()
+        require(response.statusCode()==200 && response.url().toString()==url)
+        require(response.contentType()?.startsWith("text/html",true)==true)
+        return response.parse()
+    }
+    private fun required(e:Element,selector:String):Element=e.select(selector).singleOrNull()
+        ?: error("Public discovery layout changed")
+    private fun clean(value:String)=value.trim().also { require(it.isNotBlank() && it.length<=4000) }
+    private fun value(e:Element,selector:String)=clean(required(e,selector).text())
+    private fun optional(e:Element,selector:String):String {
+        val items=e.select(selector)
+        require(items.size<=1)
+        return items.singleOrNull()?.text()?.let(::clean).orEmpty()
+    }
+    fun parse(url:String,doc:Document):DiscoveryInfo {
+        require(allowed(url))
+        val main=required(doc,"main")
+        return when(url) {
+            Site.WORKSHOPS -> {
+                val hero=required(main,".courses-hero")
+                val catalog=required(main,"section.courses")
+                val empty=required(catalog,".courses-empty")
+                // Only an explicit observed empty state is supported. A novel populated
+                // layout must be mapped rather than masquerade as an empty catalog.
+                require(catalog.children().singleOrNull()==empty)
+                DiscoveryInfo(url,value(hero,".courses-hero__title"),value(hero,".courses-hero__lead"),
+                    emptyList(),listOf(value(empty,".courses-empty__title"),value(empty,".courses-empty__hint")))
+            }
+            Site.GIFT -> {
+                val hero=required(main,".gift-hero")
+                val cards=main.select("article.gift-offer").map {
+                    DiscoveryCard(value(it,".gift-offer__title"),optional(it,".gift-offer__summary"),
+                        value(it,".gift-price__now"),optional(it,".gift-price__was"))
+                }
+                require(cards.size in 1..100)
+                DiscoveryInfo(url,value(hero,".courses-hero__title"),value(hero,".courses-hero__lead"),cards,emptyList())
+            }
+            else -> {
+                val hero=required(main,".sch-hero")
+                val selected=required(hero,".sch-tabs__tab.is-active")
+                val receive=url==Site.SCHOLARSHIP_APPLY
+                require(selected.attr("href")==if(receive) "/scholarship?tab=apply" else "/scholarship")
+                val products=required(main,".sch-products")
+                val cards=products.select("li.sch-card").map {
+                    DiscoveryCard(value(it,".gift-card__title"),value(it,if(receive) ".sch-seats" else ".sch-share"),
+                        value(it,".sch-card__price"))
+                }
+                require(cards.size in 1..100)
+                DiscoveryInfo(url,value(hero,".sch-hero__title"),value(hero,".sch-hero__lead"),cards,
+                    listOfNotNull(optional(products,".sch-selection").takeIf { it.isNotBlank() }))
+            }
+        }
+    }
+}

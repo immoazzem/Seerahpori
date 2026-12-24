@@ -27,6 +27,10 @@ The anonymous public catalog now has a native read-only browse/search/category s
 
 Native read-only previews cover the current public privacy, terms and refund policies, and the published public quiz setup options, with explicit official handoffs. No quiz is started in-app; the account warning is retained, and no personal details or form tokens are collected. PUB-11, PUB-12 and QUI-01 move to Partial. See [public policy and practice QA](Public-Policies-Practice-QA.md). Full interactive practice and actual refund/account operations remain unverified.
 
+## Public workshop, gifts and scholarship discovery milestone (24 December 2026)
+
+The native Home now opens four exact public routes: workshops, gifts, and scholarship give/receive. Workshop currently has an explicit live empty state; unfamiliar populated layouts fail closed. Gift cards retain current published offers/prices without checkout identifiers. Scholarship tabs read the published choices/share/seat/price metadata. No eligibility is inferred and no application, gift checkout, financial transaction or enrollment is submitted. PUB-09, BUY-07, SVC-01 and SVC-03 move to Partial. See [discovery QA](Public-Discovery-QA.md).
+
 ## Next checks
 
 1. On a test account, verify the account note survives a reload, the device note stays local and the correct lesson receives the note.
@@ -120,7 +124,7 @@ Native read-only previews cover the current public privacy, terms and refund pol
 | PUB-06 | Timed promotions and coupons | Planned | Use the server’s terms, validity periods and prices. Test expired offers. |
 | PUB-07 | Bundle detail | Partial | Native read-only bundle identity, included course/book metadata and displayed prices, with explicit first-party official item links only. Ownership, eligibility, checkout and Android validation remain unresolved. |
 | PUB-08 | Promotional landing page | Planned | Map promotional pages to the current offer and handle an expired campaign. |
-| PUB-09 | Workshop catalog | Planned | List upcoming, past and unavailable workshops. |
+| PUB-09 | Workshop catalog | Partial | Native reader of the observed explicit public empty state, with official fallback; populate upcoming/past cards only once a live non-empty layout has been mapped. |
 | PUB-10 | Workshop enrollment and attendance | Planned | Check eligibility, event times, attendance and access after enrollment. |
 | PUB-11 | Privacy and terms | Partial | Native anonymous current policy reader with ordered sections and explicit official source links. Account-related changes remain untested. |
 | PUB-12 | Refund guidance | Partial | Native anonymous current refund policy and contact guidance plus explicit official page handoff; no refund initiated. |
@@ -135,7 +139,7 @@ Native read-only previews cover the current public privacy, terms and refund pol
 | BUY-04 | Apply a coupon | Planned | Check invalid and expired codes, removal and server-confirmed totals. |
 | BUY-05 | Hosted payment and return | Planned | Use the authorized payment provider and verify order status on return. |
 | BUY-06 | Pending, failed and duplicate transactions | Planned | Reconcile pending, cancelled and failed payments before offering another attempt. |
-| BUY-07 | Public gift selection | Planned | Choose an eligible gift product and keep sender and recipient identities separate. |
+| BUY-07 | Public gift selection | Partial | Native read-only public gift offer titles, available descriptions and published prices; no recipient data, entitlement inference or checkout. |
 | BUY-08 | Gift checkout | Planned | Preview the message, recipient, price and delivery details before purchase. |
 | BUY-09 | Signed-in gift composer | Planned | Support the signed-in sender’s choices, contact limits and delivery preview. |
 | BUY-10 | Delivery and recipient access | Planned | Verify receipt, access, an already-owned product and failure recovery. |
@@ -144,9 +148,9 @@ Native read-only previews cover the current public privacy, terms and refund pol
 
 | ID | User task | Status | Current behavior or next check |
 | --- | --- | --- | --- |
-| SVC-01 | Choose a scholarship to give | Planned | Display available sponsorships and program details. |
+| SVC-01 | Choose a scholarship to give | Partial | Native public scholarship give tab with advertised product, share and price, official page handoff only. Contribution not initiated. |
 | SVC-02 | Sponsor by count or amount | Planned | Show contribution units, amount, privacy and the provider-confirmed total. |
-| SVC-03 | Choose a scholarship to receive | Planned | Show eligible scholarships, deadlines and conditions. |
+| SVC-03 | Choose a scholarship to receive | Partial | Native public receive tab with published products, seat descriptions and price labels; personal eligibility, deadlines and actual applications not verified. |
 | SVC-04 | Application step one | Planned | Preserve step validation and show only required fields for the current applicant. |
 | SVC-05 | Education, Seerah background and consent | Planned | Verify the gated steps and consent text using a test profile. |
 | SVC-06 | My scholarship requests | Planned | Represent no requests, pending, declined and awarded statuses. |
