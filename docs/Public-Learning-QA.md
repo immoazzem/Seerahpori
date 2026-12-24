@@ -1,0 +1,10 @@
+# Native learning guide (QA branch)
+
+Home → **How learning works** reads the current anonymous [Seerahpori homepage](https://www.seerahpori.com/) into native Android cards. It displays the published introduction, topics, figures, learning challenges, teaching method, vision and learner comments without names or repeated carousel entries. The two advertised calls to action open the app’s course catalog and practice setup; Back returns to the guide. The questions and contact link opens the existing native help screen. The separate labeled official link remains available on load errors.
+
+The app only requests the exact first-party HTML homepage using the existing bounded public reader. No cookies from the learner WebView, credentials, live embedded video, account mutation or form submissions are used by the guide. A statistics or reviews section that is absent is not replaced with a made-up number or quote. An unrecognized core section shows the normal retry state. Only approved catalog and practice destinations are actionable; affiliate eligibility, dated promotions, coupons or enrollment effects are not inferred from the homepage. The optional promotional introduction video remains on the official page, not autoloaded.
+
+**Source checks.** Six pure Kotlin/JUnit cases failed against an unimplemented reader, then all six passed. A fresh anonymous public HTML response parsed four topics, three published figures, three challenges with nine points, four approach points and four distinct testimonial texts, plus catalog/practice links. No page snapshot, names or testimonial content is shipped in the repository.
+
+**Android checks on this branch.** Two Robolectric UI regressions cover native navigation/back, displaying content and the explicit source link. The standard public-host CI is configured to run host unit tests, release lint and JS tests, plus the API 35 upgrade/classroom/reader/preview checks. This branch additionally requests one API 35 public-home HTTPS/parser smoke, without any login. Do not infer a passing CI run, real-device validation or release signature from source alone.
+

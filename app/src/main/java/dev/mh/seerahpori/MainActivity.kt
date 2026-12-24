@@ -110,7 +110,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library: Library, sync: () -> Unit, launch: (String) -> Unit,
-                  toggleLanguage: () -> Unit, change: (Page, Boolean) -> Unit, clear: () -> Unit) {
+                  toggleLanguage: () -> Unit, change: (Page, Boolean) -> Unit, clear: () -> Unit,
+                  loadLearning: () -> LearningGuide = PublicLearning::fetch) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var detail by rememberSaveable { mutableIntStateOf(-1) }
     var edit by remember { mutableStateOf<Page?>(null) }
@@ -118,12 +119,13 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
     var screen by rememberSaveable { mutableStateOf("") }
     var publicCatalog by rememberSaveable { mutableStateOf(false) }
     var publicCourses by rememberSaveable { mutableStateOf(false) }
+    var publicLearning by rememberSaveable { mutableStateOf(false) }
     var publicHelp by rememberSaveable { mutableStateOf(false) }
     var publicService by rememberSaveable { mutableStateOf("") }
     var afterLogin by rememberSaveable { mutableStateOf("") }
     val ready = library.status==LibraryState.Ready
     LaunchedEffect(library.status,clearing) {
-        if(clearing) { screen=""; afterLogin=""; publicCatalog=false; publicCourses=false; publicHelp=false; publicService="" }
+        if(clearing) { screen=""; afterLogin=""; publicCatalog=false; publicCourses=false; publicHelp=false; publicLearning=false; publicService="" }
         else if(ready && afterLogin.isNotEmpty()) { screen=afterLogin; afterLogin="" }
         else if(library.status==LibraryState.SignedOut) afterLogin=""
     }
@@ -132,6 +134,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
             url==Site.BOOKS -> publicCatalog=true
             url==Site.CATALOG -> publicCourses=true
             url==PublicHelp.ROOT -> publicHelp=true
+            url==PublicLearning.SECTION -> publicLearning=true
             PublicServices.allowed(url) || PublicDiscovery.allowed(url) -> publicService=url
             url==Site.DASHBOARD -> launch(Site.DASHBOARD)
             url==Student.MINE || StudyRoutes.allowed(url) -> {
@@ -150,12 +153,13 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
             publicHelp -> publicHelp=false
             publicCourses -> publicCourses=false
             publicCatalog -> publicCatalog=false
+            publicLearning -> publicLearning=false
             screen.isNotEmpty() -> screen=""
             detail>=0 -> detail=-1
             else -> tab=0
         }
     }
-    BackHandler(enabled = publicService.isNotEmpty() || publicHelp || publicCourses || publicCatalog || screen.isNotEmpty() || detail >= 0 || tab != 0,onBack=back)
+    BackHandler(enabled = publicLearning || publicService.isNotEmpty() || publicHelp || publicCourses || publicCatalog || screen.isNotEmpty() || detail >= 0 || tab != 0,onBack=back)
     Surface(Modifier.fillMaxSize(), color = Backdrop) {
         Column(Modifier.safeDrawingPadding().fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth()) {
@@ -165,6 +169,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                     publicHelp -> PublicHelpPage(back,launch)
                     publicCourses -> PublicCourseCatalog(back,launch)
                     publicCatalog -> PublicBookCatalog(back,launch)
+                    publicLearning -> PublicLearningPage(back,open,launch,loadLearning)
                     screen.isNotEmpty() -> StudentDestination(screen,library,sync,open,back)
                     detail >= 0 -> CoursePage(detail, saved, ready, back, open) { edit = it }
                     tab == 0 -> Home(homeScroll, recent, library, sync, open, toggleLanguage) { detail = it }
@@ -173,7 +178,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                     else -> Settings(ready, clearing, toggleLanguage, open, clear)
                 }
             }
-            if (publicService.isEmpty() && !publicHelp && !publicCourses && !publicCatalog && detail < 0 && screen.isEmpty()) BottomBar(tab) { tab = it }
+            if (!publicLearning && publicService.isEmpty() && !publicHelp && !publicCourses && !publicCatalog && detail < 0 && screen.isEmpty()) BottomBar(tab) { tab = it }
         }
         edit?.let { page ->
             EditPage(page, saved.any { it.link == page.link }, { edit = null }) { updated, remove ->
@@ -208,7 +213,7 @@ private fun BottomBar(selectedTab: Int, select: (Int) -> Unit) {
 
 @Composable
 private fun Home(scroll: LazyListState, recent: Page?, library: Library, sync: () -> Unit, open: (String) -> Unit, toggle: () -> Unit, detail: (Int) -> Unit) {
-    LazyColumn(Modifier.fillMaxSize(),state = scroll,contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp)) {
+    LazyColumn(Modifier.fillMaxSize().testTag("home-list"),state = scroll,contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(bottom = 18.dp),verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(43.dp).background(Forest, RoundedCornerShape(14.dp)),contentAlignment = Alignment.Center) {
@@ -298,6 +303,8 @@ private fun Home(scroll: LazyListState, recent: Page?, library: Library, sync: (
                 }
             }
             Spacer(Modifier.height(12.dp))
+            Action(tr("সীরাহ পড়িতে যেভাবে শিখবেন","How learning works"),Modifier.fillMaxWidth().testTag("home-learning"),onClick={open(PublicLearning.SECTION)})
+            Spacer(Modifier.height(8.dp))
             Action(tr("সহায়তা ও যোগাযোগ","Help and contact"),Modifier.fillMaxWidth(),onClick={open(PublicHelp.ROOT)})
             Spacer(Modifier.height(12.dp))
             RowItem(Glyph.BOOK,tr("কর্মশালা","Workshops")) { open(Site.WORKSHOPS) }
