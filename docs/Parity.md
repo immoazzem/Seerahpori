@@ -19,6 +19,10 @@ The confirmation-guard QA branch keeps the 0.5.0 trial controls and the existing
 
 The public catalog is now connected to native screens from Home and Library on an isolated QA branch. It uses anonymous, first-party public HTML, with local search and book metadata/price/contents screens. Public and owned books stay separate. The website publishes more books than the older inventory; no static book list or paid text is bundled. See [public bookstore verification](Public-Book-Catalog-QA.md). The two entries LIB-04 and LIB-05 move from Web to Partial; Android UI, current offer/ownership behavior and the richer catalog details need verification before counting them as completed.
 
+## Public course discovery source milestone (24 December 2026)
+
+The anonymous public catalog now has a native read-only browse/search/category screen from Home, including separately identified bundles and current displayed price metadata. The existing free lesson guides and owned courses were not replaced. PUB-03 moves from Web to Partial, not complete: Android build/transport, the official detail hand-off and entitlement state need verification. Public quiz setup remains Web: the observed guest start form creates or links an account using name, mobile and email; no real attempt was started. See [public course discovery QA](Public-Course-Catalog-QA.md).
+
 ## Next checks
 
 1. On a test account, verify the account note survives a reload, the device note stays local and the correct lesson receives the note.
@@ -106,7 +110,7 @@ The public catalog is now connected to native screens from Home and Library on a
 | --- | --- | --- | --- |
 | PUB-01 | Home and learning approach | Partial | The home screen includes course guides. Add the introduction, teaching approach, reviews and statistics. |
 | PUB-02 | Help, FAQ and contact | Planned | Provide help, frequently asked questions, contact details and intentional external handoffs. |
-| PUB-03 | Live course catalog | Web | Replace the bundled course list with a refreshable catalog while keeping existing preview routes. |
+| PUB-03 | Live course catalog | Partial | Native refreshable public course and bundle list, category/title search, observed prices and explicit official detail handoff. Existing preview routes stay intact. Android transport/UI and full catalog filters remain unverified. |
 | PUB-04 | Course details and outline | Partial | Course guides show the bundled previews. Add live module details, benefits, pricing and entitlement checks. |
 | PUB-05 | Free preview | Native | The existing catalog includes 20 free lessons. Recheck preview availability as the site changes. |
 | PUB-06 | Timed promotions and coupons | Planned | Use the server’s terms, validity periods and prices. Test expired offers. |

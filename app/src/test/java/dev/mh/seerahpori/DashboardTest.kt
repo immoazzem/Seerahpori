@@ -151,6 +151,27 @@ class DashboardTest {
         ui.onNodeWithText("Arabic grammar").assertDoesNotExist()
     }
 
+    @Test fun publicCourseCatalogFiltersAndOnlyOpensOfficialPageOnTap() {
+        val first=Site.CATALOG+"/sample-course"
+        val second=Site.ROOT+"/bundles/sample-bundle"
+        val items=listOf(
+            PublicCourse(first,"Sample history","Seerah","৳100","৳200","Offer",false,""),
+            PublicCourse(second,"Arabic bundle","","৳300","","",true,"1 course + 2 books"))
+        ui.setContent { StudyTheme(true) {
+            PublicCourseCatalog({}, {launches.add(it)}, {url->
+                Assert.assertEquals(Site.CATALOG,url)
+                items
+            })
+        } }
+        ui.waitUntil(10000) { ui.onAllNodesWithTag("public-course-list").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithTag("public-course-search").performTextInput("history")
+        ui.onNodeWithText("Arabic bundle").assertDoesNotExist()
+        ui.onNodeWithText("Sample history").assertExists()
+        ui.runOnIdle { Assert.assertTrue(launches.isEmpty()) }
+        ui.onNodeWithText("Open official page ↗").performClick()
+        ui.runOnIdle { Assert.assertEquals(listOf(first),launches) }
+    }
+
     @Test fun quizOpensMatchingClassAndNoSubmission() {
         val entry=QuizRow("Example quiz","৩.১",fakeFirst,"")
         val group=QuizGroup("Seerah",listOf("Score" to "9/10"),listOf(entry),StudyRoutes.RANKS)

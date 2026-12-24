@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
                 startActivity(Intent(this,LoginActivity::class.java))
             }
             link in listOf(Site.BOOKS,Site.QUIZ,Site.POLICY,Site.TERMS,Site.CATALOG) ||
-                PublicBookRoutes.detail(link)==link || courses.any { it.url==link } ->
+                PublicBookRoutes.detail(link)==link || PublicCourseRoutes.detail(link)==link || courses.any { it.url==link } ->
                 openOutside(link,english)
             else -> Unit
         }
@@ -116,16 +116,18 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
     val homeScroll = rememberLazyListState()
     var screen by rememberSaveable { mutableStateOf("") }
     var publicCatalog by rememberSaveable { mutableStateOf(false) }
+    var publicCourses by rememberSaveable { mutableStateOf(false) }
     var afterLogin by rememberSaveable { mutableStateOf("") }
     val ready = library.status==LibraryState.Ready
     LaunchedEffect(library.status,clearing) {
-        if(clearing) { screen=""; afterLogin=""; publicCatalog=false }
+        if(clearing) { screen=""; afterLogin=""; publicCatalog=false; publicCourses=false }
         else if(ready && afterLogin.isNotEmpty()) { screen=afterLogin; afterLogin="" }
         else if(library.status==LibraryState.SignedOut) afterLogin=""
     }
     val open:(String)->Unit = { url ->
         if(!clearing) when {
             url==Site.BOOKS -> publicCatalog=true
+            url==Site.CATALOG -> publicCourses=true
             url==Site.DASHBOARD -> launch(Site.DASHBOARD)
             url==Student.MINE || StudyRoutes.allowed(url) -> {
                 if(library.status==LibraryState.SignedOut) {
@@ -139,17 +141,19 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
     }
     val back:()->Unit = {
         when {
+            publicCourses -> publicCourses=false
             publicCatalog -> publicCatalog=false
             screen.isNotEmpty() -> screen=""
             detail>=0 -> detail=-1
             else -> tab=0
         }
     }
-    BackHandler(enabled = publicCatalog || screen.isNotEmpty() || detail >= 0 || tab != 0,onBack=back)
+    BackHandler(enabled = publicCourses || publicCatalog || screen.isNotEmpty() || detail >= 0 || tab != 0,onBack=back)
     Surface(Modifier.fillMaxSize(), color = Backdrop) {
         Column(Modifier.safeDrawingPadding().fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth()) {
                 when {
+                    publicCourses -> PublicCourseCatalog(back,launch)
                     publicCatalog -> PublicBookCatalog(back,launch)
                     screen.isNotEmpty() -> StudentDestination(screen,library,sync,open,back)
                     detail >= 0 -> CoursePage(detail, saved, ready, back, open) { edit = it }
@@ -159,7 +163,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                     else -> Settings(ready, clearing, toggleLanguage, open, clear)
                 }
             }
-            if (!publicCatalog && detail < 0 && screen.isEmpty()) BottomBar(tab) { tab = it }
+            if (!publicCourses && !publicCatalog && detail < 0 && screen.isEmpty()) BottomBar(tab) { tab = it }
         }
         edit?.let { page ->
             EditPage(page, saved.any { it.link == page.link }, { edit = null }) { updated, remove ->
@@ -245,7 +249,7 @@ private fun Home(scroll: LazyListState, recent: Page?, library: Library, sync: (
             Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Label(tr("ফ্রি ক্লাস","Free lessons"),21,FontWeight.Bold, modifier = Modifier.weight(1f))
                 TextButton(onClick = { open(Site.CATALOG) },contentPadding = PaddingValues(horizontal = 3.dp)) {
-                    Label(tr("ওয়েবসাইট ↗","Website ↗"),14,FontWeight.SemiBold,Pine)
+                    Label(tr("সব কোর্স","All courses"),14,FontWeight.SemiBold,Pine)
                     Spacer(Modifier.width(5.dp))
                     Mark(Glyph.GO,Pine,17)
                 }
