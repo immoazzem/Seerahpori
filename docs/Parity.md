@@ -15,6 +15,10 @@ This register tracks 83 user tasks across guest, signed-in and entitled accounts
 
 The confirmation-guard QA branch keeps the 0.5.0 trial controls and the existing playback path. Attachment upload now requires one native-staged File identity, matching MIME, size and attempt ID; unexpected or incomplete media and preview-only states fail closed. Quiz grading checks the visible reviewed progress/selection, and a retake checks the reviewed result. The 23 lesson-tool host tests and four unchanged player-adapter tests passed. Android instrumentation has been updated but not run for this branch. Live uploads, grading, retakes and real account reconciliation remain unverified; the status rows below do not advance. See [confirmation-guard verification](Lesson-Tool-Guard-QA.md).
 
+## Public bookstore source milestone (24 December 2026)
+
+The public catalog is now connected to native screens from Home and Library on an isolated QA branch. It uses anonymous, first-party public HTML, with local search and book metadata/price/contents screens. Public and owned books stay separate. The website publishes more books than the older inventory; no static book list or paid text is bundled. See [public bookstore verification](Public-Book-Catalog-QA.md). The two entries LIB-04 and LIB-05 move from Web to Partial; Android UI, current offer/ownership behavior and the richer catalog details need verification before counting them as completed.
+
 ## Next checks
 
 1. On a test account, verify the account note survives a reload, the device note stays local and the correct lesson receives the note.
@@ -90,8 +94,8 @@ The confirmation-guard QA branch keeps the 0.5.0 trial controls and the existing
 | LIB-01 | My e-books | Native | Search owned books by title, author or course. Test an empty shelf and an account with books only. |
 | LIB-02 | E-book reader | Native | Read supported PDFs, zoom, turn pages, jump to a page or use fullscreen. |
 | LIB-03 | Download and print a permitted book | Partial | Save or print where the provider offers that action. Test additional entitlements and restricted files. |
-| LIB-04 | Public book shelf | Web | Build the public catalog with search, offers and the appropriate action for owned titles. |
-| LIB-05 | Book information and contents | Web | Show each book’s details, contents, price and available formats. |
+| LIB-04 | Public book shelf | Partial | Native read-only public catalog and title/author/format search, separate from the owned shelf and available without sign-in. Verify Android loading and ownership-specific actions separately. |
+| LIB-05 | Book information and contents | Partial | Native public title, author, publisher, available formats, metadata, price cards and published contents headings. No claim, purchase, private text or entitlement inference; use the official page for current terms. Android validation and richer promotion/details remain open. |
 | LIB-06 | Claim a free e-book | Planned | Confirm a free claim once and verify that the item appears in the library. |
 | LIB-07 | Printed order history | Planned | Handle no orders, orders in progress and delivered orders. |
 | LIB-08 | Printed purchase and delivery | Planned | Separate printed books from digital access and check address, delivery and fees. |

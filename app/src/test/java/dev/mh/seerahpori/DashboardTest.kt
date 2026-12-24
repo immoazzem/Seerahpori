@@ -121,6 +121,36 @@ class DashboardTest {
         ui.onNodeWithText("No matching books").assertExists()
     }
 
+
+    @Test fun publicCatalogSearchAndDetailAreNativeAndOfficialLinkIsExplicit() {
+        val first=Site.BOOKS+"/sample-one"
+        val second=Site.BOOKS+"/sample-two"
+        val items=listOf(
+            PublicBook(first,"Sample history","Author A",listOf("E-book"),"৳100","৳200",""),
+            PublicBook(second,"Arabic grammar","Author B",listOf("E-book"),"Free","",""))
+        val detail=PublicBookDetail(first,"Sample history","Author A","Test publisher",
+            listOf("E-book"),listOf("24 pages"),listOf(BookPrice("E-book","৳100","৳200")),
+            listOf("Introduction"))
+        ui.setContent { StudyTheme(true) {
+            PublicBookCatalog({}, {launches.add(it)}, {items}, {url->
+                Assert.assertEquals(first,url)
+                detail
+            })
+        } }
+        ui.waitUntil(10000) { ui.onAllNodesWithTag("public-book-list").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithTag("public-book-search").performTextInput("history")
+        ui.onNodeWithText("Arabic grammar").assertDoesNotExist()
+        ui.onNodeWithText("Sample history").performClick()
+        ui.waitUntil(10000) { ui.onAllNodesWithTag("public-book-detail").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Author · Author A").assertExists()
+        ui.runOnIdle { Assert.assertTrue(launches.isEmpty()) }
+        ui.onNodeWithText("Open official book page ↗").performClick()
+        ui.runOnIdle { Assert.assertEquals(listOf(first),launches) }
+        ui.onNodeWithContentDescription("Back").performClick()
+        ui.onNodeWithTag("public-book-list").assertExists()
+        ui.onNodeWithText("Arabic grammar").assertDoesNotExist()
+    }
+
     @Test fun quizOpensMatchingClassAndNoSubmission() {
         val entry=QuizRow("Example quiz","৩.১",fakeFirst,"")
         val group=QuizGroup("Seerah",listOf("Score" to "9/10"),listOf(entry),StudyRoutes.RANKS)

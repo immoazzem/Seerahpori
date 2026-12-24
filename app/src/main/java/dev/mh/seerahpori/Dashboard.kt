@@ -218,12 +218,14 @@ internal fun BookShelf(library:Library,open:(String)->Unit,sync:()->Unit,back:((
     val login:()->Unit={open(Site.DASHBOARD)}
     Column(Modifier.fillMaxSize().testTag("book-library")) {
         Header(tr("আমার বই","My books"),back) { refresh++; if(library.status!=LibraryState.Ready) sync() }
+        Row(Modifier.fillMaxWidth().padding(horizontal=18.dp),horizontalArrangement=Arrangement.End) {
+            TextButton(onClick={open(Site.BOOKS)}) { Label(tr("বইয়ের তালিকা","Book catalog"),14,color=Pine) }
+        }
         when(library.status) {
             LibraryState.Checking -> Waiting()
             LibraryState.SignedOut -> {
                 Column(Modifier.padding(horizontal=18.dp).verticalScroll(rememberScrollState()),verticalArrangement=pageSpacing) {
                     LoadError(true,login)
-                    RowItem(Glyph.BOOK,tr("বইয়ের তালিকা ↗","Book catalog ↗")) { open(Site.BOOKS) }
                 }
             }
             LibraryState.Unavailable -> LoadError(false,sync)
@@ -246,7 +248,6 @@ internal fun BookList(books:List<StudyBook>,query:String,filter:(String)->Unit,o
         item {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Label(tr(books.size.bangla()+"টি ই-বুক",books.size.toString()+" e-books"),16,FontWeight.Bold,Pine,Modifier.weight(1f))
-                TextButton(onClick={open(Site.BOOKS)}) { Label(tr("বইয়ের তালিকা ↗","Book catalog ↗"),14,color=Pine) }
             }
             if(books.isNotEmpty()) OutlinedTextField(query,{filter(it.take(100))},singleLine=true,shape=RoundedCornerShape(16.dp),
                 modifier=Modifier.fillMaxWidth().testTag("book-search"),placeholder={Label(tr("নাম, লেখক বা কোর্স","Search title, author or course"),14,color=Muted)})
