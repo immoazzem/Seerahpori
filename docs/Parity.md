@@ -168,3 +168,5 @@ Quran bundle cards can now lead to a current public offer inside the native app.
 ## Public course introduction (QA)
 
 [Native introduction and limits](Native-Course-Introduction-QA.md): separate from the free classroom preview and explicitly invoked. PUB-03/PUB-04 remain Partial; do not infer full parity, Android release or physical-device verification.
+
+The ordinary course fee card's [publisher payment-methods notice](Native-Course-Payment-Notice-QA.md) is read-only, distinct from checkout and from coupon entry. PUB-04 remains Partial; BUY-01 and BUY-05 remain Planned. No change to the 83-row status counts.
