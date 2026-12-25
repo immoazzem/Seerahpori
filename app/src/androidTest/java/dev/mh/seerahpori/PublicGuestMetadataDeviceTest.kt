@@ -47,6 +47,12 @@ class PublicGuestMetadataDeviceTest {
             }
         }
 
+        phase("public practice setup") {
+            val setup=PublicServices.practice(PublicServices.fetch(Site.QUIZ))
+            check(setup.difficulties.size==4 && setup.lengths.size==3 && setup.warning.isNotBlank())
+            check(setup.difficulties.count { it.defaultSelected }==1 && setup.lengths.count { it.defaultSelected }==1)
+        }
+
         listOf("privacy policy" to Site.POLICY,"terms" to Site.TERMS,"refund policy" to Site.REFUND).forEach { (label,url) ->
             phase(label) {
                 val policy=PublicServices.policy(url,PublicServices.fetch(url))

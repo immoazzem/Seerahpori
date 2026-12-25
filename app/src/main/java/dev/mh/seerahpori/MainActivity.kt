@@ -126,6 +126,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                   openOfficialStudentService:((String)->Unit)?=null,loadDiscovery:(String)->DiscoveryInfo=PublicDiscovery::load,
                   readQuizDocument:(String)->org.jsoup.nodes.Document=Student::fetch,
                   readProfileDocument:(String)->org.jsoup.nodes.Document=Student::fetch,
+                  loadPublicPractice:(String)->PracticeInfo={ PublicServices.practice(PublicServices.fetch(it)) },
                   loadLearning: () -> LearningGuide = PublicLearning::fetch) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var detail by rememberSaveable { mutableIntStateOf(-1) }
@@ -180,7 +181,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
             Box(Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth()) {
                 when {
                     PublicDiscovery.allowed(publicService) -> PublicDiscoveryPage(publicService,back,open,launch,loadDiscovery)
-                    publicService.isNotEmpty() -> PublicServicesPage(publicService,back,launch)
+                    publicService.isNotEmpty() -> PublicServicesPage(publicService,back,launch,loadPractice=loadPublicPractice)
                     publicHelp -> PublicHelpPage(back,launch)
                     publicCourses -> PublicCourseCatalog(back,launch)
                     publicCatalog -> PublicBookCatalog(back,launch)

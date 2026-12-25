@@ -265,8 +265,8 @@ class DashboardTest {
         ui.setContent { StudyTheme(true) {
             PublicServicesPage(Site.QUIZ,{}, { launches.add(it) },loadPractice={
                 PracticeInfo("Example practice","Example preview",
-                    listOf(PracticeOption("Mixed","Any"),PracticeOption("Easy","Basic")),
-                    listOf(PracticeOption("10 questions","Short")),"Account may be created or linked.")
+                    listOf(PracticeOption("Mixed","Any",true),PracticeOption("Easy","Basic")),
+                    listOf(PracticeOption("10 questions","Short",true)),"Account may be created or linked.")
             })
         } }
         ui.waitUntil(10000) { ui.onAllNodesWithTag("public-practice-preview").fetchSemanticsNodes().isNotEmpty() }

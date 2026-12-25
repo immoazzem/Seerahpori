@@ -6,7 +6,7 @@ import org.jsoup.nodes.Element
 
 data class PolicySection(val title:String,val lines:List<String>)
 data class PublicPolicy(val url:String,val title:String,val lead:String,val updated:String,val sections:List<PolicySection>)
-data class PracticeOption(val title:String,val description:String)
+data class PracticeOption(val title:String,val description:String,val defaultSelected:Boolean=false)
 data class PracticeInfo(val title:String,val lead:String,val difficulties:List<PracticeOption>,val lengths:List<PracticeOption>,val warning:String)
 
 /** Anonymous public GET only. No cookies, account fields, tokens or form actions are retained or submitted. */
@@ -58,10 +58,20 @@ object PublicServices {
         val form=required(main,"form.cq-setup")
         require(form.attr("method").equals("post",true))
         fun options(selector:String,expected:Int):List<PracticeOption> {
-            val items=required(form,selector).select("button")
+            val items=required(form,selector).children()
             require(items.size==expected)
-            return items.map { PracticeOption(value(it,"strong"),value(it,"span")) }
-                .also { require(it.map { option -> option.title }.distinct().size==expected) }
+            return items.map { button ->
+                require(button.tagName()=="button" && button.attr("type")=="button" &&
+                    button.hasClass("cq-tile") && button.hasClass("cq-tile--size")==(expected==3) &&
+                    !button.hasAttr("disabled") && !button.hasAttr("hidden") &&
+                    (!button.hasAttr("aria-disabled") || button.attr("aria-disabled")=="false") &&
+                    button.select("a,input,select,textarea,button button").isEmpty())
+                val pressed=button.attr("aria-pressed")
+                require(pressed=="true" || pressed=="false")
+                PracticeOption(value(button,"strong"),value(button,"span"),pressed=="true")
+            }.also { opts ->
+                require(opts.count { it.defaultSelected }==1 && opts.map { it.title }.distinct().size==expected)
+            }
         }
         return PracticeInfo(value(main,".cq-hero__title"),value(main,".cq-hero__lead"),
             options(".cq-tiles--4",4),options(".cq-tiles--3",3),value(form,".cq-note"))

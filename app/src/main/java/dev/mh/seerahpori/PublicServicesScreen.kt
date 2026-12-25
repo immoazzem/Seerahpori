@@ -2,6 +2,10 @@ package dev.mh.seerahpori
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -67,34 +71,58 @@ private fun PolicyPreview(policy:PublicPolicy) {
 
 @Composable
 private fun PracticePreview(info:PracticeInfo) {
+    // Public labels only. No form data/attempt ID is stored or sent. Ignore a restored
+    // selection if the newly fetched option list no longer advertises that label.
+    var localLevel by rememberSaveable { mutableStateOf<String?>(null) }
+    var localLength by rememberSaveable { mutableStateOf<String?>(null) }
+    fun resolve(choice:String?,options:List<PracticeOption>) =
+        options.singleOrNull { it.title==choice } ?: options.single { it.defaultSelected }
+    val level=resolve(localLevel,info.difficulties)
+    val length=resolve(localLength,info.lengths)
     LazyColumn(Modifier.fillMaxSize().testTag("public-practice-preview"),
         contentPadding=PaddingValues(18.dp,12.dp,18.dp,24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item {
             SummaryCard(info.title) {
                 Label(info.lead,15)
-                Label(tr("এটি শুধু বিকল্পের পূর্বরূপ। কুইজ শুরু করতে অফিসিয়াল পৃষ্ঠা খুলুন।",
-                    "This is a preview of the available options. Open the official page to set up and start a quiz."),13,color=Muted)
+                Label(tr("এখানে বেছে নিলেও কুইজ শুরু হবে না। অফিসিয়াল পৃষ্ঠায় গেলে আবার বেছে নিতে হবে।",
+                    "Choosing here does not start a quiz. Choose again on the official page to continue."),13,color=Muted)
             }
         }
         item {
-            SummaryCard(tr("কঠিনতার মাত্রা","Difficulty")) {
-                info.difficulties.forEach { option ->
-                    Label(option.title,16,FontWeight.SemiBold)
-                    Label(option.description,13,color=Muted)
-                }
-            }
+            PracticeChoices(tr("কঠিনতার মাত্রা","Difficulty"),"difficulty",info.difficulties,level.title) { localLevel=it }
         }
         item {
-            SummaryCard(tr("প্রশ্নের সংখ্যা","Quiz length")) {
-                info.lengths.forEach { option ->
-                    Label(option.title,16,FontWeight.SemiBold)
-                    Label(option.description,13,color=Muted)
-                }
+            PracticeChoices(tr("প্রশ্নের সংখ্যা","Quiz length"),"length",info.lengths,length.title) { localLength=it }
+        }
+        item {
+            SummaryCard(tr("আপনার পছন্দ","Your selection")) {
+                Label("${level.title} · ${length.title} ${length.description}",16,FontWeight.SemiBold,
+                    modifier=Modifier.testTag("practice-local-summary"))
             }
         }
         item {
             SummaryCard(tr("অ্যাকাউন্ট তথ্য","Account information")) {
                 Label(info.warning,15)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PracticeChoices(label:String,group:String,options:List<PracticeOption>,selectedTitle:String,choose:(String)->Unit) {
+    SummaryCard(label) {
+        Column(Modifier.selectableGroup()) {
+            options.forEachIndexed { index,option ->
+                val active=option.title==selectedTitle
+                Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("practice-$group-$index")
+                    .selectable(selected=active,role=Role.RadioButton) { choose(option.title) }
+                    .padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
+                    RadioButton(selected=active,onClick=null)
+                    Column(Modifier.padding(start=12.dp)) {
+                        Label(option.title,16,FontWeight.SemiBold)
+                        Label(option.description,13,color=Muted)
+                    }
+                }
             }
         }
     }

@@ -92,7 +92,7 @@ The native Home now opens four exact public routes: workshops, gifts, and schola
 
 | ID | User task | Status | Current behavior or next check |
 | --- | --- | --- | --- |
-| QUI-01 | Public practice setup | Partial | Native read-only preview of the four published difficulties, three lengths and account warning; official page opens only on tap. Selecting settings and starting the guest or signed-in quiz remain official-site tasks. |
+| QUI-01 | Public practice setup | Partial | Native local selection of published difficulty and length, initialized from the two actual selected controls. The account warning remains visible. Official handoff opens the bare setup page (choices are not transmitted); quiz start, identity linkage and play remain unverified. See [practice setup QA](Native-Public-Practice-QA.md). |
 | QUI-02 | Public play, score and correct answers | Web | Test answer navigation, scoring, corrections and restart without mixing practice with course marks. |
 | QUI-03 | Course quiz hub | Native | Native enrolled summary, displayed progress/stats and next quiz metadata. Explicit listed-lesson and separate ranking controls; unknown/completed or unconfirmed entitlement states fail closed. No graded attempt verified. [Quiz overview QA](Native-Enrolled-Quiz-QA.md). |
 | QUI-04 | Course question controls | Trial | Read the active question and answer choices. Support numbered jumps, Previous and Next when enabled. |
