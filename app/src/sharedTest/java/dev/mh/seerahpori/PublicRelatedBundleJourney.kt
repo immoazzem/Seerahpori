@@ -1,0 +1,79 @@
+package dev.mh.seerahpori
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import org.junit.Assert.*
+
+/** Use the actual Home, category, course, nested bundle and platform Back handlers. */
+internal fun ComposeContentTestRule.checkPublicRelatedBundleJourney(systemBack:()->Unit) {
+    val root=Site.CATALOG
+    val category=root+"?category=category-112233"
+    val origin=root+"/sample-course"
+    val target=PublicCampaign.BUNDLE
+    val listed=AtomicBoolean(true)
+    val advertise=AtomicBoolean(true)
+    val fetches=CopyOnWriteArrayList<String>()
+    val rootReads=AtomicInteger()
+    val external=CopyOnWriteArrayList<String>()
+    val menu=listOf(PublicCourseFilter(root,"All",1),PublicCourseFilter(category,"History",1))
+    fun card(u:String,t:String,b:Boolean=false)=PublicCourse(u,t,"","","","",b,"")
+    setContent { StudyTheme(true) {
+        Shell(emptyList(),null,false,Library(LibraryState.SignedOut),{},{external.add(it)},{},{_,_->},{},
+            loadPublicCourseList={ u ->
+                check(u==root || u==category)
+                if(u==root) rootReads.incrementAndGet()
+                PublicCourseIndex(listOf(card(origin,"Sample history course")) +
+                    if(u==root && listed.get()) listOf(card(target,"A separate bundle",true)) else emptyList(),menu)
+            },loadPublicCourseDetail={ u ->
+                fetches.add(u)
+                when(u) {
+                    origin -> PublicCourseDetail(u,"Sample history course",false,relatedBundle=if(advertise.get()) target else null,
+                        modules=(1..8).map {PublicModule("Part "+it,"",emptyList())})
+                    target -> { check(listed.get()); PublicCourseDetail(u,"Bundle contents checked",true,price="Distinct bundle price",
+                        included=listOf(BundleEntry("Campaign terms","","",PublicCampaign.URL))) }
+                    else -> error("Unexpected detail")
+                }
+            })
+    } }
+    fun t(s:String)=onNodeWithTag(s)
+    fun waitTag(s:String)=waitUntil(15000){onAllNodesWithTag(s).fetchSemanticsNodes().isNotEmpty()}
+    fun waitText(s:String)=waitUntil(15000){onAllNodesWithText(s).fetchSemanticsNodes().isNotEmpty()}
+    fun back()=onNodeWithContentDescription("Back").performClick()
+    val related=hasText("View bundle details") or hasText("Official bundle ↗")
+    fun follow() {
+        waitTag("public-course-detail")
+        t("public-course-detail").performScrollToNode(related)
+        onNode(related).performClick()
+    }
+    t("home-list").performScrollToNode(hasText("All courses"))
+    onNodeWithText("All courses").performClick(); waitTag("public-course-search")
+    t("public-course-search").performTextInput("history")
+    t("course-filter-category-112233").performClick(); waitText("Sample history course")
+    t("public-course-search").performTextInput("Sample")
+    onNodeWithText("View details").performClick(); follow()
+    waitText("Bundle contents checked")
+    t("public-course-detail").performScrollToNode(hasText("Distinct bundle price"))
+    onNodeWithText("Distinct bundle price").assertIsDisplayed()
+    t("public-course-detail").performScrollToNode(hasTestTag("view-campaign"))
+    t("view-campaign").assertIsDisplayed()
+    runOnIdle { assertTrue(rootReads.get()>=2); assertEquals(1,fetches.count{it==target}); assertTrue(external.isEmpty()); systemBack() }
+    waitTag("public-course-detail"); onNode(related).assertIsDisplayed()
+    listed.set(false); follow()
+    waitText("This bundle is no longer listed")
+    runOnIdle { assertEquals(1,fetches.count{it==target}); assertTrue(external.isEmpty()) }
+    t("related-bundle-official-course").performClick()
+    runOnIdle { assertEquals(listOf(origin),external.toList()) }
+    listed.set(true); onNodeWithContentDescription("Refresh").performClick(); waitText("Bundle contents checked")
+    runOnIdle { assertEquals(2,fetches.count{it==target}) }
+    advertise.set(false); onNodeWithContentDescription("Refresh").performClick()
+    waitText("This course no longer links to that bundle")
+    runOnIdle { assertEquals(2,fetches.count{it==target}) }
+    back(); waitTag("public-course-detail"); back(); waitTag("public-course-search")
+    t("course-filter-category-112233").assertIsSelected(); t("public-course-search").assertTextContains("Sample")
+    runOnIdle { systemBack() }; waitText("Sample history course")
+    t("course-filter-all").assertIsSelected(); t("public-course-search").assertTextContains("history")
+    back(); waitTag("home-list")
+}
