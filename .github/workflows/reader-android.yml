@@ -149,7 +149,8 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager "platforms;android-36" "build-tools;35.0.0"
-          ./gradlew :app:testDebugUnitTest :app:lintRelease
+          bash tools/prepare-host-robolectric.sh
+          ./gradlew --init-script "$RUNNER_TEMP/seerah-robolectric.init.gradle" :app:testDebugUnitTest :app:lintRelease
       - name: Verify JavaScript player and lesson-tool regressions
         shell: bash
         run: node --test tools/media-panel.test.cjs tools/lesson-tools.test.cjs
