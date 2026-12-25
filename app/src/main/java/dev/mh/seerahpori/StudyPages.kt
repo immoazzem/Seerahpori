@@ -39,7 +39,8 @@ object StudyRoutes {
 data class StudyBook(val url:String, val title:String, val author:String, val via:String)
 data class GroupLink(val title:String, val url:String)
 data class ProfileField(val label:String, val value:String, val locked:Boolean)
-data class Profile(val name:String, val joined:String, val fields:List<ProfileField>, val google:String)
+data class ProfileSetting(val key:String,val label:String,val locked:Boolean)
+data class Profile(val name:String, val joined:String, val fields:List<ProfileField>, val google:String, val editing:List<ProfileSetting> = emptyList())
 data class QuizRow(val title:String, val number:String, val url:String, val status:String)
 data class QuizGroup(val course:String, val stats:List<Pair<String,String>>, val entries:List<QuizRow>, val ranks:String?,
     val progress:String="", val next:QuizNext?=null)
@@ -61,16 +62,7 @@ object StudyPages {
         GroupLink(it.label(".join-now__title"),url.substringBefore('?'))
     }.distinctBy { it.url }
 
-    fun profile(doc:Document):Profile {
-        val name=doc.label(".profile-hero__name")
-        check(name.isNotBlank())
-        val fields=doc.select(".profile-row").mapNotNull { row ->
-            val key=row.selectFirst(".profile-row__label")?.ownText()?.trim()?.take(80).orEmpty()
-            if(key.isBlank() || key=="নাম" || key.equals("Name",true)) return@mapNotNull null
-            ProfileField(key,row.label(".profile-row__value"),row.hasClass("is-locked"))
-        }
-        return Profile(name,doc.label(".profile-hero__joined"),fields,doc.label(".profile-google__state"))
-    }
+    fun profile(doc:Document):Profile = AccountProfiles.parse(doc)
 
     fun quizzes(doc:Document):List<QuizGroup> = EnrolledQuizzes.parse(doc).groups
 

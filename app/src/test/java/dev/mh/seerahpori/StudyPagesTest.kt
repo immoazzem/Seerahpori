@@ -100,9 +100,8 @@ class StudyPagesTest {
     }
 
     @Test fun profileRespectsLockedIdentifier() {
-        val doc=Jsoup.parse("""<h1 class=profile-hero__name>Student</h1><div class="profile-row is-locked">
-            <span class=profile-row__label>Email<span>Sign-in</span></span><span class=profile-row__value>learner@example.invalid</span></div>""")
-        assertEquals(ProfileField("Email","learner@example.invalid",true),StudyPages.profile(doc).fields.single())
+        val doc=ProfileSettingsFixture.doc(email="learner@example.invalid",emailLocked=true)
+        assertEquals(ProfileField("ইমেইল","learner@example.invalid",true),StudyPages.profile(doc).fields.last())
         assertThrows(IllegalStateException::class.java) { StudyPages.profile(Jsoup.parse("Authentication required")) }
     }
 

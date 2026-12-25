@@ -63,7 +63,7 @@ The native Home now opens four exact public routes: workshops, gifts, and schola
 | ACC-05 | My courses · আমার কোর্স | Native | See courses with ongoing and completed filters, then continue the selected course. |
 | ACC-06 | Course WhatsApp groups | Partial | Show eligible group invitations and hand off to WhatsApp. Test expired invitations. |
 | ACC-07 | Account summary and restrictions | Native | Read the profile summary. Reveal masked contact details only on request. |
-| ACC-08 | Update account information | Planned | Respect locked identifiers, validate changes and read the updated profile after saving. |
+| ACC-08 | Update account information | Partial | Signed-in native Profile previews only the provider-advertised editing options and locked login identifier; no editor, validation, save or account change. [Profile QA](Native-Profile-Options-QA.md). |
 | ACC-09 | Server logout and reauthentication | Partial | Local session clearing and new account-read generation prevent old cached private metadata being re-rendered. Private resume checkpoints are session-only; device bookmarks/notes remain. Confirm actual server sign-out and account transitions. [Account-isolation QA](Native-Account-Isolation-QA.md). |
 
 ## Classroom

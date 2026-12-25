@@ -138,7 +138,8 @@ private val pageSpacing=Arrangement.spacedBy(12.dp)
 @Composable
 internal fun StudentDestination(screen:String, library:Library, sync:()->Unit, open:(String)->Unit, back:()->Unit,
     loadService:((String)->StudentServiceView)?=null,officialService:((String)->Unit)?=null,
-    readQuizDocument:(String)->org.jsoup.nodes.Document=Student::fetch) {
+    readQuizDocument:(String)->org.jsoup.nodes.Document=Student::fetch,
+    readProfileDocument:(String)->org.jsoup.nodes.Document=Student::fetch) {
     var sub by remember(screen) { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     val route=sub ?: screen
@@ -172,8 +173,8 @@ internal fun StudentDestination(screen:String, library:Library, sync:()->Unit, o
             LibraryState.Ready -> key(refresh) {
                 when(route) {
                     Student.MINE -> MyCourses(library,open)
-                    StudyRoutes.PROFILE -> Online(route,login,{StudyPages.profile(Student.fetch(it))}) { profile ->
-                        ProfilePage(profile,library) { sub=it }
+                    StudyRoutes.PROFILE -> Online(route,login,{AccountProfiles.load(library,current,readProfileDocument)}) { profile ->
+                        if(!current()) LoadError(true,login) else ProfilePage(profile,library) { if(current()) sub=it }
                     }
                     StudyRoutes.QUIZZES -> Online(route,login,{ EnrolledQuizzes.load(library,current,readQuizDocument) }) { page ->
                         when {
@@ -245,7 +246,8 @@ internal fun MyCourses(library:Library, open:(String)->Unit,
 @Composable
 internal fun ProfilePage(profile:Profile,library:Library,open:(String)->Unit) {
     var visible by remember(profile) { mutableStateOf(false) }
-    LazyColumn(Modifier.fillMaxSize(),contentPadding=pageInsets,verticalArrangement=pageSpacing) {
+    var expanded by remember(profile) { mutableStateOf(false) }
+    LazyColumn(Modifier.fillMaxSize().testTag("profile-content"),contentPadding=pageInsets,verticalArrangement=pageSpacing) {
         item {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Forest).padding(22.dp)) {
                 Label(tr("শিক্ষার্থী","LEARNER"),12,FontWeight.SemiBold,Gold)
@@ -262,6 +264,25 @@ internal fun ProfilePage(profile:Profile,library:Library,open:(String)->Unit) {
                 if(profile.google.isNotBlank()) Label("Google · "+if(visible) profile.google else "•••••••",14,FontWeight.Medium,Pine)
                 if(profile.fields.isNotEmpty() || profile.google.isNotBlank()) TextButton(onClick={visible=!visible}) {
                     Label(if(visible) tr("লুকান","Hide details") else tr("তথ্য দেখুন","Show details"),14,FontWeight.Bold,Pine)
+                }
+            }
+        }
+        item {
+            SummaryCard(tr("কোন তথ্য বদলানো যায়","Profile editing options")) {
+                if(profile.editing.isEmpty()) {
+                    Label(tr("কোন তথ্য বদলানো যায়, ওয়েবসাইট তা নিশ্চিত করেনি।","The website did not confirm which fields you can edit."),14,color=Muted)
+                } else {
+                    TextButton(onClick={expanded=!expanded},modifier=Modifier.testTag("profile-edit-options")) {
+                        Label(if(expanded) tr("বিস্তারিত লুকান","Hide editing options") else tr("বিস্তারিত দেখুন","Show editing options"),14,FontWeight.Bold,Pine)
+                    }
+                    if(expanded) {
+                        Label(tr("এখানে শুধু তথ্য দেখাচ্ছে। এই স্ক্রিন থেকে প্রোফাইল বদলানো হয় না।","Preview only. This screen does not change your profile."),14,color=Muted)
+                        profile.editing.forEach { option ->
+                            val field=when(option.key) { "name"->tr(option.label,"Name");"mobile"->tr(option.label,"Mobile number");else->tr(option.label,"Email") }
+                            val state=if(option.locked) tr("লগইনের পরিচয়, এখান থেকে বদলানো যায় না","Sign-in ID; cannot be changed here") else tr("ওয়েবসাইটে বদলানোর অপশন আছে","Edit option shown on the website")
+                            Label(field+" · "+state,14,modifier=Modifier.testTag("profile-setting-"+option.key))
+                        }
+                    }
                 }
             }
         }
