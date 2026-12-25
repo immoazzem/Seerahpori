@@ -256,35 +256,48 @@ class PublicFullscreenScrubDeviceTest {
             listOf(n)+(0 until n.childCount).flatMap{i->n.getChild(i)?.let(::nodes).orEmpty()}
         fun caption(n:AccessibilityNodeInfo):String =
             listOfNotNull(n.text?.toString(),n.contentDescription?.toString()).joinToString(" ")
-        systemInput("input keyevent KEYCODE_APP_SWITCH")
         var seen=""
-        try {
-            until("No labelled Seerahpori task in Android Overview",9000) {
-                val r=inst.uiAutomation.rootInActiveWindow ?: return@until false
-                val pkg=r.packageName?.toString()
-                if(pkg!=launcher && pkg!="com.android.systemui") return@until false
-                val all=nodes(r)
-                val screen=Rect().also{r.getBoundsInScreen(it)}
-                fun box(n:AccessibilityNodeInfo)=Rect().also{n.getBoundsInScreen(it)}
-                val labelled=all.filter{it.isVisibleToUser && caption(it).contains(label,true)}
-                seen="launcher="+pkg+", labelled="+labelled.map{(it.viewIdResourceName?:it.className).toString()+":"+box(it)}
-                // The card, not a tiny context-menu/app icon. Restrict the destination to a
-                // genuinely labelled card or its task-thumbnail ancestor in the system overview.
-                val target=labelled.asSequence().flatMap { n->
-                    generateSequence(n){it.parent}.take(4)
-                }.firstOrNull { n->
-                    val b=box(n)
-                    n.isVisibleToUser && b.width()>screen.width()*.25f && b.height()>screen.height()*.25f &&
-                        b.width()*b.height()<screen.width()*screen.height()*.95f &&
-                        (caption(n).contains(label,true) ||
-                            n.viewIdResourceName.orEmpty().substringAfterLast('/') in setOf("task_view","snapshot") ||
-                            n.className.toString().endsWith("TaskView"))
-                } ?: return@until false
-                val b=box(target)
-                systemInput("input tap "+b.centerX()+" "+b.centerY())
-                true
+        for(attempt in 1..2) {
+            if(attempt==2) {
+                // Only repeat system navigation: never substitute an unlabelled coordinate or relaunch the activity.
+                if(inst.uiAutomation.rootInActiveWindow?.packageName?.toString()!=launcher)
+                    fail("Overview lost the launcher: "+seen)
+                systemInput("input keyevent KEYCODE_HOME")
+                inst.sendStatus(2,Bundle().apply{putString("stream","\nReopening system Overview: the labelled task was not exposed on the first pass.\n")})
             }
-        } catch(e:AssertionError){throw AssertionError("Overview: "+seen,e)}
+            try { inst.uiAutomation.waitForIdle(300,2500) } catch(_:java.util.concurrent.TimeoutException) { /* inspect the actual window below */ }
+            systemInput("input keyevent KEYCODE_APP_SWITCH")
+            try {
+                until("No labelled Seerahpori task in Android Overview",9000) {
+                    if(android.os.Build.VERSION.SDK_INT>=33) inst.uiAutomation.clearCache()
+                    val r=inst.uiAutomation.rootInActiveWindow ?: return@until false
+                    val pkg=r.packageName?.toString()
+                    if(pkg!=launcher && pkg!="com.android.systemui") return@until false
+                    val all=nodes(r)
+                    val screen=Rect().also{r.getBoundsInScreen(it)}
+                    fun box(n:AccessibilityNodeInfo)=Rect().also{n.getBoundsInScreen(it)}
+                    val labelled=all.filter{it.isVisibleToUser && caption(it).contains(label,true)}
+                    seen="launcher="+pkg+", labelled="+labelled.map{(it.viewIdResourceName?:it.className).toString()+":"+box(it)}+
+                        ", visible controls="+all.filter{it.isVisibleToUser}.mapNotNull{it.viewIdResourceName?.substringAfterLast('/')}.distinct().take(25)
+                    // The card, not a tiny context-menu/app icon. Restrict the destination to a
+                    // genuinely labelled card or its task-thumbnail ancestor in the system overview.
+                    val target=labelled.asSequence().flatMap { n->
+                        generateSequence(n){it.parent}.take(4)
+                    }.firstOrNull { n->
+                        val b=box(n)
+                        n.isVisibleToUser && b.width()>screen.width()*.25f && b.height()>screen.height()*.25f &&
+                            b.width()*b.height()<screen.width()*screen.height()*.95f &&
+                            (caption(n).contains(label,true) ||
+                                n.viewIdResourceName.orEmpty().substringAfterLast('/') in setOf("task_view","snapshot") ||
+                                n.className.toString().endsWith("TaskView"))
+                    } ?: return@until false
+                    val b=box(target)
+                    systemInput("input tap "+b.centerX()+" "+b.centerY())
+                    true
+                }
+                return
+            } catch(e:AssertionError) { if(attempt==2) throw AssertionError("Overview: "+seen,e) }
+        }
     }
 
     @Test fun homeAndOverviewReturnToTheSamePausedFullscreenLesson() {
