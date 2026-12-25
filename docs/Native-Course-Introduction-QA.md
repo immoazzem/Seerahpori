@@ -1,0 +1,7 @@
+# Native public course introductions
+
+The ordinary public course overview and the free-class shortcut are different destinations. The former opens the provider's native Android player in a course-details dialog. The latter keeps opening the existing classroom. Neither implies enrollment or grants access to other lessons.
+
+The app looks only at the unique, visible introduction in the selected course's own overview; the heading, iframe title, exact response location/canonical and public SDK address must agree. Nested lesson players, hidden/duplicate frames, signed grants, arbitrary media URLs and unknown query flags do not qualify. There is no raw-stream discovery, background download, extracted media URL or cached playback identifier. After the learner taps Play, the app reloads the **public course page**, requiring the same course and clip before starting the official Bunny SDK. Removal, replacement, playback failure or timeout leaves an explicit link to the official course page, not a substitution of the free lesson. Closing or backgrounding the dialog releases the SDK. Class completion, history and cookies are not shared with this player.
+
+Scope: public ordinary-course metadata only. Guest API 35 coverage includes navigation, explicit Play, visible decoded picture and advancing position, then a return to the same course and search. These are acceptance criteria, not a physical-device result. No account operation, paid lesson, purchase, release, merge, deployment, or parity-count promotion.

@@ -152,6 +152,9 @@ jobs:
           fi
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
+          if [[ "$GITHUB_REF_NAME" == "qa/native-course-introduction" ]]; then
+            runCheck PublicCourseIntroductionDeviceTest
+          fi
           runCheck PreviewPlaybackTest -e publicPreview yes
 
   host:

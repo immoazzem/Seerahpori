@@ -164,3 +164,7 @@ The native Home now opens four exact public routes: workshops, gifts, and schola
 ## Public bundle → included book (QA)
 
 Quran bundle cards can now lead to a current public offer inside the native app. Back restores the bundle and course search. This is discovery, not ownership or a verified acquisition. No task is promoted; see [bundle book navigation QA](Native-Bundle-Books-QA.md).
+
+## Public course introduction (QA)
+
+[Native introduction and limits](Native-Course-Introduction-QA.md): separate from the free classroom preview and explicitly invoked. PUB-03/PUB-04 remain Partial; do not infer full parity, Android release or physical-device verification.

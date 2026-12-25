@@ -135,7 +135,7 @@ private fun CourseBrowserPane(entry:CourseCategoryVisit?,close:()->Unit,openPage
                             if(origin.url==selected) {
                                 val show:@Composable (PublicCourseDetail)->Unit={ details ->
                                     detailStates.SaveableStateProvider(details.url) {
-                                        PublicCourseDetailsPage(details,openPage,openBook={ url ->
+                                        PublicCourseDetailsPage(details,openPage,reloadIntro=loadDetail,openBook={ url ->
                                             if(details.bundle && details.url==PublicCampaign.BUNDLE &&
                                                 PublicBookRoutes.detail(url)==url && details.included.any { it.url==url }) {
                                                 includedBook=url
@@ -245,7 +245,11 @@ private fun PublicRelatedBundle(origin:PublicCourseDetail,target:String,loadCata
 
 @Composable
 internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->Unit,
-    openBook:(String)->Unit,openRelated:(String)->Unit,openCampaign:()->Unit,openCategory:(()->Unit)?=null) {
+    openBook:(String)->Unit,openRelated:(String)->Unit,openCampaign:()->Unit,openCategory:(()->Unit)?=null,
+    reloadIntro:(String)->PublicCourseDetail={PublicCourseDetails.parse(it,PublicCourseDetails.fetch(it))}) {
+    val intro=info.introduction?.takeIf { !info.bundle && it.course==info.url }
+    var showIntro by remember(info.url,intro) { mutableStateOf(false) }
+    if(showIntro && intro!=null) CourseIntroductionPlayer(intro,reloadIntro,openPage) { showIntro=false }
     var overviewExpanded by rememberSaveable(info.url) { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize().testTag("public-course-detail"),
         contentPadding=PaddingValues(18.dp,8.dp,18.dp,24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -257,6 +261,8 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
                         Label(info.headerCategory.title,14,color=Pine)
                     }
                 } else if(info.category.isNotBlank()) Label(info.category,14,color=Muted)
+                if(intro!=null) Action(tr("কোর্সের পরিচিতি দেখুন","Watch course introduction"),
+                    Modifier.fillMaxWidth().testTag("course-introduction")) { showIntro=true }
                 info.primaryFreePreview?.takeIf { target ->
                     !info.bundle && Student.preview(target)?.url==info.url &&
                         info.modules.sumOf { mod -> mod.lessons.count { it.free && it.preview==target } }==1
