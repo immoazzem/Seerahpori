@@ -22,7 +22,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import net.bunny.bunnystreamplayer.ui.BunnyStreamPlayer
-import net.bunny.bunnystreamplayer.ui.widget.BunnyPlayerView
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -47,7 +46,14 @@ class PublicFullscreenScrubDeviceTest {
         if(n.config.getOrNull(SemanticsProperties.TestTag)==tag) n
         else n.children.firstNotNullOfOrNull{node(it,tag)}
     private fun active()=ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).singleOrNull()
-    private fun root(a:Activity)=find(a.window.decorView) { v->(v as? RootForTest)?.let{v to it.semanticsOwner.rootSemanticsNode} }
+    private fun root(a:Activity):Pair<View,SemanticsNode>? = find(a.window.decorView) { v->
+        val screen:View=v
+        (v as? RootForTest)?.let{screen to it.semanticsOwner.rootSemanticsNode}
+    }
+    private fun picture(a:Activity):View? {
+        val id=a.resources.getIdentifier("player_view","id",a.packageName)
+        return if(id==0) null else a.findViewById<View>(id)
+    }
     private fun until(message:String,timeout:Long=12000,condition:()->Boolean) {
         val end=SystemClock.elapsedRealtime()+timeout
         while(SystemClock.elapsedRealtime()<end) {
@@ -82,7 +88,7 @@ class PublicFullscreenScrubDeviceTest {
         }
         for(attempt in 0..3) {
             button()?.let{touch(it.exactCenterX(),it.exactCenterY());return}
-            val area=main{active()?.let{a->bounds(find(a.window.decorView){it as? BunnyPlayerView})}}
+            val area=main{active()?.let{a->bounds(picture(a))}}
             if(area!=null) touch(area.left+area.width()*.28f,area.top+area.height()*.27f)
             SystemClock.sleep(260)
         }
@@ -115,7 +121,7 @@ class PublicFullscreenScrubDeviceTest {
             fun landscapePicture()=main{
                 val a=active()
                 if(a==null) false else {
-                    val area=bounds(find(a.window.decorView){it as? BunnyPlayerView})
+                    val area=bounds(picture(a))
                     a.resources.configuration.orientation==Configuration.ORIENTATION_LANDSCAPE &&
                         area!=null && area.width()>=a.window.decorView.width*.85f && area.height()>=a.window.decorView.height*.75f
                 }
