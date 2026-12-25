@@ -507,4 +507,152 @@ class PublicFullscreenScrubDeviceTest {
             }
         }
     }
+
+    /** Actual provider PiP tap and Android's own pinned-window actions. Do not invoke enterPiP,
+     * move ActivityScenario, or set the player's position/play state from the test. */
+    @Test fun explicitPictureInPictureKeepsOnlyTheSameLessonAndStopsOnClose() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("publicPreview")=="yes")
+        val ctx=inst.targetContext
+        assertTrue("API 35 test image must support PiP",
+            ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE))
+        val prefs=ctx.getSharedPreferences("shelf",Context.MODE_PRIVATE)
+        assertTrue(prefs.getBoolean("upgradeTest",false))
+        val store=StudyStore(ctx)
+        val course=courses.first()
+        val lesson=course.preview(course.samples[1])
+        val neighbour=course.preview(course.samples.first())
+        val neighbourBefore=store.position(neighbour)
+        val hadMarker=prefs.contains("seconds:$lesson")
+        val priorMarker=store.position(lesson)
+        val automation=inst.uiAutomation
+        val oldFlags=automation.serviceInfo.flags
+        automation.serviceInfo=automation.serviceInfo.apply {
+            flags=flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
+                android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+        }
+        val scenario=ActivityScenario.launch<ClassroomActivity>(Intent(ctx,ClassroomActivity::class.java).putExtra(ClassroomActivity.URL,lesson))
+        try {
+            val classroom=main{active() as ClassroomActivity}
+            val task=main{classroom.taskId}
+            clickTag("start-android-video")
+            var player:BunnyStreamPlayer?=null
+            until("The actual public lesson did not start",60000){main{
+                player=find(classroom.window.decorView){it as? BunnyStreamPlayer}
+                player?.let{it.isPlaying() && it.getCurrentPosition()>5200 && it.getDuration()>30000}==true
+            }}
+            val engine=player!!
+            fun at()=main{engine.getCurrentPosition()}
+            fun playing()=main{engine.isPlaying()}
+            fun inPip()=main{classroom.isInPictureInPictureMode}
+            fun same()=classroom.taskId==task && classroom.intent.getStringExtra(ClassroomActivity.URL)==lesson &&
+                find(classroom.window.decorView){it as? BunnyStreamPlayer}===engine
+            fun log(s:String)=inst.sendStatus(2,Bundle().apply{putString("stream","\n"+s+"\n")})
+            fun enterByTap() {
+                assertFalse("Already in PiP before explicit tap",inPip())
+                fun icon()=main{
+                    val id=classroom.resources.getIdentifier("bunny_pip","id",classroom.packageName)
+                    if(id==0) null else bounds(classroom.findViewById<View>(id))
+                }
+                var iconBox=icon()
+                if(iconBox==null) {
+                    val b=main{bounds(picture(classroom))} ?: error("No visible public lesson")
+                    touch(b.left+b.width()*.28f,b.top+b.height()*.27f)
+                    until("Provider PiP control not visible on this public lesson",4000){iconBox=icon();iconBox!=null}
+                }
+                val b=requireNotNull(iconBox)
+                touch(b.exactCenterX(),b.exactCenterY())
+                until("Tapping the visible provider PiP button did not pin the classroom",9000){inPip()}
+                until("Pinned window must show only the same decoder, not the curriculum or transport",9000){main{
+                    val decor=classroom.window.decorView
+                    val pic=picture(classroom)
+                    val tree=root(classroom)?.second
+                    same() && tree!=null && node(tree,"next")==null && node(tree,"seek")==null &&
+                        pic!=null && pic.width>=decor.width*.94 && pic.height>=decor.height*.94
+                }}
+            }
+            fun systemPip(action:Int,id:String) {
+                // Android's own accessibility connection offers EXPAND and DISMISS. The visible
+                // SystemUI menu is the normal fallback; neither path launches a new classroom.
+                fun pinned()=automation.windows.singleOrNull{it.isInPictureInPictureMode}
+                fun nodes(n:AccessibilityNodeInfo):List<AccessibilityNodeInfo> =
+                    listOf(n)+(0 until n.childCount).flatMap{i->n.getChild(i)?.let(::nodes).orEmpty()}
+                var acted=false
+                var revealed=false
+                var seen=""
+                until("Android did not expose its PiP "+id+" action",8000) {
+                    if(android.os.Build.VERSION.SDK_INT>=33) automation.clearCache()
+                    val win=pinned()
+                    val r=win?.root
+                    val options=r?.actionList.orEmpty().map{it.id}
+                    if(action in options && r?.performAction(action)==true) acted=true
+                    if(!acted) {
+                        val buttons=automation.windows.mapNotNull{it.root}
+                            .filter{it.packageName?.toString()=="com.android.systemui"}.flatMap(::nodes)
+                        val btn=buttons.firstOrNull{it.isVisibleToUser && it.isEnabled &&
+                            it.viewIdResourceName.orEmpty().substringAfterLast('/')==id}
+                        seen="pinned="+(win!=null)+", root actions="+options+", controls="+buttons.mapNotNull{it.viewIdResourceName?.substringAfterLast('/')}.distinct().take(20)
+                        if(btn!=null) {
+                            val box=Rect().also{btn.getBoundsInScreen(it)}
+                            if(!box.isEmpty) {systemInput("input tap "+box.centerX()+" "+box.centerY());acted=true}
+                        } else if(!revealed && win!=null) {
+                            val box=Rect().also{win.getBoundsInScreen(it)}
+                            if(!box.isEmpty) {
+                                systemInput("input tap "+box.centerX()+" "+box.centerY());revealed=true
+                            }
+                        }
+                    }
+                    acted
+                }
+                log("System PiP "+id+" accepted; "+seen)
+            }
+            fun inline() {
+                systemPip(AccessibilityNodeInfo.ACTION_EXPAND,"expand_button")
+                until("Expanding PiP must return to the existing inline lesson",10000){main{
+                    !classroom.isInPictureInPictureMode && active()===classroom && same() &&
+                        root(classroom)?.second?.let{node(it,"seek")!=null && node(it,"next")!=null}==true
+                }}
+            }
+            val before=at()
+            enterByTap()
+            until("A playing public lesson stopped in PiP"){playing() && at()>before+1700}
+            val floating=at()
+            inline()
+            until("Expanding a playing window stopped playback"){playing() && at()>floating+800}
+            log("Playing PiP clock: "+before+"ms → "+floating+"ms → inline "+at()+"ms")
+            clickTag("play-pause")
+            until("Explicit pause did not settle"){!playing()}
+            val paused=at()
+            enterByTap()
+            repeat(8) {
+                assertFalse("PiP unpaused a deliberately paused lesson",playing())
+                assertTrue("Paused PiP moved the clock: "+paused+" to "+at(),abs(at()-paused)<=350)
+                SystemClock.sleep(200)
+            }
+            inline()
+            assertFalse("Expanding a paused PiP restarted the lesson",playing())
+            assertTrue("Expanded paused window lost position",abs(at()-paused)<=350)
+            log("Paused PiP round trip: "+paused+"ms → "+at()+"ms")
+            clickTag("play-pause")
+            until("Explicit play not resumed"){playing()}
+            enterByTap()
+            val entry=at()
+            until("No sustained playback before closing PiP"){playing() && at()>entry+5200}
+            val closing=at()
+            systemPip(AccessibilityNodeInfo.ACTION_DISMISS,"dismiss")
+            until("Closing the floating window must stop real playback",10000){main{
+                val stage=ActivityLifecycleMonitorRegistry.getInstance().getLifecycleStageOf(classroom)
+                (stage==Stage.STOPPED || stage==Stage.DESTROYED) && !engine.isPlaying()
+            }}
+            val finalBookmark=store.position(lesson)
+            assertTrue("Closed PiP saved "+finalBookmark+"s, not the closing clock "+closing+"ms",
+                finalBookmark>=closing/1000-1 && finalBookmark<=closing/1000+5)
+            assertEquals("Closing PiP touched a different lesson",neighbourBefore,store.position(neighbour))
+            log("Dismissed playing PiP: entry="+entry+"ms, closing="+closing+"ms, saved="+finalBookmark+"s")
+        } finally {
+            try{scenario.close()} finally {
+                automation.serviceInfo=automation.serviceInfo.apply{flags=oldFlags}
+                if(hadMarker) store.savePosition(lesson,priorMarker) else prefs.edit().remove("seconds:$lesson").commit()
+            }
+        }
+    }
 }
