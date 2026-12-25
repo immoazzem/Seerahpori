@@ -45,6 +45,7 @@ class ClassroomActivity : ComponentActivity() {
     private var resumeAt by mutableIntStateOf(0)
     private var saved by mutableStateOf<Page?>(null)
     private var nativeFullscreen by mutableStateOf(false)
+    private var floatingVideo by mutableStateOf(false)
     private var fullView:View?=null
     private var fullCallback:WebChromeClient.CustomViewCallback?=null
     private var previousOrientation=ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -87,7 +88,7 @@ class ClassroomActivity : ComponentActivity() {
                     if(remove) store.remove(item.link) else store.save(item)
                     saved=store.all().find { it.link==selected }
                 },resources,::requestSignIn,lessonTools,
-                quizTarget==selected,{quizTarget=null},::refreshProgress,updating,::seek,nativeFullscreen)
+                quizTarget==selected,{quizTarget=null},::refreshProgress,updating,::seek,nativeFullscreen || floatingVideo)
         } } }
     }
     override fun onSaveInstanceState(outState:Bundle) {
@@ -577,6 +578,27 @@ class ClassroomActivity : ComponentActivity() {
         web.webViewClient=WebViewClient()
         web.destroy()
     }
+    // The SDK's visible PiP button supplies its own source rectangle and aspect ratio.
+    // Do not auto-enter on Home or allow a private, idle or embedded classroom to float.
+    override fun enterPictureInPictureMode(params:android.app.PictureInPictureParams):Boolean {
+        if(androidVideo==null || panel!=Panel.NativeReady) return false
+        if(Student.preview(selected)==null) {
+            android.widget.Toast.makeText(this,
+                if(store.english) "Picture-in-picture is available for free preview lessons."
+                else "শুধু ফ্রি ক্লাস ছোট উইন্ডোতে দেখা যায়।",android.widget.Toast.LENGTH_SHORT).show()
+            return false
+        }
+        return super.enterPictureInPictureMode(params)
+    }
+
+    override fun onPictureInPictureModeChanged(inPip:Boolean,newConfig:android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(inPip,newConfig)
+        floatingVideo=inPip
+        // The system owns the floating-window controls. Keep the same decoder/AndroidView
+        // attached, without the course list or the SDK buttons over the small picture.
+        androidVideo?.view?.controlsEnabled=!inPip
+    }
+
     override fun onResume() {
         super.onResume()
         if(Student.lesson(selected)==selected && !store.historyIsCurrent(historyTicket) && panel!=Panel.Login) {
@@ -587,11 +609,22 @@ class ClassroomActivity : ComponentActivity() {
     override fun onPause() {
         // Bunny marks its own lifecycle pause as resumable. A public explicit pause clears that
         // flag; returning to the classroom must not restart audio until the learner taps Play.
-        androidVideo?.control(MediaAction.Pause,0)
+        // Android also sends onPause on entry to explicit PiP. Starting from Pause
+        // must not start audio; starting from Play keeps the SDK's existing state.
+        if(!isInPictureInPictureMode) androidVideo?.control(MediaAction.Pause,0)
         rememberPosition()
         if(player!=null) command(MediaAction.Pause)
         player?.onPause()
         super.onPause()
+    }
+    override fun onStop() {
+        // Dismissing the pinned window can skip a second onPause. The live decoder,
+        // not the time shown on entry to PiP, owns the final local bookmark.
+        if(androidVideo!=null) {
+            androidVideo?.control(MediaAction.Pause,0)
+            rememberPosition()
+        }
+        super.onStop()
     }
     override fun onDestroy() {
         serial++
