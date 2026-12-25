@@ -127,6 +127,9 @@ class PublicFullscreenScrubDeviceTest {
         val course=courses.first()
         val lesson=course.preview(course.samples[1])
         val neighbour=course.preview(course.samples.first())
+        val prefs=ctx.getSharedPreferences("shelf",Context.MODE_PRIVATE)
+        val hadMarker=prefs.contains("seconds:$lesson")
+        val priorMarker=store.position(lesson)
         val otherBefore=store.position(neighbour)
         val intent=Intent(ctx,ClassroomActivity::class.java).putExtra(ClassroomActivity.URL,lesson)
         val scenario=ActivityScenario.launch<ClassroomActivity>(intent)
@@ -232,6 +235,13 @@ class PublicFullscreenScrubDeviceTest {
             assertTrue("Saved resume point belongs to the same public lesson",abs(store.position(lesson)-stopped/1000)<=1)
             assertEquals("Neighbouring lesson's marker must not change",otherBefore,store.position(neighbour))
             inst.sendStatus(1,Bundle().apply{putString("stream","\nPublic classroom SDK clock (ms): duration=$duration, paused scrub=$scrubbed, before fullscreen exit=$beforeReturn, restored bookmark="+store.position(lesson)+"s\n")})
-        } finally { scenario.close() }
+        } finally {
+            try { scenario.close() } finally {
+                // Test fixture only: leave this preview marker exactly as the next independent
+                // instrumentation invocation found it. Never clear the shelf or another lesson.
+                if(hadMarker) store.savePosition(lesson,priorMarker)
+                else prefs.edit().remove("seconds:$lesson").commit()
+            }
+        }
     }
 }
