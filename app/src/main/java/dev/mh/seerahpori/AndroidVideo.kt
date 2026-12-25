@@ -83,7 +83,8 @@ internal class AndroidVideo(
             }
             MediaAction.Speed -> if(!inAd) {
                 val rates=view.getPlaybackSpeeds().sorted()
-                view.playbackSpeed=rates.firstOrNull { it>view.playbackSpeed+.01f } ?: 1f
+                // Wrap to this lesson’s lowest offered speed, not a hard-coded normal speed.
+                (rates.firstOrNull { it>view.playbackSpeed+.01f } ?: rates.firstOrNull())?.let { view.playbackSpeed=it }
             }
             else -> Unit
         }
