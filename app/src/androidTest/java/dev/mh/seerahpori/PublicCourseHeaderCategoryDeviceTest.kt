@@ -36,7 +36,9 @@ class PublicCourseHeaderCategoryDeviceTest {
         ui.onNodeWithTag("public-course-list").performScrollToNode(hasText("View details"))
         ui.onNodeWithText("View details").performClick();await("public-course-detail")
         ui.onNodeWithTag("course-header-category").assertExists().performClick()
-        await("public-course-list");ui.onNodeWithTag("course-filter-"+published.substringAfter("category=")).assertIsSelected()
+        await("public-course-list");val chip="course-filter-"+published.substringAfter("category=")
+        ui.onNodeWithTag("course-category-nav").performScrollToNode(hasTestTag(chip))
+        ui.onNodeWithTag(chip).assertIsSelected()
         val title=root.items.single{it.url==source}.title
         ui.onNodeWithTag("public-course-list").performScrollToNode(hasText(title));ui.onNodeWithText(title).assertExists()
         back();await("public-course-detail");ui.onNodeWithTag("course-header-category").assertExists()

@@ -17,6 +17,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
+private data class CourseCategoryVisit(val source:String,val category:PublicCourseCategoryLink)
+private data class CheckedCourseCatalog(val page:PublicCourseIndex?)
+
+private fun PublicCourseIndex.advertises(link:PublicCourseCategoryLink):Boolean =
+    link.url!=Site.CATALOG && PublicCourseCategories.route(link.url)==link.url &&
+        filters.singleOrNull { it.url==link.url }?.let { it.title==link.title && it.count>0 }==true
+
+/** A restored visit is untrusted. Recheck the source link and the live filtered catalog,
+ * including actual membership, before showing destination rows. Never infer a category
+ * from the course badge or infer enrollment from public catalog membership. */
+private fun CourseCategoryVisit.current(load:(String)->PublicCourseIndex,detail:(String)->PublicCourseDetail):PublicCourseIndex? {
+    if(PublicCourseRoutes.detail(source)!=source || !source.startsWith(Site.CATALOG+"/") ||
+        category.url==Site.CATALOG || PublicCourseCategories.route(category.url)!=category.url) return null
+    val origin=detail(source)
+    if(origin.url!=source || origin.bundle || origin.headerCategory!=category) return null
+    return load(category.url).takeIf { page -> page.advertises(category) &&
+        page.items.count { !it.bundle && it.url==source }==1 }
+}
+
 /** Public browsing never changes the authenticated course shelf or creates an enrollment. */
 @Composable
 internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
@@ -25,7 +44,31 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
     loadCampaign:()->CampaignInfo = PublicCampaign::fetch,
     loadBookList:(String)->List<PublicBook> = {PublicBooks.list(PublicBooks.fetch(it))},
     loadBookDetail:(String)->PublicBookDetail = {PublicBooks.detail(it,PublicBooks.fetch(it))}) {
-    var catalogUrl by rememberSaveable { mutableStateOf(Site.CATALOG) }
+    // The linked catalog is a new browsing context, not a replacement for the course
+    // and search that led to it. Each depth keeps its own saveable list/detail state.
+    var visits by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    val panes=rememberSaveableStateHolder()
+    val depth=visits.size/3
+    val entry=if(depth==0) null else {
+        val index=(depth-1)*3
+        CourseCategoryVisit(visits[index],PublicCourseCategoryLink(visits[index+1],visits[index+2]))
+    }
+    panes.SaveableStateProvider(depth) {
+        CourseBrowserPane(entry,close={
+            if(depth==0) close() else { panes.removeState(depth); visits=ArrayList(visits.dropLast(3)) }
+        },openPage,load,loadDetail,loadCampaign,loadBookList,loadBookDetail,openCategory={ visit ->
+            visits=ArrayList(visits).apply { add(visit.source);add(visit.category.url);add(visit.category.title) }
+        })
+    }
+}
+
+@Composable
+private fun CourseBrowserPane(entry:CourseCategoryVisit?,close:()->Unit,openPage:(String)->Unit,
+    load:(String)->PublicCourseIndex,loadDetail:(String)->PublicCourseDetail,loadCampaign:()->CampaignInfo,
+    loadBookList:(String)->List<PublicBook>,loadBookDetail:(String)->PublicBookDetail,
+    openCategory:(CourseCategoryVisit)->Unit) {
+    val initial=entry?.category?.url ?: Site.CATALOG
+    var catalogUrl by rememberSaveable { mutableStateOf(initial) }
     var rootQuery by rememberSaveable { mutableStateOf("") }
     var categoryQuery by rememberSaveable { mutableStateOf("") }
     val query=if(catalogUrl==Site.CATALOG) rootQuery else categoryQuery
@@ -46,11 +89,11 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
             campaign -> campaign=false
             relatedBundle.isNotEmpty() -> { detailStates.removeState(relatedBundle); relatedBundle="" }
             selected.isNotEmpty() -> { detailStates.removeState(selected); selected="" }
-            catalogUrl!=Site.CATALOG -> { catalogUrl=Site.CATALOG; categoryQuery="" }
+            catalogUrl!=initial -> { catalogUrl=initial; categoryQuery="" }
             else -> close()
         }
     }
-    BackHandler(campaign || selected.isNotEmpty() || catalogUrl!=Site.CATALOG,onBack=up)
+    BackHandler(entry!=null || campaign || selected.isNotEmpty() || catalogUrl!=Site.CATALOG,onBack=up)
     if(displayedDetail==PublicCampaign.BUNDLE && includedBook.isNotEmpty() && PublicBookRoutes.detail(includedBook)==includedBook) {
         // The initiating bundle supplied this URL. The book catalog independently checks
         // live shelf membership before requesting any detail (including after restoration).
@@ -69,7 +112,18 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
             IconAction(Glyph.REFRESH,tr("হালনাগাদ","Refresh")) { if(selected.isBlank()) refresh++ else detailRefresh++ }
         }
         key(refresh) {
-            Online(catalogUrl,{},load) { page ->
+            Online(catalogUrl,{}, { target ->
+                CheckedCourseCatalog(if(entry!=null && target==entry.category.url) entry.current(load,loadDetail) else load(target))
+            }) { checked ->
+                val page=checked.page
+                if(page==null) {
+                    Column(Modifier.testTag("course-category-unavailable")) {
+                        SummaryCard(tr("এই কোর্সের বিভাগ এখন যাচাই করা যাচ্ছে না","Could not verify this course’s category")) {
+                            Action(tr("কোর্সে ফিরুন","Return to course"),onClick=up)
+                        }
+                    }
+                    return@Online
+                }
                 val courses=page.items
                 if(selected.isNotBlank()) {
                     if(courses.none { it.url==selected }) {
@@ -91,7 +145,9 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
                                                 PublicCourseRoutes.relatedBundle(details.url,details.relatedBundle)==url) {
                                                 relatedBundle=url
                                             }
-                                        },openCampaign={
+                                        },openCategory=details.headerCategory?.takeIf {
+                                            !details.bundle && details.url==selected && page.advertises(it)
+                                        }?.let { link -> { openCategory(CourseCategoryVisit(details.url,link)) } },openCampaign={
                                             // Preserve the original campaign return-to-top behavior for this bundle only.
                                             detailStates.removeState(details.url)
                                             campaign=true
@@ -189,14 +245,18 @@ private fun PublicRelatedBundle(origin:PublicCourseDetail,target:String,loadCata
 
 @Composable
 internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->Unit,
-    openBook:(String)->Unit,openRelated:(String)->Unit,openCampaign:()->Unit) {
+    openBook:(String)->Unit,openRelated:(String)->Unit,openCampaign:()->Unit,openCategory:(()->Unit)?=null) {
     var overviewExpanded by rememberSaveable(info.url) { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize().testTag("public-course-detail"),
         contentPadding=PaddingValues(18.dp,8.dp,18.dp,24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item {
             SummaryCard(info.title) {
                 if(info.bundle) Label(tr("বান্ডেল","Bundle"),14,FontWeight.Bold,Pine)
-                if(info.category.isNotBlank()) Label(info.category,14,color=Muted)
+                if(openCategory!=null && info.headerCategory!=null) {
+                    TextButton(onClick=openCategory,modifier=Modifier.testTag("course-header-category")) {
+                        Label(info.headerCategory.title,14,color=Pine)
+                    }
+                } else if(info.category.isNotBlank()) Label(info.category,14,color=Muted)
                 info.primaryFreePreview?.takeIf { target ->
                     !info.bundle && Student.preview(target)?.url==info.url &&
                         info.modules.sumOf { mod -> mod.lessons.count { it.free && it.preview==target } }==1

@@ -11,7 +11,8 @@ data class PublicModule(val title:String,val meta:String,val lessons:List<Public
 data class BundleEntry(val title:String,val price:String,val meta:String,val url:String?)
 data class PublicBundleIntro(val title:String,val paragraphs:List<String>,val introducesItems:Boolean)
 data class PublicInstructor(val name:String,val designation:String="",val biography:List<String> = emptyList())
-data class PublicCourseDetail(val url:String,val title:String,val bundle:Boolean,val category:String="",val overview:List<String> = emptyList(),val instructors:List<PublicInstructor> = emptyList(),val stats:List<String> = emptyList(),val points:List<PointSection> = emptyList(),val modules:List<PublicModule> = emptyList(),val included:List<BundleEntry> = emptyList(),val faq:List<PublicFaq> = emptyList(),val price:String="",val original:String="",val savings:String="",val bonus:List<String> = emptyList(),val relatedBundle:String?=null,val bundleIntros:List<PublicBundleIntro> = emptyList(),val hasPublishedCouponEntry:Boolean=false,val primaryFreePreview:String?=null)
+data class PublicCourseCategoryLink(val url:String,val title:String)
+data class PublicCourseDetail(val url:String,val title:String,val bundle:Boolean,val category:String="",val overview:List<String> = emptyList(),val instructors:List<PublicInstructor> = emptyList(),val stats:List<String> = emptyList(),val points:List<PointSection> = emptyList(),val modules:List<PublicModule> = emptyList(),val included:List<BundleEntry> = emptyList(),val faq:List<PublicFaq> = emptyList(),val price:String="",val original:String="",val savings:String="",val bonus:List<String> = emptyList(),val relatedBundle:String?=null,val bundleIntros:List<PublicBundleIntro> = emptyList(),val hasPublishedCouponEntry:Boolean=false,val primaryFreePreview:String?=null,val headerCategory:PublicCourseCategoryLink?=null)
 data class PublicHelpInfo(val faq:List<PublicFaq>,val phone:String,val address:String, val support:List<PublicSupportAction> = emptyList())
 
 private fun Element.readText(css:String,limit:Int=240)=selectFirst(css)?.text()?.trim()?.take(limit).orEmpty()
@@ -130,6 +131,20 @@ object PublicCourseDetails {
                 "display:none" in style || "visibility:hidden" in style
         }
 
+    // Only the named, direct public course-header link is a navigation affordance.
+    // Do not interpret arbitrary category badges or look-alike URLs.
+    private fun headerCategory(main:Element):PublicCourseCategoryLink? {
+        val layout=main.children().singleOrNull { it.hasClass("course-layout") } ?: return null
+        val body=layout.children().singleOrNull { it.hasClass("course-main") } ?: return null
+        val head=body.children().singleOrNull { it.tagName()=="header" && it.hasClass("course-head") } ?: return null
+        val link=head.children().singleOrNull { it.hasClass("course-head__category") } ?: return null
+        if(link.tagName()!="a" || !activeControl(link) || link.children().isNotEmpty()) return null
+        val title=visibleText(link)
+        if(title.length !in 1..100 || title!=link.ownText().trim()) return null
+        val route=PublicCourseCategories.route(link.attr("href"))?.takeUnless { it==Site.CATALOG } ?: return null
+        return PublicCourseCategoryLink(route,title)
+    }
+
     // These are the provider's two primary placements, not a claim of enrollment or permission
     // to open an arbitrary lesson. The public outline independently confirms the exact destination.
     private const val positiveCount="[0-9০-৯]*[1-9১-৯][0-9০-৯]*"
@@ -200,14 +215,16 @@ object PublicCourseDetails {
         val related=PublicCourseRoutes.relatedBundle(url,card?.selectFirst("a.price-card__bundle[href]")?.attr("href"))
         val (overview,instructors)=if(bundle) emptyList<String>() to emptyList<PublicInstructor>()
             else readings(main.selectFirst(".course-main") ?: main)
-        return PublicCourseDetail(url,title,bundle,main.readText(".course-head__category",80),
+        val label=main.select(".course-head__category").singleOrNull()?.takeIf(::activeControl)?.let(::visibleText)?.take(80).orEmpty()
+        return PublicCourseDetail(url,title,bundle,label,
             overview,instructors,main.readTexts(".curriculum-stats li",120),
             points,modules,included,main.readFaq("details.faq__item",".faq__question",".faq__answer"),
             card?.readText(".price-card__final",80).orEmpty(),card?.readText(".price-card__original",80).orEmpty(),
             card?.readText(".price-card__save",160).orEmpty(),card?.readTexts(".price-card__features li").orEmpty(),related,
             bundleIntros=if(bundle) bundleReadings(main) else emptyList(),
             hasPublishedCouponEntry=hasPublishedCouponEntry(main,card),
-            primaryFreePreview=if(bundle) null else primaryFreePreview(main,url,modules))
+            primaryFreePreview=if(bundle) null else primaryFreePreview(main,url,modules),
+            headerCategory=if(bundle) null else headerCategory(main))
     }
 }
 
