@@ -13,4 +13,4 @@ In the Android course catalog, the native price card shows the provider's price,
 
 No coupon code was entered, an input value read, a form opened in the test, or eligibility, checkout or a purchase tested. The UI test captured the destination instead of interacting with a real provider form. No signed release or physical-device acceptance. PUB-04 and PUB-06 remain Partial; BUY-04 (apply a coupon) remains Planned. The 83-row register remains 20 Native, 34 Partial, 18 Planned, 10 Trial and 1 Web.
 
-**Next useful native action:** the public course also advertises a primary free-class shortcut above the full module list. The existing Android outline can open supported public preview lessons; independently verify a direct, current-course shortcut into that same player, without opening private lessons or inferring access.
+**Follow-up:** the [native primary free-class shortcut](Native-Course-Primary-Preview-QA.md) now opens the same course’s explicitly advertised, already-supported public lesson. The independent coupon notice, price and enrollment handoff are unchanged.
