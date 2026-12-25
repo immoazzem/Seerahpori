@@ -130,6 +130,19 @@ class PublicFullscreenScrubDeviceTest {
                 active()===home && home.resources.configuration.orientation==original && home.intent.getStringExtra(ClassroomActivity.URL)==lesson &&
                     find(home.window.decorView){it as? BunnyStreamPlayer}===engine && root(home)?.second?.let{node(it,"seek")}!=null
             }
+            fun diagnosis():String {
+                val focusPkg=inst.uiAutomation.rootInActiveWindow?.packageName?.toString()
+                return main {
+                    val a=active()
+                    "active="+a?.javaClass?.simpleName+", focus package="+focusPkg+
+                    ", app focused="+a?.hasWindowFocus()+", original orientation="+original+
+                    ", current orientation="+a?.resources?.configuration?.orientation+
+                    ", classroom restored="+(a===home)+", same decoder="+(find(home.window.decorView){it as? BunnyStreamPlayer}===engine)+
+                    ", timeline="+(root(home)?.second?.let{node(it,"seek")}!=null)+", clock="+engine.getCurrentPosition()+
+                    "ms, duration="+engine.getDuration()+"ms, playing="+engine.isPlaying()
+                }
+            }
+            fun evidence(label:String) {inst.sendStatus(2,Bundle().apply {putString("stream","\n"+label+": "+diagnosis()+"\n")})}
             clickTag("play-pause")
             until("Could not pause"){!playing()}
             val slider=main{
@@ -150,13 +163,16 @@ class PublicFullscreenScrubDeviceTest {
                     ", visible track x/y/width="+slider.joinToString(),e)
             }
             val scrubbed=at()
+            evidence("Paused after physical scrub")
             fullscreenButton()
             until("Paused fullscreen must fill the landscape screen"){landscapePicture()}
             SystemClock.sleep(1300)
             assertFalse("Paused scrub must not start in fullscreen",playing())
             assertTrue("Paused fullscreen changes position",abs(at()-scrubbed)<=550)
+            evidence("Paused in landscape before Android Back")
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-            until("Back must restore the same course, lesson, scrubber and orientation"){returned()}
+            try {until("Back must restore the same course, lesson, scrubber and orientation"){returned()}}
+            catch(e:AssertionError){throw AssertionError("Android Back: "+diagnosis(),e)}
             SystemClock.sleep(1100)
             assertFalse("Leaving paused fullscreen restarted the video",playing())
             assertTrue("Paused round trip moved the playhead",abs(at()-scrubbed)<=550)
