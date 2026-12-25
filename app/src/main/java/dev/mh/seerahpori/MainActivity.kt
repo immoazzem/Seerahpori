@@ -129,7 +129,9 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                   loadPublicPractice:(String)->PracticeInfo={ PublicServices.practice(PublicServices.fetch(it)) },
                   loadPublicBookList:(String)->List<PublicBook> = {PublicBooks.list(PublicBooks.fetch(it))},
                   loadPublicBookDetail:(String)->PublicBookDetail = {PublicBooks.detail(it,PublicBooks.fetch(it))},
-                  loadLearning: () -> LearningGuide = PublicLearning::fetch) {
+                  loadLearning: () -> LearningGuide = PublicLearning::fetch,
+                  loadPublicCourseList:(String)->PublicCourseIndex = PublicCourseCategories::load,
+                  loadPublicCourseDetail:(String)->PublicCourseDetail = {PublicCourseDetails.parse(it,PublicCourseDetails.fetch(it))}) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var detail by rememberSaveable { mutableIntStateOf(-1) }
     var edit by remember { mutableStateOf<Page?>(null) }
@@ -185,7 +187,8 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                     PublicDiscovery.allowed(publicService) -> PublicDiscoveryPage(publicService,back,open,launch,loadDiscovery)
                     publicService.isNotEmpty() -> PublicServicesPage(publicService,back,launch,loadPractice=loadPublicPractice)
                     publicHelp -> PublicHelpPage(back,launch)
-                    publicCourses -> PublicCourseCatalog(back,launch)
+                    publicCourses -> PublicCourseCatalog(back,launch,loadPublicCourseList,loadPublicCourseDetail,
+                        loadBookList=loadPublicBookList,loadBookDetail=loadPublicBookDetail)
                     publicCatalog -> PublicBookCatalog(back,launch,loadPublicBookList,loadPublicBookDetail)
                     publicLearning -> PublicLearningPage(back,open,launch,loadLearning)
                     screen.isNotEmpty() -> key(accountGeneration) { StudentDestination(screen,library,sync,open,back,loadStudentService,openOfficialStudentService,readQuizDocument,readProfileDocument) }

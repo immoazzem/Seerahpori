@@ -21,7 +21,9 @@ import kotlinx.coroutines.launch
 internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
     load:(String)->PublicCourseIndex = PublicCourseCategories::load,
     loadDetail:(String)->PublicCourseDetail = { PublicCourseDetails.parse(it,PublicCourseDetails.fetch(it)) },
-    loadCampaign:()->CampaignInfo = PublicCampaign::fetch) {
+    loadCampaign:()->CampaignInfo = PublicCampaign::fetch,
+    loadBookList:(String)->List<PublicBook> = {PublicBooks.list(PublicBooks.fetch(it))},
+    loadBookDetail:(String)->PublicBookDetail = {PublicBooks.detail(it,PublicBooks.fetch(it))}) {
     var catalogUrl by rememberSaveable { mutableStateOf(Site.CATALOG) }
     var rootQuery by rememberSaveable { mutableStateOf("") }
     var categoryQuery by rememberSaveable { mutableStateOf("") }
@@ -184,7 +186,7 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
                         TextButton(onClick=openCampaign,modifier=Modifier.testTag("view-campaign")) {
                             Label(tr("ক্যাম্পেইনের শর্ত দেখুন","View campaign terms"),14,color=Pine)
                         }
-                    } else if(entry.url!=null) TextButton(onClick={
+                    } else if(entry.url!=null) TextButton(modifier=Modifier.testTag("included-item:"+entry.url),onClick={
                         if(PublicCourseRoutes.detail(entry.url)==entry.url || PublicBookRoutes.detail(entry.url)==entry.url)
                             openPage(entry.url)
                     }) { Label(tr("অফিসিয়াল পাতা ↗","Official item page ↗"),14,color=Pine) }
