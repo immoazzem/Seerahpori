@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -153,17 +155,20 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
                                         Label(tr("চালান ","Resume ")+clock(resumeAt),13,FontWeight.Bold,Pine)
                                     }
                                 } else Label(clock(p.seconds)+" / "+clock(p.duration),12,FontWeight.Medium,Muted)
-                                if(p.duration>0 && seek!=null) {
-                                    var drag by remember(link) { mutableStateOf<Float?>(null) }
-                                    Slider(drag ?: p.seconds.coerceIn(0,p.duration).toFloat(),{drag=it},
-                                        valueRange=0f..p.duration.toFloat(),modifier=Modifier.width(140.dp).testTag("seek"),
-                                        onValueChangeFinished={drag?.let { seek(it.toInt()) };drag=null})
-                                }
                                 TextButton(onClick={action(MediaAction.BackTen)},contentPadding=PaddingValues(2.dp)) { Label("−10 s",13,FontWeight.SemiBold,Pine) }
                                 TextButton(onClick={action(MediaAction.ForwardTen)},contentPadding=PaddingValues(2.dp)) { Label("+10 s",13,FontWeight.SemiBold,Pine) }
                                 TextButton(onClick={action(MediaAction.Speed)},contentPadding=PaddingValues(2.dp)) {
                                     Label(p.rate.toString().removeSuffix(".0")+"×",13,FontWeight.Bold,Pine)
                                 }
+                            }
+                            // Keep horizontal scrub gestures out of the transport row's horizontal scroll.
+                            if(p.duration>0 && seek!=null) {
+                                var drag by remember(link) { mutableStateOf<Float?>(null) }
+                                val seekLabel=tr("ভিডিওর অবস্থান","Video position")
+                                Slider(drag ?: p.seconds.coerceIn(0,p.duration).toFloat(),{drag=it},
+                                    valueRange=0f..p.duration.toFloat(),
+                                    modifier=Modifier.fillMaxWidth().testTag("seek").semantics { contentDescription=seekLabel },
+                                    onValueChangeFinished={drag?.let { seek(it.toInt()) };drag=null})
                             }
                         }
                         Row(Modifier.fillMaxWidth().padding(top=7.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
