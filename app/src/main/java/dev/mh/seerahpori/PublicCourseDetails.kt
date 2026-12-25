@@ -11,7 +11,7 @@ data class PublicModule(val title:String,val meta:String,val lessons:List<Public
 data class BundleEntry(val title:String,val price:String,val meta:String,val url:String?)
 data class PublicBundleIntro(val title:String,val paragraphs:List<String>,val introducesItems:Boolean)
 data class PublicInstructor(val name:String,val designation:String="",val biography:List<String> = emptyList())
-data class PublicCourseDetail(val url:String,val title:String,val bundle:Boolean,val category:String="",val overview:List<String> = emptyList(),val instructors:List<PublicInstructor> = emptyList(),val stats:List<String> = emptyList(),val points:List<PointSection> = emptyList(),val modules:List<PublicModule> = emptyList(),val included:List<BundleEntry> = emptyList(),val faq:List<PublicFaq> = emptyList(),val price:String="",val original:String="",val savings:String="",val bonus:List<String> = emptyList(),val relatedBundle:String?=null,val bundleIntros:List<PublicBundleIntro> = emptyList())
+data class PublicCourseDetail(val url:String,val title:String,val bundle:Boolean,val category:String="",val overview:List<String> = emptyList(),val instructors:List<PublicInstructor> = emptyList(),val stats:List<String> = emptyList(),val points:List<PointSection> = emptyList(),val modules:List<PublicModule> = emptyList(),val included:List<BundleEntry> = emptyList(),val faq:List<PublicFaq> = emptyList(),val price:String="",val original:String="",val savings:String="",val bonus:List<String> = emptyList(),val relatedBundle:String?=null,val bundleIntros:List<PublicBundleIntro> = emptyList(),val hasPublishedCouponEntry:Boolean=false)
 data class PublicHelpInfo(val faq:List<PublicFaq>,val phone:String,val address:String, val support:List<PublicSupportAction> = emptyList())
 
 private fun Element.readText(css:String,limit:Int=240)=selectFirst(css)?.text()?.trim()?.take(limit).orEmpty()
@@ -102,6 +102,26 @@ object PublicCourseDetails {
         return sections.filter { counts[it.introducesItems]==1 }
     }
 
+    /** Public bundle presentation only: a visible, enabled toggle in its price card is evidence
+     * of a place to enter a code, never of a code, a discount, eligibility or a final price.
+     * No URL, form, input, embedded state or code value is read from the coupon widget. */
+    private fun hasBundleCouponEntry(main:Element, card:Element?):Boolean {
+        if(card==null || main.select("aside.course-aside > .price-card").singleOrNull()!==card) return false
+        val toggle=card.children().filter { it.hasClass("enroll") }
+            .flatMap { enroll -> enroll.children().filter { it.hasClass("enroll__coupon") } }
+            .flatMap { widget -> widget.children().filter { it.tagName()=="button" && it.hasClass("coupon__toggle") } }
+            .singleOrNull() ?: return false
+        if(!toggle.attr("type").equals("button",ignoreCase=true) || toggle.children().isNotEmpty() ||
+            toggle.ownText()!="কুপন কোড আছে?") return false
+        return (listOf(toggle)+toggle.parents()).none { node ->
+            val style=node.attr("style").lowercase().replace(Regex("\\s+"),"")
+            node.tagName() in setOf("template","noscript","form") || node.hasAttr("hidden") ||
+                node.hasAttr("inert") || node.hasAttr("disabled") ||
+                node.attr("aria-hidden").equals("true",true) || node.attr("aria-disabled").equals("true",true) ||
+                "display:none" in style || "visibility:hidden" in style
+        }
+    }
+
     fun parse(url:String,doc:Document):PublicCourseDetail {
         require(PublicCourseRoutes.detail(url)==url)
         doc.selectFirst("link[rel=canonical][href]")?.attr("href")?.let {
@@ -144,7 +164,8 @@ object PublicCourseDetails {
             points,modules,included,main.readFaq("details.faq__item",".faq__question",".faq__answer"),
             card?.readText(".price-card__final",80).orEmpty(),card?.readText(".price-card__original",80).orEmpty(),
             card?.readText(".price-card__save",160).orEmpty(),card?.readTexts(".price-card__features li").orEmpty(),related,
-            bundleIntros=if(bundle) bundleReadings(main) else emptyList())
+            bundleIntros=if(bundle) bundleReadings(main) else emptyList(),
+            hasPublishedCouponEntry=bundle && hasBundleCouponEntry(main,card))
     }
 }
 

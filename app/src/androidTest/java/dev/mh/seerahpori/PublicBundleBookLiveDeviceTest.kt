@@ -31,8 +31,15 @@ class PublicBundleBookLiveDeviceTest {
         assertEquals(setOf(false,true),expected.map{it.introducesItems}.toSet())
         assertEquals(expected,detail.bundleIntros)
         assertEquals(page.selectFirst("main .price-card .price-card__final")?.text().orEmpty(),detail.price)
+        // Independent observation: inspect the public price-card DOM, without operating any control.
+        val officialToggle=page.select("main aside.course-aside .price-card .enroll__coupon > button[type=button]")
+            .singleOrNull { it.ownText()=="কুপন কোড আছে?" }
+        assertNotNull("Expected the provider's visible coupon entry on the public sample",officialToggle)
+        assertTrue(detail.hasPublishedCouponEntry)
+        assertEquals(page.selectFirst("main .price-card .price-card__original")?.text().orEmpty(),detail.original)
+        assertEquals(page.selectFirst("main .price-card .price-card__save")?.text().orEmpty(),detail.savings)
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendStatus(2,android.os.Bundle().apply {
-            putString("stream","Native bundle reading: ${expected.size} named sections, ${expected.sumOf{it.paragraphs.size}} published paragraphs, current price read separately.\n")
+            putString("stream","Native bundle reading: ${expected.size} named sections, ${expected.sumOf{it.paragraphs.size}} published paragraphs, published price and coupon-entry control observed separately; no code entered or checked.\n")
         })
         val observed=detail.included.mapNotNull { PublicBookRoutes.detail(it.url) }.distinct()
         assertTrue(advertised.isNotEmpty()); assertEquals(advertised,observed)

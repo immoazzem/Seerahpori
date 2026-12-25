@@ -16,6 +16,7 @@ internal fun ComposeContentTestRule.checkPublicRelatedBundleJourney(systemBack:(
     val target=PublicCampaign.BUNDLE
     val listed=AtomicBoolean(true)
     val advertise=AtomicBoolean(true)
+    val couponVisible=AtomicBoolean(true)
     val fetches=CopyOnWriteArrayList<String>()
     val rootReads=AtomicInteger()
     val external=CopyOnWriteArrayList<String>()
@@ -48,7 +49,7 @@ internal fun ComposeContentTestRule.checkPublicRelatedBundleJourney(systemBack:(
                         <aside class="course-aside"><div class="price-card"><b class="price-card__final">Distinct bundle price</b>
                           <div class="enroll"><a href="/not-a-native-destination">Enrollment</a><div class="enroll__coupon">
                           <button type="button" class="coupon__toggle coupon--compact">কুপন কোড আছে?</button></div></div>
-                        </div></aside></main>""")) }
+                        </div></aside></main>""").apply { if(!couponVisible.get()) select("button.coupon__toggle").remove() }) }
                     else -> error("Unexpected detail")
                 }
             })
@@ -93,8 +94,11 @@ internal fun ComposeContentTestRule.checkPublicRelatedBundleJourney(systemBack:(
     runOnIdle { assertEquals(1,fetches.count{it==target}); assertTrue(external.isEmpty()) }
     t("related-bundle-official-course").performClick()
     runOnIdle { assertEquals(listOf(origin),external.toList()) }
-    listed.set(true); onNodeWithContentDescription("Refresh").performClick(); waitText("Bundle contents checked")
-    runOnIdle { assertEquals(2,fetches.count{it==target}) }
+    listed.set(true); couponVisible.set(false); onNodeWithContentDescription("Refresh").performClick(); waitText("Bundle contents checked")
+    t("public-course-detail").performScrollToNode(hasText("Open official page ↗"))
+    onNodeWithText("Open official page ↗").assertIsDisplayed(); t("bundle-coupon-notice").assertDoesNotExist()
+    t("coupon-official-bundle").assertDoesNotExist()
+    runOnIdle { assertEquals(2,fetches.count{it==target}); assertEquals(listOf(origin),external.toList()) }
     advertise.set(false); onNodeWithContentDescription("Refresh").performClick()
     waitText("This course no longer links to that bundle")
     runOnIdle { assertEquals(2,fetches.count{it==target}) }

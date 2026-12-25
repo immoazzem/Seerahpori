@@ -229,7 +229,14 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
                 if(info.savings.isNotBlank()) Label(info.savings,13,color=Pine)
                 Label(tr("মূল্য, অফার, ভর্তি ও প্রবেশাধিকার অফিসিয়াল সাইটে যাচাই করুন।",
                     "Confirm price, offers, enrollment and access on the official site."),13,color=Muted)
-                Action(tr("অফিসিয়াল পাতা দেখুন ↗","Open official page ↗"),Modifier.fillMaxWidth(),
+                val coupon=info.bundle && info.hasPublishedCouponEntry && info.url.startsWith(Site.ROOT+"/bundles/") &&
+                    PublicCourseRoutes.detail(info.url)==info.url
+                if(coupon) Label(tr("অফিসিয়াল বান্ডেল পাতায় কুপন কোড দেওয়ার অপশন আছে। এই অ্যাপে কোড যাচাই হয় না।",
+                    "The official bundle page offers coupon entry. This app does not check codes or eligibility."),
+                    14,modifier=Modifier.testTag("bundle-coupon-notice"))
+                val destination=if(coupon) tr("অফিসিয়াল বান্ডেল পাতা দেখুন ↗","Open official bundle page ↗")
+                    else tr("অফিসিয়াল পাতা দেখুন ↗","Open official page ↗")
+                Action(destination,Modifier.fillMaxWidth().then(if(coupon) Modifier.testTag("coupon-official-bundle") else Modifier),
                     onClick={if(PublicCourseRoutes.detail(info.url)==info.url) openPage(info.url)})
             }
         }
