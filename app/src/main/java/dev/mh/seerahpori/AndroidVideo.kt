@@ -46,6 +46,16 @@ internal class AndroidVideo(
         )
     }
 
+    /** Read the decoder clock without applying a pending startup seek or sampling an advert. */
+    fun checkpointSeconds():Int? {
+        if(closed || inAd || pendingSeek>0) return null
+        val duration=view.getDuration()
+        val position=view.getCurrentPosition()
+        if(duration<=0 || position<0) return null
+        val seconds=(position.coerceAtMost(duration)/1000L).coerceAtMost(86400L).toInt()
+        return if(view.isEnded() || position>=duration-3000L || seconds<=3) 0 else seconds
+    }
+
     fun seek(seconds:Int) {
         if(!closed && !inAd) view.seekTo((seconds*1000L).coerceIn(0L,view.getDuration().coerceAtLeast(0L)))
     }

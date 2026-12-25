@@ -295,7 +295,15 @@ class ClassroomActivity : ComponentActivity() {
         store.visitPlayback(selected,title,historyTicket)
     }
     private fun rememberPosition() {
-        if(selected.isBlank() || !playback.connected) return
+        if(selected.isBlank()) return
+        androidVideo?.let { engine ->
+            // An idle/unprepared/recovering player must never erase an earlier resume point.
+            if(panel==Panel.NativeReady) engine.checkpointSeconds()?.let { seconds ->
+                store.savePlaybackPosition(selected,seconds,historyTicket)
+            }
+            return
+        }
+        if(!playback.connected) return
         if(playback.ended || (playback.duration>0 && playback.seconds>=playback.duration-3)) {
             store.savePlaybackPosition(selected,0,historyTicket)
         } else if(playback.seconds>3) store.savePlaybackPosition(selected,playback.seconds,historyTicket)
@@ -557,6 +565,9 @@ class ClassroomActivity : ComponentActivity() {
         player?.onResume()
     }
     override fun onPause() {
+        // Bunny marks its own lifecycle pause as resumable. A public explicit pause clears that
+        // flag; returning to the classroom must not restart audio until the learner taps Play.
+        androidVideo?.control(MediaAction.Pause,0)
         rememberPosition()
         if(player!=null) command(MediaAction.Pause)
         player?.onPause()
