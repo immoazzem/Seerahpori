@@ -6,7 +6,7 @@ import org.junit.Test
 
 class PublicBundleCouponNoticeTest {
     private val bundle=PublicCampaign.BUNDLE
-    private val button="""<button type="button" class="coupon__toggle coupon--compact">কুপন কোড আছে?</button>"""
+    private val button="""<button type="button" class="coupon__toggle coupon--compact"><svg aria-hidden="true" viewBox="0 0 10 10"><path d="M0 0h8v8z"/></svg>কুপন কোড আছে?</button>"""
     private fun holder(contents:String) = """<div class="enroll"><div class="enroll__coupon">$contents</div></div>"""
     private fun card(contents:String) = """<aside class="course-aside"><div class="price-card">
         <b class="price-card__final">৳৫০০</b><del class="price-card__original">৳৪,৫০০</del>
@@ -18,6 +18,7 @@ class PublicBundleCouponNoticeTest {
         val yes=data(card(holder(button)))
         val no=data(card(holder("")))
         assertTrue(yes.hasPublishedCouponEntry); assertFalse(no.hasPublishedCouponEntry)
+        assertTrue(data(card(holder(button.replace(Regex("<svg.*?</svg>"),"")))).hasPublishedCouponEntry)
         assertEquals(no.copy(hasPublishedCouponEntry=true),yes)
         assertEquals("৳৫০০",yes.price); assertEquals("৳৪,৫০০",yes.original); assertEquals("প্রকাশিত সাশ্রয়",yes.savings)
     }

@@ -111,7 +111,12 @@ object PublicCourseDetails {
             .flatMap { enroll -> enroll.children().filter { it.hasClass("enroll__coupon") } }
             .flatMap { widget -> widget.children().filter { it.tagName()=="button" && it.hasClass("coupon__toggle") } }
             .singleOrNull() ?: return false
-        if(!toggle.attr("type").equals("button",ignoreCase=true) || toggle.children().isNotEmpty() ||
+        // The official control includes a decorative SVG next to its direct text.
+        // Never treat a nested label, link or form field as the published prompt.
+        val decorativeOnly=toggle.children().all { child ->
+            child.tagName()=="svg" && child.attr("aria-hidden").equals("true",true) && child.text().isBlank()
+        }
+        if(!toggle.attr("type").equals("button",ignoreCase=true) || !decorativeOnly ||
             toggle.ownText()!="কুপন কোড আছে?") return false
         return (listOf(toggle)+toggle.parents()).none { node ->
             val style=node.attr("style").lowercase().replace(Regex("\\s+"),"")

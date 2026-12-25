@@ -48,7 +48,7 @@ internal fun ComposeContentTestRule.checkPublicRelatedBundleJourney(systemBack:(
                         </section></div>
                         <aside class="course-aside"><div class="price-card"><b class="price-card__final">Distinct bundle price</b>
                           <div class="enroll"><a href="/not-a-native-destination">Enrollment</a><div class="enroll__coupon">
-                          <button type="button" class="coupon__toggle coupon--compact">কুপন কোড আছে?</button></div></div>
+                          <button type="button" class="coupon__toggle coupon--compact"><svg aria-hidden="true" viewBox="0 0 10 10"><path d="M0 0h8v8z"/></svg>কুপন কোড আছে?</button></div></div>
                         </div></aside></main>""").apply { if(!couponVisible.get()) select("button.coupon__toggle").remove() }) }
                     else -> error("Unexpected detail")
                 }
