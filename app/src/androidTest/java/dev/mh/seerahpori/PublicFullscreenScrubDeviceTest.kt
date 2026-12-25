@@ -244,4 +244,143 @@ class PublicFullscreenScrubDeviceTest {
             }
         }
     }
+
+    /** Android's own Home/Overview UI. Do not move ActivityScenario's state or start a new lesson
+     * on return: neither exercises the user's existing task after the Activity has really stopped. */
+    private fun systemInput(command:String) {
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
+    }
+
+    private fun returnFromOverview(label:String,launcher:String) {
+        fun nodes(n:AccessibilityNodeInfo):List<AccessibilityNodeInfo> =
+            listOf(n)+(0 until n.childCount).flatMap{i->n.getChild(i)?.let(::nodes).orEmpty()}
+        fun caption(n:AccessibilityNodeInfo):String =
+            listOfNotNull(n.text?.toString(),n.contentDescription?.toString()).joinToString(" ")
+        systemInput("input keyevent KEYCODE_APP_SWITCH")
+        var seen=""
+        try {
+            until("No labelled Seerahpori task in Android Overview",9000) {
+                val r=inst.uiAutomation.rootInActiveWindow ?: return@until false
+                val pkg=r.packageName?.toString()
+                if(pkg!=launcher && pkg!="com.android.systemui") return@until false
+                val all=nodes(r)
+                val screen=Rect().also{r.getBoundsInScreen(it)}
+                fun box(n:AccessibilityNodeInfo)=Rect().also{n.getBoundsInScreen(it)}
+                val labelled=all.filter{it.isVisibleToUser && caption(it).contains(label,true)}
+                seen="launcher="+pkg+", labelled="+labelled.map{(it.viewIdResourceName?:it.className).toString()+":"+box(it)}
+                // The card, not a tiny context-menu/app icon. Restrict the destination to a
+                // genuinely labelled card or its task-thumbnail ancestor in the system overview.
+                val target=labelled.asSequence().flatMap { n->
+                    generateSequence(n){it.parent}.take(4)
+                }.firstOrNull { n->
+                    val b=box(n)
+                    n.isVisibleToUser && b.width()>screen.width()*.25f && b.height()>screen.height()*.25f &&
+                        b.width()*b.height()<screen.width()*screen.height()*.95f &&
+                        (caption(n).contains(label,true) ||
+                            n.viewIdResourceName.orEmpty().substringAfterLast('/') in setOf("task_view","snapshot") ||
+                            n.className.toString().endsWith("TaskView"))
+                } ?: return@until false
+                val b=box(target)
+                systemInput("input tap "+b.centerX()+" "+b.centerY())
+                true
+            }
+        } catch(e:AssertionError){throw AssertionError("Overview: "+seen,e)}
+    }
+
+    @Test fun homeAndOverviewReturnToTheSamePausedFullscreenLesson() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("publicPreview")=="yes")
+        val ctx=inst.targetContext
+        val prefs=ctx.getSharedPreferences("shelf",Context.MODE_PRIVATE)
+        assertTrue(prefs.getBoolean("upgradeTest",false))
+        val store=StudyStore(ctx)
+        val course=courses.first()
+        val lesson=course.preview(course.samples[1])
+        val neighbour=course.preview(course.samples.first())
+        val neighbourBefore=store.position(neighbour)
+        val hadMarker=prefs.contains("seconds:$lesson")
+        val priorMarker=store.position(lesson)
+        val label=ctx.packageManager.getApplicationLabel(ctx.applicationInfo).toString()
+        val homeIntent=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val launcher=android.os.ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(
+            "cmd package resolve-activity --brief -a "+homeIntent.action+" -c "+Intent.CATEGORY_HOME
+        )).bufferedReader().use{it.readLines().lastOrNull{line->"/" in line}?.trim()?.substringBefore('/')}
+        assertFalse("No Android Home activity resolved",launcher.isNullOrBlank())
+        val scenario=ActivityScenario.launch<ClassroomActivity>(Intent(ctx,ClassroomActivity::class.java).putExtra(ClassroomActivity.URL,lesson))
+        try {
+            val classroom=main{active() as ClassroomActivity}
+            val original=main{classroom.resources.configuration.orientation}
+            val task=main{classroom.taskId}
+            clickTag("start-android-video")
+            var player:BunnyStreamPlayer?=null
+            until("Official public video did not advance",60000){main{
+                player=find(classroom.window.decorView){it as? BunnyStreamPlayer}
+                player?.let{it.isPlaying() && it.getCurrentPosition()>5000 && it.getDuration()>30000}==true
+            }}
+            val engine=player!!
+            fun at()=main{engine.getCurrentPosition()}
+            fun playing()=main{engine.isPlaying()}
+            fun stage()=main{ActivityLifecycleMonitorRegistry.getInstance().getLifecycleStageOf(classroom)}
+            fun same()=active()===classroom && classroom.taskId==task && classroom.intent.getStringExtra(ClassroomActivity.URL)==lesson &&
+                find(classroom.window.decorView){it as? BunnyStreamPlayer}===engine
+            fun fullscreen()=main{
+                val b=bounds(picture(classroom))
+                same() && original!=Configuration.ORIENTATION_LANDSCAPE &&
+                    classroom.resources.configuration.orientation==Configuration.ORIENTATION_LANDSCAPE &&
+                    b!=null && b.width()>=classroom.window.decorView.width*.85f && b.height()>=classroom.window.decorView.height*.75f
+            }
+            fun still(label:String,start:Long) {
+                // Sample across more than one poll/checkpoint; a single transient paused observation is not enough.
+                repeat(9) {
+                    val state=main{engine.isPlaying() to engine.getCurrentPosition()}
+                    assertFalse(label+" unexpectedly played at "+state.second+"ms",state.first)
+                    assertTrue(label+" moved: "+start+" to "+state.second+"ms",abs(state.second-start)<=350)
+                    SystemClock.sleep(200)
+                }
+            }
+            fun journey(wasPlaying:Boolean) {
+                assertEquals("Incorrect precondition before entering fullscreen",wasPlaying,playing())
+                fullscreenButton()
+                until("Video did not fill the native landscape screen"){fullscreen()}
+                waitForFullscreenInput()
+                val entering=at()
+                if(wasPlaying) until("Video stalled before Home"){playing() && at()>entering+750}
+                else still("Paused before Home",entering)
+                val before=at()
+                systemInput("input keyevent KEYCODE_HOME")
+                until("Home must actually stop the classroom and give focus to the launcher",9000) {
+                    stage()==Stage.STOPPED && inst.uiAutomation.rootInActiveWindow?.packageName?.toString()==launcher
+                }
+                assertFalse("Playing audio on the launcher",playing())
+                val stopped=at()
+                assertTrue("Position jumped while entering Home: "+before+" to "+stopped,
+                    stopped>=before-350 && stopped<=before+(if(wasPlaying) 4500 else 350))
+                still("Hidden at Home",stopped)
+                val saved=store.position(lesson)
+                assertTrue("Bookmark after Home is "+saved+"s, decoder is "+stopped+"ms",abs(saved-stopped/1000)<=1)
+                returnFromOverview(label,launcher!!)
+                until("Overview must return the existing classroom, same lesson, task, decoder and landscape surface"){fullscreen()}
+                waitForFullscreenInput()
+                val foreground=at()
+                still("Re-entered fullscreen without a Play tap",stopped)
+                inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                until("Back must exit only fullscreen and restore this same inline classroom and orientation"){main{
+                    same() && classroom.resources.configuration.orientation==original && root(classroom)?.second?.let{node(it,"seek")}!=null
+                }}
+                still("Inline after Back",stopped)
+                assertEquals("Neighbouring public lesson was touched",neighbourBefore,store.position(neighbour))
+                inst.sendStatus(2,Bundle().apply{putString("stream","\nFullscreen Home/Overview: playingBefore="+wasPlaying+
+                    ", before="+before+"ms, stopped="+stopped+"ms, restored="+foreground+"ms, inline="+at()+"ms, bookmark="+saved+"s\n")})
+            }
+            journey(true)
+            journey(false)
+            val paused=at()
+            clickTag("play-pause")
+            until("Explicit Play after both Home trips must advance the same decoder"){playing() && at()>paused+1200}
+            inst.sendStatus(2,Bundle().apply{putString("stream","\nExplicit Play: "+paused+" to "+at()+"ms\n")})
+        } finally {
+            try { scenario.close() } finally {
+                if(hadMarker) store.savePosition(lesson,priorMarker) else prefs.edit().remove("seconds:$lesson").commit()
+            }
+        }
+    }
 }
