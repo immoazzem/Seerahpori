@@ -23,6 +23,25 @@ class AccountSessionStoreTest {
     }
     @After fun clearMemory() { store.resetPrivateHistory() }
 
+    @Test fun latePrivateRewindCannotEraseNewLearnerAndPublicRestartIsPerLesson() {
+        val a=store.historyTicket()
+        store.savePlaybackPosition(privateLesson,34,a)
+        store.resetPrivateHistory(a)
+        val b=store.historyTicket()
+        store.savePlaybackPosition(privateLesson,57,b)
+        store.savePlaybackPosition(privateLesson,0,a)
+        val neighbour=courses.first().let { it.preview(it.samples[1]) }
+        store.savePlaybackPosition(publicLesson,48,b)
+        store.savePlaybackPosition(neighbour,27,b)
+        store.savePlaybackPosition(publicLesson,0,b)
+        val resumed=StudyStore(ctx)
+        assertEquals(0,resumed.playbackPosition(privateLesson,a))
+        assertEquals(57,resumed.playbackPosition(privateLesson,b))
+        assertEquals(0,resumed.position(privateLesson))
+        assertEquals(0,resumed.playbackPosition(publicLesson,b))
+        assertEquals(27,resumed.playbackPosition(neighbour,b))
+    }
+
     @Test fun legacyPrivateHistorySurvivesButCannotBeAttributedToEitherLearner() {
         val note=Page(privateLesson,"Device bookmark","Device-only note")
         store.save(note)
