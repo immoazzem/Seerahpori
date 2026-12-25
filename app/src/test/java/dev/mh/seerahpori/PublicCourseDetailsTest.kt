@@ -10,11 +10,13 @@ class PublicCourseDetailsTest {
     private val sample=courses.first { it.slug=="quran-shikhi" }.let { it.preview(it.samples.first()) }
     private fun detail(body:String)=Jsoup.parse("<main><h1 class='course-head__title'>Example course</h1>"+body+"</main>")
     @Test fun nativeOutlineShowsPublicTitlesAndOnlyKnownAdvertisedPreviews() {
-        val doc=detail("""<div class='course-head__desc'>Outline introduction</div>
+        val doc=detail("""<header class='course-head'><p class='course-head__desc'>Outline introduction</p></header>
             <a class='course-head__category'>Topic</a>
             <section class='course-block course-points'><h2 class='course-block__title'>Benefits</h2>
             <ul class='course-points__list'><li class='course-points__item'>Practice</li></ul></section>
+            <section class='course-block'><ul class='instructors'><li class='instructor'><div class='instructor__body'>
             <h3 class='instructor__name'>Teacher</h3><p class='instructor__designation'>Instructor</p>
+            </div></li></ul></section>
             <ul class='curriculum-stats'><li>2 modules</li></ul>
             <details class='curriculum__module'><summary><span class='curriculum__title'>Module 1</span>
             <span class='curriculum__meta'>4 lessons</span></summary><ol class='curriculum__lessons'>
@@ -26,9 +28,9 @@ class PublicCourseDetailsTest {
             </ol></details><div class='price-card'><span class='price-card__final'>৳৫০০</span><del class='price-card__original'>৳১,৫০০</del></div>""")
         val result=PublicCourseDetails.parse(url,doc)
         assertEquals("Example course",result.title)
-        assertEquals("Topic",result.category); assertEquals("Outline introduction",result.description)
+        assertEquals("Topic",result.category); assertEquals(listOf("Outline introduction"),result.overview)
         assertEquals(listOf("Practice"),result.points.single().items)
-        assertEquals("Teacher",result.instructor); assertEquals("Instructor",result.designation)
+        assertEquals(listOf(PublicInstructor("Teacher","Instructor")),result.instructors)
         assertEquals(listOf("2 modules"),result.stats)
         assertEquals("Module 1",result.modules.single().title)
         assertEquals(listOf(sample,null,null,null),result.modules.single().lessons.map { it.preview })

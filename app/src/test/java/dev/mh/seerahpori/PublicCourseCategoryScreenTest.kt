@@ -37,7 +37,7 @@ class PublicCourseCategoryScreenTest {
                 z -> emptyList()
                 else -> error("Unexpected URL")
             },filters)
-        },{url -> assertEquals(detail,url); PublicCourseDetail(url,"Only on category",false,instructor="Fixture instructor")})
+        },{url -> assertEquals(detail,url); PublicCourseDetail(url,"Only on category",false,instructors=listOf(PublicInstructor("Fixture instructor")))})
     } }
     @Test fun serverCategoryIsReadAndDetailBackReturnsToThatCategoryThenTheOriginalAllSearch() {
         open(); awaitText("Root course")

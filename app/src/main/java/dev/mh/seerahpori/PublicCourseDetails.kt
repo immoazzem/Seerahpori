@@ -9,7 +9,8 @@ data class PointSection(val title:String,val items:List<String>)
 data class PublicLesson(val title:String,val number:String,val free:Boolean,val preview:String?)
 data class PublicModule(val title:String,val meta:String,val lessons:List<PublicLesson>)
 data class BundleEntry(val title:String,val price:String,val meta:String,val url:String?)
-data class PublicCourseDetail(val url:String,val title:String,val bundle:Boolean,val category:String="",val description:String="",val instructor:String="",val designation:String="",val stats:List<String> = emptyList(),val points:List<PointSection> = emptyList(),val modules:List<PublicModule> = emptyList(),val included:List<BundleEntry> = emptyList(),val faq:List<PublicFaq> = emptyList(),val price:String="",val original:String="",val savings:String="",val bonus:List<String> = emptyList(),val relatedBundle:String?=null)
+data class PublicInstructor(val name:String,val designation:String="",val biography:List<String> = emptyList())
+data class PublicCourseDetail(val url:String,val title:String,val bundle:Boolean,val category:String="",val overview:List<String> = emptyList(),val instructors:List<PublicInstructor> = emptyList(),val stats:List<String> = emptyList(),val points:List<PointSection> = emptyList(),val modules:List<PublicModule> = emptyList(),val included:List<BundleEntry> = emptyList(),val faq:List<PublicFaq> = emptyList(),val price:String="",val original:String="",val savings:String="",val bonus:List<String> = emptyList(),val relatedBundle:String?=null)
 data class PublicHelpInfo(val faq:List<PublicFaq>,val phone:String,val address:String, val support:List<PublicSupportAction> = emptyList())
 
 private fun Element.readText(css:String,limit:Int=240)=selectFirst(css)?.text()?.trim()?.take(limit).orEmpty()
@@ -41,6 +42,37 @@ object PublicCourseDetails {
         val target=if(raw.startsWith('/') && !raw.startsWith("//")) Site.ROOT+raw else raw
         val course=courses.firstOrNull { it.url==courseUrl } ?: return null
         return course.samples.firstOrNull { course.preview(it)==target }?.let { course.preview(it) }
+    }
+
+    /** Only visible, published fields of the course header and named instructor cards.
+     * Extract plain text, not rich markup, links, structured data, or embedded player content.
+     * The HTTP document is already size-limited. Do not silently cut a paragraph at 600 characters.
+     */
+    private fun visibleText(element:Element):String {
+        fun hidden(node:Element)=node.hasAttr("hidden") || node.hasAttr("inert") ||
+            node.attr("aria-hidden").equals("true",ignoreCase=true)
+        if(hidden(element) || element.parents().any(::hidden)) return ""
+        val clean=element.clone()
+        clean.select("script,style,template,noscript,[hidden],[inert],[aria-hidden=true]").remove()
+        return clean.text().trim()
+    }
+
+    private fun readings(body:Element):Pair<List<String>,List<PublicInstructor>> {
+        val header=body.children().firstOrNull { it.tagName()=="header" && it.hasClass("course-head") }
+        val overview=header?.children()?.filter { it.tagName()=="p" && it.hasClass("course-head__desc") }
+            ?.map(::visibleText)?.filter(String::isNotBlank).orEmpty()
+        val instructors=body.children().asSequence()
+            .filter { it.tagName()=="section" && it.hasClass("course-block") }
+            .flatMap { it.children().asSequence().filter { list -> list.hasClass("instructors") } }
+            .flatMap { it.children().asSequence().filter { card -> card.hasClass("instructor") } }
+            .mapNotNull { card ->
+                val fields=card.children().firstOrNull { it.hasClass("instructor__body") }?.children()
+                    ?: return@mapNotNull null
+                fun field(cls:String)=fields.filter { it.hasClass(cls) }.map(::visibleText).filter(String::isNotBlank)
+                val name=field("instructor__name").firstOrNull() ?: return@mapNotNull null
+                PublicInstructor(name,field("instructor__designation").firstOrNull().orEmpty(),field("instructor__bio"))
+            }.toList()
+        return overview to instructors
     }
 
     fun parse(url:String,doc:Document):PublicCourseDetail {
@@ -78,9 +110,10 @@ object PublicCourseDetails {
         }
         val card=main.selectFirst(".price-card")
         val related=PublicCourseRoutes.relatedBundle(url,card?.selectFirst("a.price-card__bundle[href]")?.attr("href"))
+        val (overview,instructors)=if(bundle) emptyList<String>() to emptyList<PublicInstructor>()
+            else readings(main.selectFirst(".course-main") ?: main)
         return PublicCourseDetail(url,title,bundle,main.readText(".course-head__category",80),
-            main.readText(".course-head__desc",600),main.readText(".instructor__name"),
-            main.readText(".instructor__designation"),main.readTexts(".curriculum-stats li",120),
+            overview,instructors,main.readTexts(".curriculum-stats li",120),
             points,modules,included,main.readFaq("details.faq__item",".faq__question",".faq__answer"),
             card?.readText(".price-card__final",80).orEmpty(),card?.readText(".price-card__original",80).orEmpty(),
             card?.readText(".price-card__save",160).orEmpty(),card?.readTexts(".price-card__features li").orEmpty(),related)

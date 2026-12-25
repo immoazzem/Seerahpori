@@ -163,7 +163,7 @@ class DashboardTest {
                 PublicCourseIndex(items,emptyList())
             }, {url ->
                 Assert.assertEquals(first,url)
-                PublicCourseDetail(first,"Sample history",false,category="Seerah",price="৳100",instructor="Teacher A")
+                PublicCourseDetail(first,"Sample history",false,category="Seerah",price="৳100",instructors=listOf(PublicInstructor("Teacher A")))
             })
         } }
         ui.waitUntil(10000) { ui.onAllNodesWithTag("public-course-list").fetchSemanticsNodes().isNotEmpty() }

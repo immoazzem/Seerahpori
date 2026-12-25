@@ -190,16 +190,35 @@ private fun PublicRelatedBundle(origin:PublicCourseDetail,target:String,loadCata
 @Composable
 internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->Unit,
     openBook:(String)->Unit,openRelated:(String)->Unit,openCampaign:()->Unit) {
+    var overviewExpanded by rememberSaveable(info.url) { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize().testTag("public-course-detail"),
         contentPadding=PaddingValues(18.dp,8.dp,18.dp,24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item {
             SummaryCard(info.title) {
                 if(info.bundle) Label(tr("বান্ডেল","Bundle"),14,FontWeight.Bold,Pine)
                 if(info.category.isNotBlank()) Label(info.category,14,color=Muted)
-                if(info.description.isNotBlank()) Label(info.description,14)
-                if(info.instructor.isNotBlank()) Label(tr("শিক্ষক · ","Instructor · ")+info.instructor,14,FontWeight.SemiBold)
-                if(info.designation.isNotBlank()) Label(info.designation,13,color=Muted)
+                info.overview.firstOrNull()?.let { Label(it,14) }
+                if(info.overview.size>1) TextButton(onClick={overviewExpanded=!overviewExpanded}) {
+                    Label(if(overviewExpanded) tr("সংক্ষেপে দেখুন","Show less")
+                        else tr("পুরো পরিচিতি পড়ুন","Read full overview"),14,color=Pine)
+                }
                 if(info.stats.isNotEmpty()) Label(info.stats.joinToString(" · "),14,color=Muted)
+            }
+        }
+        if(overviewExpanded) items(info.overview.drop(1)) { paragraph ->
+            SelectionContainer { Label(paragraph,15,modifier=Modifier.padding(horizontal=4.dp)) }
+        }
+        items(info.instructors) { teacher ->
+            var showBio by rememberSaveable(info.url,teacher.name,teacher.biography) { mutableStateOf(false) }
+            SummaryCard(tr("শিক্ষক · ","Instructor · ")+teacher.name) {
+                if(teacher.designation.isNotBlank()) Label(teacher.designation,14,color=Muted)
+                if(teacher.biography.isNotEmpty()) {
+                    TextButton(onClick={showBio=!showBio}) {
+                        Label(if(showBio) tr("পরিচিতি গুটিয়ে নিন","Hide biography")
+                            else tr(teacher.name+" সম্পর্কে","About "+teacher.name),14,color=Pine)
+                    }
+                    if(showBio) teacher.biography.forEach { paragraph -> SelectionContainer { Label(paragraph,14) } }
+                }
             }
         }
         item {
