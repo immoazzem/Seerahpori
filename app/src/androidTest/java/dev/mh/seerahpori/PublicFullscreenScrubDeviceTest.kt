@@ -267,31 +267,35 @@ class PublicFullscreenScrubDeviceTest {
             }
             try { inst.uiAutomation.waitForIdle(300,2500) } catch(_:java.util.concurrent.TimeoutException) { /* inspect the actual window below */ }
             systemInput("input keyevent KEYCODE_APP_SWITCH")
+            var previous:Rect?=null
+            var stableSince=0L
             try {
-                until("No labelled Seerahpori task in Android Overview",9000) {
+                until("No stable labelled Seerahpori task snapshot in Android Overview",11000) {
                     if(android.os.Build.VERSION.SDK_INT>=33) inst.uiAutomation.clearCache()
                     val r=inst.uiAutomation.rootInActiveWindow ?: return@until false
                     val pkg=r.packageName?.toString()
                     if(pkg!=launcher && pkg!="com.android.systemui") return@until false
                     val all=nodes(r)
-                    val screen=Rect().also{r.getBoundsInScreen(it)}
                     fun box(n:AccessibilityNodeInfo)=Rect().also{n.getBoundsInScreen(it)}
-                    val labelled=all.filter{it.isVisibleToUser && caption(it).contains(label,true)}
-                    seen="launcher="+pkg+", labelled="+labelled.map{(it.viewIdResourceName?:it.className).toString()+":"+box(it)}+
+                    fun isSnapshot(n:AccessibilityNodeInfo)=n.isVisibleToUser && n.viewIdResourceName?.substringAfterLast('/')=="snapshot"
+                    val snapshots=all.filter(::isSnapshot)
+                    // Android Launcher's own TAPL identifies tasks by the snapshot resource and
+                    // looks for the activity label in its parent. A labelled ancestor alone can
+                    // be the surrounding carousel rather than the tappable task thumbnail.
+                    val matches=snapshots.filter { shot->
+                        generateSequence(shot.parent){it.parent}.take(2).any { p->
+                            val children=nodes(p)
+                            children.count(::isSnapshot)==1 && children.any{it.isVisibleToUser && caption(it).contains(label,true)}
+                        }
+                    }
+                    seen="launcher="+pkg+", snapshots="+snapshots.map(::box)+", matching="+matches.map(::box)+
                         ", visible controls="+all.filter{it.isVisibleToUser}.mapNotNull{it.viewIdResourceName?.substringAfterLast('/')}.distinct().take(25)
-                    // The card, not a tiny context-menu/app icon. Restrict the destination to a
-                    // genuinely labelled card or its task-thumbnail ancestor in the system overview.
-                    val target=labelled.asSequence().flatMap { n->
-                        generateSequence(n){it.parent}.take(4)
-                    }.firstOrNull { n->
-                        val b=box(n)
-                        n.isVisibleToUser && b.width()>screen.width()*.25f && b.height()>screen.height()*.25f &&
-                            b.width()*b.height()<screen.width()*screen.height()*.95f &&
-                            (caption(n).contains(label,true) ||
-                                n.viewIdResourceName.orEmpty().substringAfterLast('/') in setOf("task_view","snapshot") ||
-                                n.className.toString().endsWith("TaskView"))
-                    } ?: return@until false
-                    val b=box(target)
+                    val shot=matches.singleOrNull() ?: return@until false
+                    val b=box(shot); val screen=box(r)
+                    if(b.width()<screen.width()*.2f || b.height()<screen.height()*.12f || !screen.contains(b.centerX(),b.centerY())) return@until false
+                    if(previous!=b) { previous=Rect(b);stableSince=SystemClock.elapsedRealtime();return@until false }
+                    if(SystemClock.elapsedRealtime()-stableSince<400) return@until false
+                    inst.sendStatus(2,Bundle().apply{putString("stream","\nTapping labelled Android Overview snapshot "+b+" (attempt "+attempt+")\n")})
                     systemInput("input tap "+b.centerX()+" "+b.centerY())
                     true
                 }
@@ -371,7 +375,16 @@ class PublicFullscreenScrubDeviceTest {
                 val saved=store.position(lesson)
                 assertTrue("Bookmark after Home is "+saved+"s, decoder is "+stopped+"ms",abs(saved-stopped/1000)<=1)
                 returnFromOverview(label,launcher!!)
-                until("Overview must return the existing classroom, same lesson, task, decoder and landscape surface"){fullscreen()}
+                try { until("Overview must return the existing classroom, same lesson, task, player and landscape surface"){fullscreen()} }
+                catch(e:AssertionError) {
+                    val focus=inst.uiAutomation.rootInActiveWindow?.packageName
+                    val detail=main { "stage="+ActivityLifecycleMonitorRegistry.getInstance().getLifecycleStageOf(classroom)+
+                        ", active="+active()?.javaClass?.simpleName+", same="+same()+", task="+classroom.taskId+
+                        ", orientation="+classroom.resources.configuration.orientation+", picture="+bounds(picture(classroom))+
+                        ", size="+classroom.window.decorView.width+"x"+classroom.window.decorView.height+
+                        ", clock="+engine.getCurrentPosition()+", playing="+engine.isPlaying() }
+                    throw AssertionError("After labelled Overview selection: focus="+focus+", "+detail,e)
+                }
                 waitForFullscreenInput()
                 val foreground=at()
                 still("Re-entered fullscreen without a Play tap",stopped)
