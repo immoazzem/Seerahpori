@@ -118,13 +118,48 @@ object PublicCourseDetails {
         }
         if(!toggle.attr("type").equals("button",ignoreCase=true) || !decorativeOnly ||
             toggle.ownText()!="কুপন কোড আছে?") return false
-        return (listOf(toggle)+toggle.parents()).none { node ->
+        return activeControl(toggle)
+    }
+
+    private fun activeControl(element:Element):Boolean =
+        (sequenceOf(element)+element.parents().asSequence()).none { node ->
             val style=node.attr("style").lowercase().replace(Regex("\\s+"),"")
             node.tagName() in setOf("template","noscript","form") || node.hasAttr("hidden") ||
                 node.hasAttr("inert") || node.hasAttr("disabled") ||
                 node.attr("aria-hidden").equals("true",true) || node.attr("aria-disabled").equals("true",true) ||
                 "display:none" in style || "visibility:hidden" in style
         }
+
+    // These are the provider's two primary placements, not a claim of enrollment or permission
+    // to open an arbitrary lesson. The public outline independently confirms the exact destination.
+    private const val positiveCount="[0-9০-৯]*[1-9১-৯][0-9০-৯]*"
+    private val freeCountLabel=Regex("${positiveCount}টি ফ্রি ক্লাস দেখুন")
+    private val freePriceLabel=Regex("ফ্রি ডেমো ক্লাস দেখুন(?:\\s*${positiveCount}টি ক্লাস একদম ফ্রি)?")
+
+    private fun primaryFreePreview(main:Element,url:String,modules:List<PublicModule>):String? {
+        val layout=main.children().singleOrNull { it.hasClass("course-layout") } ?: return null
+        val body=layout.children().singleOrNull { it.hasClass("course-main") } ?: return null
+        val header=body.children().filter { it.tagName()=="p" && it.hasClass("enrolled-count") }
+            .flatMap { row -> row.children().filter { it.tagName()=="a" && it.hasClass("enrolled-count__free") } }
+        val card=layout.select("aside.course-aside > .price-card > a.free-demo").filter {
+            it.parent()?.parent()?.parent()===layout
+        }
+        if(header.size>1 || card.size>1) return null
+        val targets=mutableListOf<String>()
+        header.singleOrNull()?.let { action ->
+            if(!activeControl(action) || !freeCountLabel.matches(visibleText(action))) return null
+            targets+=knownPreview(action.attr("href"),url) ?: return null
+        }
+        card.singleOrNull()?.let { action ->
+            val label=action.children().singleOrNull { it.hasClass("free-demo__text") } ?: return null
+            if(!activeControl(label) || !freePriceLabel.matches(visibleText(label))) return null
+            targets+=knownPreview(action.attr("href"),url) ?: return null
+        }
+        val target=targets.distinct().singleOrNull() ?: return null
+        // An unrelated/sibling outline, a hidden action, and duplicate matches cannot corroborate it.
+        val rows=body.select("details.curriculum__module li.curriculum__lesson.is-free a.curriculum__watch")
+        if(rows.count { activeControl(it) && knownPreview(it.attr("href"),url)==target }!=1) return null
+        return target.takeIf { modules.sumOf { module -> module.lessons.count { it.free && it.preview==target } }==1 }
     }
 
     fun parse(url:String,doc:Document):PublicCourseDetail {
@@ -146,7 +181,8 @@ object PublicCourseDetails {
             val lessons=node.select("li.curriculum__lesson").mapNotNull lesson@{ item ->
                 val label=item.readText(".curriculum__lesson-title").ifBlank { return@lesson null }
                 val free=item.hasClass("is-free")
-                val preview=if(free) knownPreview(item.selectFirst("a.curriculum__watch")?.attr("href").orEmpty(),url) else null
+                val watch=if(free) item.select("a.curriculum__watch").singleOrNull()?.takeIf(::activeControl) else null
+                val preview=watch?.let { knownPreview(it.attr("href"),url) }
                 PublicLesson(label,item.readText(".curriculum__lesson-no",80),free,preview)
             }
             PublicModule(heading,node.readText(".curriculum__meta",120),lessons)
@@ -170,7 +206,8 @@ object PublicCourseDetails {
             card?.readText(".price-card__final",80).orEmpty(),card?.readText(".price-card__original",80).orEmpty(),
             card?.readText(".price-card__save",160).orEmpty(),card?.readTexts(".price-card__features li").orEmpty(),related,
             bundleIntros=if(bundle) bundleReadings(main) else emptyList(),
-            hasPublishedCouponEntry=hasPublishedCouponEntry(main,card))
+            hasPublishedCouponEntry=hasPublishedCouponEntry(main,card),
+            primaryFreePreview=if(bundle) null else primaryFreePreview(main,url,modules))
     }
 }
 

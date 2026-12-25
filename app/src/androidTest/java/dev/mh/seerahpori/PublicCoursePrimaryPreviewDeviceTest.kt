@@ -29,6 +29,7 @@ class PublicCoursePrimaryPreviewDeviceTest {
         ui.onNodeWithText("All courses").performClick()
         ui.waitUntil(35000){ui.onAllNodesWithTag("public-course-search").fetchSemanticsNodes().isNotEmpty()}
         ui.onNodeWithTag("public-course-search").performTextInput("উম্মুল")
+        ui.onNodeWithTag("public-course-list").performScrollToNode(hasText("View details"))
         ui.onNodeWithText("View details").performClick()
         ui.waitUntil(35000){ui.onAllNodesWithTag("public-course-detail").fetchSemanticsNodes().isNotEmpty()}
         ui.onNodeWithTag("public-course-detail").performScrollToNode(hasTestTag(tag))
@@ -40,7 +41,7 @@ class PublicCoursePrimaryPreviewDeviceTest {
                 found=ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).filterIsInstance<ClassroomActivity>().singleOrNull()
             };found!=null}
             assertEquals(published,found!!.intent.getStringExtra(ClassroomActivity.URL))
-        } finally { ins.runOnMainSync { found?.finish() } }
+        } finally { ins.runOnMainSync { found?.onBackPressedDispatcher?.onBackPressed() } }
         ui.waitUntil(15000){ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()}
         ui.onNodeWithTag(tag).assertIsDisplayed()
         ui.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }

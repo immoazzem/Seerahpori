@@ -15,6 +15,7 @@ class PublicRelatedBundleLiveDeviceTest {
         assertTrue(ordinary.isNotEmpty())
         val seen=mutableSetOf<String>()
         var advertisedCount=0
+        var primaryPreviews=0
         var courseCouponCount=0; var sampleCoupon=false
         var paragraphCount=0; var instructorCount=0; var bioCount=0
         for(course in ordinary) {
@@ -30,6 +31,16 @@ class PublicRelatedBundleLiveDeviceTest {
             }
             val details=PublicCourseDetails.parse(course.url,doc)
             assertEquals(course.url,details.url); assertEquals(paragraphs,details.overview); assertEquals(faculty,details.instructors)
+            // Independent boundary: the same anonymous page advertises both the shortcut and a
+            // free curriculum link to a sample of this course. Do not request the lesson here.
+            val top=doc.select("main .course-main > .enrolled-count > a.enrolled-count__free[href]")
+            val actions=doc.select("main aside.course-aside > .price-card > a.free-demo[href]")
+            val advertisedPreview=if(top.size<=1 && actions.size<=1) (top+actions).map { it.absUrl("href") }.distinct().singleOrNull() else null
+            val expected=advertisedPreview?.takeIf { link -> Student.preview(link)?.url==course.url &&
+                doc.select("main .course-main details.curriculum__module li.curriculum__lesson.is-free a.curriculum__watch[href]")
+                    .count { it.absUrl("href")==link }==1 }
+            assertEquals("Primary preview differs from this course's advertised, supported free lesson",expected,details.primaryFreePreview)
+            if(expected!=null) primaryPreviews++
             // Anonymous public price-card metadata only; never read fields or operate the widget.
             val priceCard=doc.select("main aside.course-aside > .price-card").singleOrNull()
             val toggle=priceCard?.select(".enroll__coupon > button[type=button].coupon__toggle")
@@ -60,7 +71,7 @@ class PublicRelatedBundleLiveDeviceTest {
         assertTrue("No published overview paragraphs across the course catalog",paragraphCount>0)
         assertTrue("No named instructors with published biographies",instructorCount>0 && bioCount>0)
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendStatus(2,android.os.Bundle().apply {
-            putString("stream","Course reading: ${ordinary.size} ordinary courses, $paragraphCount overview paragraphs, $instructorCount instructor cards and $bioCount biographies verified.\n")
+            putString("stream","Primary free preview: $primaryPreviews / ${ordinary.size} ordinary courses. Course reading: ${ordinary.size} ordinary courses, $paragraphCount overview paragraphs, $instructorCount instructor cards and $bioCount biographies verified.\n")
         })
         assertTrue("No current catalogued course-to-bundle target",seen.isNotEmpty())
         println("Public course→bundle: "+ordinary.size+" ordinary courses, "+advertisedCount+" advertised, "+seen.size+" distinct listed targets verified")

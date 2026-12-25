@@ -197,6 +197,13 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
             SummaryCard(info.title) {
                 if(info.bundle) Label(tr("বান্ডেল","Bundle"),14,FontWeight.Bold,Pine)
                 if(info.category.isNotBlank()) Label(info.category,14,color=Muted)
+                info.primaryFreePreview?.takeIf { target ->
+                    !info.bundle && Student.preview(target)?.url==info.url &&
+                        info.modules.sumOf { mod -> mod.lessons.count { it.free && it.preview==target } }==1
+                }?.let { preview ->
+                    Action(tr("ফ্রি ক্লাস দেখুন","Watch a free class"),
+                        Modifier.fillMaxWidth().testTag("course-primary-free-preview"),onClick={openPage(preview)})
+                }
                 info.overview.firstOrNull()?.let { Label(it,14) }
                 if(info.overview.size>1) TextButton(onClick={overviewExpanded=!overviewExpanded}) {
                     Label(if(overviewExpanded) tr("সংক্ষেপে দেখুন","Show less")

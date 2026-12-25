@@ -48,6 +48,9 @@ class PublicCoursePrimaryPreviewTest {
         assertNull(read(rows=row().replace("<a class=", "<a style='display:none' class=")))
         assertNull(read(header=badge().replace("ফ্রি ক্লাস দেখুন","ভর্তি করুন"),aside=""))
         assertNull(read(header="",aside=card().replace("ফ্রি ডেমো ক্লাস দেখুন","ভর্তি করুন")))
+        assertNull(read(header=badge().replace("৫টি","০টি"),aside=""))
+        assertNull(read(header="",aside=card().replace("ক্লাস দেখুন","ক্লাস দেখুন না")))
+        assertNull(read(header="",aside=card().replace("free-demo__text\"","free-demo__text\" style='visibility:hidden'")))
         assertNull(read(header="",aside="<div class='not-price-card-action'>"+card()+"</div>"))
     }
 }
