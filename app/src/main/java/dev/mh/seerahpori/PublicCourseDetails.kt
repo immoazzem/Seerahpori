@@ -77,8 +77,7 @@ object PublicCourseDetails {
             BundleEntry(label,node.readText(prefix+"price",80),node.readText(prefix+"lessons",80),link)
         }
         val card=main.selectFirst(".price-card")
-        val related=card?.selectFirst("a.price-card__bundle")?.attr("href")
-            ?.let(PublicCourseRoutes::detail)?.takeIf { it.startsWith(Site.ROOT+"/bundles/") }
+        val related=PublicCourseRoutes.relatedBundle(url,card?.selectFirst("a.price-card__bundle[href]")?.attr("href"))
         return PublicCourseDetail(url,title,bundle,main.readText(".course-head__category",80),
             main.readText(".course-head__desc",600),main.readText(".instructor__name"),
             main.readText(".instructor__designation"),main.readTexts(".curriculum-stats li",120),

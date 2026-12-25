@@ -25,6 +25,12 @@ object PublicCourseRoutes {
         if(!slug.matches(id) || id.lowercase(Locale.ROOT) in reserved) return null
         return Site.ROOT+"/"+parts[0]+"/"+id
     }
+
+    /** Only an ordinary, canonical course can advertise this nested read-only destination. */
+    fun relatedBundle(course:String, raw:String?):String? {
+        if(detail(course)!=course || !course.startsWith(Site.CATALOG+"/")) return null
+        return detail(raw)?.takeIf { it.startsWith(Site.ROOT+"/bundles/") }
+    }
 }
 
 data class PublicCourse(val url:String,val title:String,val category:String,val price:String,

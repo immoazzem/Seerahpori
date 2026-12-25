@@ -42,6 +42,38 @@ class PublicCampaignScreenTest {
         await("public-course-detail"); ui.onNodeWithText("Separate bundle").assertExists()
     }
 
+    @Test fun relatedBundleCanOpenItsDistinctCampaignAndBackReturnsToTheOriginatingCourse() {
+        val course=Site.CATALOG+"/example-course"
+        val bundle=PublicCampaign.BUNDLE
+        ui.setContent { StudyTheme(true) {
+            PublicCourseCatalog({}, { calls.add(it) },{
+                PublicCourseIndex(listOf(PublicCourse(course,"Origin course","","","","",false,""),
+                    PublicCourse(bundle,"A bundle","","","","",true,"")),emptyList())
+            },{ u -> when(u) {
+                course -> PublicCourseDetail(course,"Origin course",false,relatedBundle=bundle)
+                bundle -> PublicCourseDetail(bundle,"A bundle",true,price="৳333",
+                    included=listOf(BundleEntry("Campaign information","","",PublicCampaign.URL)))
+                else -> error("Unexpected detail")
+            } },{ data(Instant.now().plusSeconds(86400)) })
+        } }
+        await("public-course-search"); tag("public-course-search").performTextInput("Origin")
+        ui.onNodeWithText("View details").performClick(); await("public-course-detail")
+        val route=hasText("View bundle details") or hasText("Official bundle ↗")
+        tag("public-course-detail").performScrollToNode(route); ui.onNode(route).performClick()
+        ui.waitUntil(12000) { ui.onAllNodesWithText("A bundle").fetchSemanticsNodes().isNotEmpty() }
+        tag("public-course-detail").performScrollToNode(hasTestTag("view-campaign"))
+        tag("view-campaign").performClick(); await("campaign-list")
+        tag("campaign-list").performScrollToNode(hasTestTag("campaign-live-price"))
+        ui.onNodeWithText("৳123").assertIsDisplayed(); ui.onNodeWithText("৳333").assertDoesNotExist()
+        ui.runOnIdle { ui.activity.onBackPressedDispatcher.onBackPressed() }; await("public-course-detail")
+        ui.onNodeWithText("A bundle").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Back").performClick(); await("public-course-detail")
+        ui.onNode(route).assertIsDisplayed()
+        ui.onNodeWithContentDescription("Back").performClick(); await("public-course-search")
+        tag("public-course-search").assertTextContains("Origin")
+        ui.runOnIdle { assertTrue(calls.isEmpty()) }
+    }
+
     @Test fun expiredOfferDoesNotDisplayStaleAmountOrVerifyCouponsAndOfficialHandoffIsExplicit() {
         ui.setContent { StudyTheme(true) {
             PublicCampaignPage({}, {calls.add(it)}) { data(Instant.now().minusSeconds(60)) }

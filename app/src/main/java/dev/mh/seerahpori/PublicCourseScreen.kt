@@ -36,25 +36,28 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
     var selected by rememberSaveable { mutableStateOf("") }
     var detailRefresh by remember { mutableIntStateOf(0) }
     val detailStates=rememberSaveableStateHolder()
+    var relatedBundle by rememberSaveable { mutableStateOf("") }
+    val displayedDetail=relatedBundle.ifEmpty { selected }
     var includedBook by rememberSaveable { mutableStateOf("") }
     var campaign by rememberSaveable { mutableStateOf(false) }
     val up:()->Unit={
         when {
             includedBook.isNotEmpty() -> includedBook=""
             campaign -> campaign=false
+            relatedBundle.isNotEmpty() -> { detailStates.removeState(relatedBundle); relatedBundle="" }
             selected.isNotEmpty() -> { detailStates.removeState(selected); selected="" }
             catalogUrl!=Site.CATALOG -> { catalogUrl=Site.CATALOG; categoryQuery="" }
             else -> close()
         }
     }
     BackHandler(campaign || selected.isNotEmpty() || catalogUrl!=Site.CATALOG,onBack=up)
-    if(selected==PublicCampaign.BUNDLE && includedBook.isNotEmpty() && PublicBookRoutes.detail(includedBook)==includedBook) {
+    if(displayedDetail==PublicCampaign.BUNDLE && includedBook.isNotEmpty() && PublicBookRoutes.detail(includedBook)==includedBook) {
         // The initiating bundle supplied this URL. The book catalog independently checks
         // live shelf membership before requesting any detail (including after restoration).
         key(includedBook) { PublicBookCatalog(up,openPage,loadBookList,loadBookDetail,includedBook) }
         return
     }
-    if(campaign && selected==PublicCampaign.BUNDLE) {
+    if(campaign && displayedDetail==PublicCampaign.BUNDLE) {
         PublicCampaignPage(up,openPage,loadCampaign)
         return
     }
@@ -73,20 +76,30 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
                         SummaryCard(tr("আইটেমটি আর তালিকায় নেই","This item is no longer listed")) {
                             Action(tr("তালিকায় ফিরুন","Return to catalog"),onClick=up)
                         }
-                    } else key(selected,detailRefresh) {
-                        Online(selected,{},loadDetail) { details ->
-                            if(details.url==selected) detailStates.SaveableStateProvider(selected) {
-                                PublicCourseDetailsPage(details,openPage,{ url ->
-                                    if(details.bundle && details.url==PublicCampaign.BUNDLE &&
-                                        PublicBookRoutes.detail(url)==url && details.included.any { it.url==url }) {
-                                        includedBook=url
+                    } else key(selected,detailRefresh,relatedBundle.isNotEmpty()) {
+                        Online(selected,{},loadDetail) { origin ->
+                            if(origin.url==selected) {
+                                val show:@Composable (PublicCourseDetail)->Unit={ details ->
+                                    detailStates.SaveableStateProvider(details.url) {
+                                        PublicCourseDetailsPage(details,openPage,openBook={ url ->
+                                            if(details.bundle && details.url==PublicCampaign.BUNDLE &&
+                                                PublicBookRoutes.detail(url)==url && details.included.any { it.url==url }) {
+                                                includedBook=url
+                                            }
+                                        },openRelated={ url ->
+                                            if(!details.bundle && details.url==selected &&
+                                                PublicCourseRoutes.relatedBundle(details.url,details.relatedBundle)==url) {
+                                                relatedBundle=url
+                                            }
+                                        },openCampaign={
+                                            // Preserve the original campaign return-to-top behavior for this bundle only.
+                                            detailStates.removeState(details.url)
+                                            campaign=true
+                                        })
                                     }
-                                }) {
-                                    // Campaign keeps its pre-existing return-to-top behavior;
-                                    // only nested bundle-book navigation restores the reading position.
-                                    detailStates.removeState(selected)
-                                    campaign=true
                                 }
+                                if(relatedBundle.isEmpty()) show(origin)
+                                else PublicRelatedBundle(origin,relatedBundle,load,loadDetail,openPage,show)
                             }
                         }
                     }
@@ -148,9 +161,35 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
     }
 }
 
+/** A filtered category need not contain the advertised bundle. Recheck the source course
+ * and the full public catalog, without changing either of the learner's search contexts. */
+@Composable
+private fun PublicRelatedBundle(origin:PublicCourseDetail,target:String,loadCatalog:(String)->PublicCourseIndex,
+    loadDetail:(String)->PublicCourseDetail,openPage:(String)->Unit,show:@Composable (PublicCourseDetail)->Unit) {
+    val unavailable:@Composable (String)->Unit={ title ->
+        SummaryCard(title) {
+            TextButton(onClick={openPage(origin.url)},modifier=Modifier.testTag("related-bundle-official-course")) {
+                Label(tr("অফিসিয়াল কোর্স পাতা ↗","Open official course page ↗"),14,color=Pine)
+            }
+        }
+    }
+    if(origin.bundle || PublicCourseRoutes.relatedBundle(origin.url,origin.relatedBundle)!=target) {
+        unavailable(tr("এই কোর্সে বান্ডেলটির লিংক আর নেই","This course no longer links to that bundle"))
+        return
+    }
+    Online(Site.CATALOG,{},loadCatalog) { index ->
+        if(index.items.none {it.bundle && it.url==target}) {
+            unavailable(tr("বান্ডেলটি এখন তালিকায় নেই","This bundle is no longer listed"))
+        } else Online(target,{},loadDetail) { details ->
+            if(details.bundle && details.url==target) show(details)
+            else unavailable(tr("বান্ডেলের তথ্য যাচাই করা যায়নি","Could not verify this bundle"))
+        }
+    }
+}
+
 @Composable
 internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->Unit,
-    openBook:(String)->Unit,openCampaign:()->Unit) {
+    openBook:(String)->Unit,openRelated:(String)->Unit,openCampaign:()->Unit) {
     LazyColumn(Modifier.fillMaxSize().testTag("public-course-detail"),
         contentPadding=PaddingValues(18.dp,8.dp,18.dp,24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item {
@@ -226,11 +265,10 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
                 info.bonus.forEach { Label("• "+it,14) }
             }
         }
-        if(info.relatedBundle!=null) item {
+        val related=PublicCourseRoutes.relatedBundle(info.url,info.relatedBundle)
+        if(!info.bundle && related!=null) item {
             SummaryCard(tr("সম্পর্কিত বান্ডেল","Related bundle")) {
-                Action(tr("অফিসিয়াল বান্ডেল ↗","Official bundle ↗"),Modifier.fillMaxWidth(),onClick={
-                    if(PublicCourseRoutes.detail(info.relatedBundle)==info.relatedBundle) openPage(info.relatedBundle)
-                })
+                Action(tr("বান্ডেলের বিস্তারিত দেখুন","View bundle details"),Modifier.fillMaxWidth(),onClick={openRelated(related)})
             }
         }
         if(info.faq.isNotEmpty()) {

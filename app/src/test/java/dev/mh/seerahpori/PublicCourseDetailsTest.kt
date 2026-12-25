@@ -52,6 +52,15 @@ class PublicCourseDetailsTest {
         assertEquals(listOf(PublicFaq("Question?","Answer.")),result.faq)
         assertEquals(bundle,result.relatedBundle)
     }
+    @Test fun relatedOffersMustBeExactPublicBundleRoutesFromAnOrdinaryCourse() {
+        fun link(href:String)=detail("<div class='price-card'><a class='price-card__bundle' href='"+href+"'>Offer</a></div>")
+        assertEquals(bundle,PublicCourseDetails.parse(url,link("/bundles/pack")).relatedBundle)
+        for(raw in listOf("/courses/other","/bundles/checkout","/bundles/pack?coupon=1","/lp/quran-shikhi",
+                "//other.invalid/bundles/pack","https://outside.invalid/bundles/pack","/bundles/pack/checkout")) {
+            assertNull(raw,PublicCourseDetails.parse(url,link(raw)).relatedBundle)
+        }
+        assertNull(PublicCourseDetails.parse(bundle,link("/bundles/loop")).relatedBundle)
+    }
     @Test fun unexpectedPageAndCanonicalMismatchFailClosed() {
         assertThrows(IllegalStateException::class.java) { PublicCourseDetails.parse(url,Jsoup.parse("<main>Login</main>")) }
         assertThrows(IllegalArgumentException::class.java) { PublicCourseDetails.parse(Site.CATALOG+"/payment",detail("")) }
