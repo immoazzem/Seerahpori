@@ -91,7 +91,8 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
                  action:(MediaAction)->Unit,save:(Page,Boolean)->Unit,
                  resources:List<StudyDocument> = emptyList(), signIn:()->Unit={},
                  tools:List<LessonTool> = emptyList(),openQuiz:Boolean=false,consume:()->Unit={},
-                 refresh:(()->Unit)?=null,updating:Boolean=false,seek:((Int)->Unit)?=null) {
+                 refresh:(()->Unit)?=null,updating:Boolean=false,seek:((Int)->Unit)?=null,
+                 nativeFullscreen:Boolean=false) {
     val english=Lang.current
     val pos=book?.at(link) ?: -1
     val active=book?.all?.getOrNull(pos)
@@ -112,8 +113,8 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
     BackHandler(searching && !editing) { searching=false;filter="";focus.clearFocus() }
     fun edit() { action(MediaAction.Pause);editing=true }
     Box(Modifier.fillMaxSize().background(Backdrop)) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-            Row(Modifier.fillMaxWidth().background(Paper).padding(horizontal=4.dp),
+        Column(Modifier.fillMaxSize().then(if(nativeFullscreen) Modifier else Modifier.safeDrawingPadding().imePadding())) {
+            if(!nativeFullscreen) Row(Modifier.fillMaxWidth().background(Paper).padding(horizontal=4.dp),
                 verticalAlignment=Alignment.CenterVertically) {
                 IconAction(Glyph.BACK,tr("ফিরুন","Back"),onClick=close)
                 Label(course?.let { tr(it.bn,it.en) } ?: tr("আমার কোর্স","My course"),16,FontWeight.SemiBold,
@@ -230,11 +231,13 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
             }
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val side=wide && showPlayer
-                val playerWidth=if(side) maxWidth*.48f else minOf(maxWidth,620.dp)
-                val playerHeight=if(showPlayer) minOf(playerWidth*9/16,if(side) maxHeight else maxHeight*.43f) else 1.dp
+                // Keep VideoTile/AndroidView at the same composition point during rotation:
+                // removing it from the window would stop the SDK’s shared playback engine.
+                val playerWidth=if(nativeFullscreen) maxWidth else if(side) maxWidth*.48f else minOf(maxWidth,620.dp)
+                val playerHeight=if(nativeFullscreen) maxHeight else if(showPlayer) minOf(playerWidth*9/16,if(side) maxHeight else maxHeight*.43f) else 1.dp
                 VideoTile(media,panel,retry,action,resumeAt,p.problem,Modifier.align(if(side) Alignment.CenterStart else Alignment.TopCenter)
                     .width(if(showPlayer) playerWidth else 1.dp).height(playerHeight))
-                Column(Modifier.fillMaxSize().padding(start=if(side) playerWidth else 0.dp,
+                if(!nativeFullscreen) Column(Modifier.fillMaxSize().padding(start=if(side) playerWidth else 0.dp,
                     top=if(!side && showPlayer) playerHeight else 0.dp).background(Backdrop),content=content)
             }
         }

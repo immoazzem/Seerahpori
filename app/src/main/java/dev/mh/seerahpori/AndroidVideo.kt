@@ -4,6 +4,7 @@ import android.app.Activity
 import android.view.View
 import net.bunny.api.BunnyStreamApi
 import net.bunny.bunnystreamplayer.ui.BunnyStreamPlayer
+import net.bunny.bunnystreamplayer.ui.widget.BunnyPlayerView
 
 /** One playback-only SDK instance per lesson. The SDK manages its own media requests. */
 internal class AndroidVideo(
@@ -26,6 +27,15 @@ internal class AndroidVideo(
         view.onVideoSizeChanged={ w,h -> if(w>0 && h>0) hasPicture=true }
         view.onAdPlayingChanged={ inAd=it }
     }
+
+    private val controller:BunnyPlayerView? get()=view.findViewById(net.bunny.player.R.id.player_view)
+    /** Use the SDK's real fullscreen button; retain captions, speed, quality and ad controls. */
+    fun handleClassroomFullscreen(toggle:()->Unit) {
+        controller?.fullscreenListener=object:BunnyPlayerView.FullscreenListener {
+            override fun onFullscreenToggleClicked()=toggle()
+        }
+    }
+    fun setFullscreenIcon(enabled:Boolean) { controller?.isFullscreen=enabled }
 
     fun start() {
         check(!closed)

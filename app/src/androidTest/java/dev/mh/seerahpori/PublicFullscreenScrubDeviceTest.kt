@@ -133,6 +133,7 @@ class PublicFullscreenScrubDeviceTest {
         try {
             val home=main{active() as ClassroomActivity}
             val original=main{home.resources.configuration.orientation}
+            var viewDetached=0
             clickTag("start-android-video")
             var player:BunnyStreamPlayer?=null
             until("Public video never advanced",60000){main{
@@ -140,6 +141,10 @@ class PublicFullscreenScrubDeviceTest {
                 player?.let{it.isPlaying() && it.getCurrentPosition()>2200 && it.getDuration()>30000}==true
             }}
             val engine=player!!
+            main {engine.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v:View){}
+                override fun onViewDetachedFromWindow(v:View){viewDetached++}
+            })}
             fun at()=main{engine.getCurrentPosition()}
             fun playing()=main{engine.isPlaying()}
             val duration=main{engine.getDuration()}
@@ -203,7 +208,8 @@ class PublicFullscreenScrubDeviceTest {
             assertFalse("Leaving paused fullscreen restarted the video",playing())
             assertTrue("Paused round trip moved the playhead",abs(at()-scrubbed)<=550)
             clickTag("play-pause")
-            until("Explicit Play must advance the real stream"){playing() && at()>scrubbed+1100}
+            try {until("Explicit Play must advance the real stream"){playing() && at()>scrubbed+1100}}
+            catch(e:AssertionError){throw AssertionError("Play after returning inline: "+diagnosis(),e)}
             val entering=at()
             fullscreenButton()
             until("Playing fullscreen must fill the landscape screen"){landscapePicture()}
@@ -217,6 +223,7 @@ class PublicFullscreenScrubDeviceTest {
             clickTag("play-pause")
             until("Final pause must settle"){!playing()}
             val stopped=at()
+            assertEquals("Fullscreen must not detach and stop the classroom decoder",0,main{viewDetached})
             scenario.recreate()
             until("Restoring the activity must offer Play without starting the SDK",60000){main{
                 active()?.let{a->root(a)?.second?.let{node(it,"start-android-video")}!=null &&

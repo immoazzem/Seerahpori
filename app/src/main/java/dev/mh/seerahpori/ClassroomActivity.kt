@@ -44,6 +44,7 @@ class ClassroomActivity : ComponentActivity() {
     private var playback by mutableStateOf(Playback())
     private var resumeAt by mutableIntStateOf(0)
     private var saved by mutableStateOf<Page?>(null)
+    private var nativeFullscreen by mutableStateOf(false)
     private var fullView:View?=null
     private var fullCallback:WebChromeClient.CustomViewCallback?=null
     private var previousOrientation=ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -73,20 +74,20 @@ class ClassroomActivity : ComponentActivity() {
         historyTicket=store.historyTicket()
         onBackPressedDispatcher.addCallback(this,object:OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if(fullView!=null) leaveFullscreen() else finish()
+                if(nativeFullscreen || fullView!=null) leaveFullscreen() else finish()
             }
         })
         if(savedInstanceState==null && intent.getBooleanExtra("openQuiz",false)) quizTarget=initial
         select(initial)
         setContent { StudyTheme(store.english) { key(accountViewEpoch) {
             LessonScreen(selected,syllabus,listError,androidVideo?.view ?: player,panel,playback,resumeAt,saved,
-                { if(fullView!=null) leaveFullscreen() else finish() },::select,
+                { if(nativeFullscreen || fullView!=null) leaveFullscreen() else finish() },::select,
                 { if(panel==Panel.Login) requestSignIn() else openLesson(selected,embeddedOnly) },
                 ::command,{ item,remove ->
                     if(remove) store.remove(item.link) else store.save(item)
                     saved=store.all().find { it.link==selected }
                 },resources,::requestSignIn,lessonTools,
-                quizTarget==selected,{quizTarget=null},::refreshProgress,updating,::seek)
+                quizTarget==selected,{quizTarget=null},::refreshProgress,updating,::seek,nativeFullscreen)
         } } }
     }
     override fun onSaveInstanceState(outState:Bundle) {
@@ -221,6 +222,7 @@ class ClassroomActivity : ComponentActivity() {
         fun reject(problem:VideoProblem=VideoProblem.Player) {
             if(round!=serial) return
             rememberPosition()
+            leaveFullscreen()
             observe?.cancel()
             androidVideo?.close()
             androidVideo=null
@@ -230,6 +232,17 @@ class ClassroomActivity : ComponentActivity() {
         try {
             val engine=AndroidVideo(this,source,at,::reject)
             androidVideo=engine
+            // The bundled fullscreen Activity hands off the process-wide decoder. Keep this
+            // classroom view attached and let the public player control toggle our viewport.
+            engine.handleClassroomFullscreen {
+                if(androidVideo===engine && panel==Panel.NativeReady) {
+                    if(nativeFullscreen) leaveFullscreen() else {
+                        nativeFullscreen=true
+                        engine.setFullscreenIcon(true)
+                        enterFullscreenWindow()
+                    }
+                }
+            }
             engine.start()
             observe=lifecycleScope.launch {
                 var checkpoint=0
@@ -527,22 +540,29 @@ class ClassroomActivity : ComponentActivity() {
         override fun onShowCustomView(view:View,callback:CustomViewCallback) {
             if(fullView!=null || !panel.observing) { callback.onCustomViewHidden();return }
             fullView=view;fullCallback=callback
-            previousOrientation=requestedOrientation
             view.setBackgroundColor(android.graphics.Color.BLACK)
             addContentView(view,FrameLayout.LayoutParams(-1,-1))
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            WindowCompat.getInsetsController(window,window.decorView).apply {
-                systemBarsBehavior=WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                hide(WindowInsetsCompat.Type.systemBars())
-            }
-            requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            enterFullscreenWindow()
         }
         override fun onHideCustomView()=leaveFullscreen()
     }
+    private fun enterFullscreenWindow() {
+        previousOrientation=requestedOrientation
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        WindowCompat.getInsetsController(window,window.decorView).apply {
+            systemBarsBehavior=WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+        requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    }
     private fun leaveFullscreen() {
-        val full=fullView ?: return
+        if(fullView==null && !nativeFullscreen) return
+        if(nativeFullscreen) {
+            nativeFullscreen=false
+            androidVideo?.setFullscreenIcon(false)
+        }
+        fullView?.let{(it.parent as? ViewGroup)?.removeView(it)}
         fullView=null
-        (full.parent as? ViewGroup)?.removeView(full)
         val callback=fullCallback
         fullCallback=null
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

@@ -42,6 +42,9 @@ android {
 }
 dependencies {
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+    // The classroom uses BunnyPlayerView's typed fullscreen UI callback. Match the exact
+    // Media3 UI already shipped privately by net.bunny:player:4.2.2; no second player engine.
+    implementation 'androidx.media3:media3-ui:1.10.1'
     implementation 'net.bunny:player:4.2.2'
     implementation 'net.bunny:api:4.2.2'
     implementation 'androidx.activity:activity-compose:1.11.0'

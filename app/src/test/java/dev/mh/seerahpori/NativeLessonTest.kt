@@ -105,6 +105,29 @@ class NativeLessonTest {
         ui.onNodeWithTag("retry-player").performClick()
         ui.runOnIdle { Assert.assertEquals(1,retries) }
     }
+    @Test fun fullscreenResizesOneAttachedVideoInsteadOfCreatingAnotherPlayer() {
+        var full by mutableStateOf(false)
+        val actualView=android.view.View(ui.activity)
+        var detached=0
+        actualView.addOnAttachStateChangeListener(object:android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v:android.view.View) {}
+            override fun onViewDetachedFromWindow(v:android.view.View) {detached++}
+        })
+        ui.setContent { StudyTheme(true) {
+            LessonScreen(fakeFirst,testBook(),false,actualView,Panel.NativeReady,
+                Playback(44,600,connected=true,visible=true,playing=false),0,null,
+                {},{},{},{},{_,_->},seek={},nativeFullscreen=full)
+        } }
+        ui.onNodeWithTag("seek").assertIsDisplayed()
+        val inlineHeight=ui.onNodeWithTag("video-panel").fetchSemanticsNode().boundsInRoot.height
+        ui.runOnIdle {full=true}
+        ui.onNodeWithTag("seek").assertDoesNotExist()
+        val expanded=ui.onNodeWithTag("video-panel").fetchSemanticsNode().boundsInRoot.height
+        Assert.assertTrue("Video must use the screen, not the inline tile",expanded>inlineHeight*2f)
+        ui.runOnIdle {Assert.assertTrue(actualView.isAttachedToWindow);full=false}
+        ui.onNodeWithTag("seek").assertIsDisplayed()
+        ui.runOnIdle {Assert.assertTrue(actualView.isAttachedToWindow);Assert.assertEquals(0,detached)}
+    }
     @Test fun compactClassroomGivesTheScrubberItsOwnUsableTrack() {
         var at=4
         ui.setContent { StudyTheme(true) {
