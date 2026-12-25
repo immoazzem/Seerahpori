@@ -14,4 +14,4 @@ In the native bundle detail a guest now sees the option next to the publisher's 
 
 PUB-06/PUB-07 remain **Partial**; BUY-04 (applying a coupon) is still **Planned**. Register unchanged: **83 = 20 Native / 34 Partial / 18 Planned / 10 Trial / 1 Web**. No account activity, checkout, coupon checks, production signing, merge, release, deployment or handset test.
 
-Next independently observed gap: an [ordinary course](https://www.seerahpori.com/courses/ummul-muminin-11) also displays a coupon prompt. Its ordinary-course price-card structure and user journey should be verified separately; this bundle-only change does not infer eligibility or offers for courses.
+Ordinary-course price cards were verified separately in the [course coupon notice pass](Native-Course-Coupon-QA.md). The bundle may not imply a discount or eligibility on another page.
