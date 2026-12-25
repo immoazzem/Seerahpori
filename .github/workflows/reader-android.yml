@@ -91,6 +91,7 @@ jobs:
             runCheck PublicFullscreenScrubDeviceTest#scrubPausedAndPlayingAcrossFullscreenThenReturnToSameClass -e publicPreview yes
             if [[ "$GITHUB_REF_NAME" == "qa/native-classroom-fullscreen-background" ]]; then
               runCheck PublicFullscreenScrubDeviceTest#homeAndOverviewReturnToTheSamePausedFullscreenLesson -e publicPreview yes
+              runCheck PublicFullscreenScrubDeviceTest#learnerCanReachEveryOfferedSpeedIncludingSlowPlayback -e publicPreview yes
             fi
           fi
           runCheck LessonToolsDeviceTest
@@ -188,6 +189,16 @@ jobs:
           sdkmanager "platforms;android-36" "build-tools;35.0.0"
           bash tools/prepare-host-robolectric.sh
           ./gradlew --init-script "$RUNNER_TEMP/seerah-robolectric.init.gradle" :app:testDebugUnitTest :app:lintRelease
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree.ElementTree import parse
+          files = list(Path("app/build/test-results/testDebugUnitTest").glob("TEST-*.xml"))
+          assert files, "No Android host-test reports found"
+          suites = [parse(file).getroot() for file in files]
+          totals = {key: sum(int(s.get(key, "0")) for s in suites) for key in ("tests","failures","errors","skipped")}
+          print("Android host JUnit: " + ", ".join(f"{k}={v}" for k,v in totals.items()), flush=True)
+          assert totals["tests"] > 0 and not (totals["failures"] or totals["errors"])
+          PY
       - name: Verify JavaScript player and lesson-tool regressions
         shell: bash
         run: node --test tools/media-panel.test.cjs tools/lesson-tools.test.cjs

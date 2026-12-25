@@ -383,4 +383,115 @@ class PublicFullscreenScrubDeviceTest {
             }
         }
     }
+
+    /** Exercise the classroom's own visible rate button; reading the provider clock/rate is the
+     * oracle. The test never sets a rate, asks for a stream URL or changes a real account. */
+    @Test fun learnerCanReachEveryOfferedSpeedIncludingSlowPlayback() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("publicPreview")=="yes")
+        val ctx=inst.targetContext
+        val prefs=ctx.getSharedPreferences("shelf",Context.MODE_PRIVATE)
+        assertTrue(prefs.getBoolean("upgradeTest",false))
+        val store=StudyStore(ctx)
+        val course=courses.first()
+        val lesson=course.preview(course.samples[1])
+        val hadMarker=prefs.contains("seconds:$lesson")
+        val priorMarker=store.position(lesson)
+        val scenario=ActivityScenario.launch<ClassroomActivity>(Intent(ctx,ClassroomActivity::class.java).putExtra(ClassroomActivity.URL,lesson))
+        try {
+            val classroom=main{active() as ClassroomActivity}
+            clickTag("start-android-video")
+            var player:BunnyStreamPlayer?=null
+            until("Public playback not ready for speed selection",60000){main{
+                player=find(classroom.window.decorView){it as? BunnyStreamPlayer}
+                player?.let{it.isPlaying() && it.getCurrentPosition()>2000 && it.getDuration()>30000}==true
+            }}
+            val engine=player!!
+            fun rate()=main{engine.playbackSpeed}
+            fun at()=main{engine.getCurrentPosition()}
+            fun playing()=main{engine.isPlaying()}
+            val offered=main{engine.getPlaybackSpeeds().distinct().sorted()}
+            val initial=rate()
+            fun log(s:String)=inst.sendStatus(2,Bundle().apply{putString("stream","\n"+s+"\n")})
+            log("Public SDK rates="+offered+", initial="+initial)
+            assertTrue("The selected public preview must offer slower and faster choices",offered.any{it<1f} && 1f in offered && offered.any{it>=2f})
+            assertTrue("Initial rate not in this lesson's offered list",initial in offered)
+            fun button(n:SemanticsNode,wanted:String):SemanticsNode? =
+                if(n.config.getOrNull(SemanticsProperties.Text)?.any{it.text==wanted}==true &&
+                    n.config.getOrNull(SemanticsActions.OnClick)!=null) n
+                else n.children.firstNotNullOfOrNull{button(it,wanted)}
+            fun chooseSpeed(current:Float) {
+                val label=current.toString().removeSuffix(".0")+"×"
+                var xy:Pair<Float,Float>?=null
+                until("No visible learner speed button at "+label){main{
+                    val (v,tree)=root(classroom) ?: return@main false
+                    val target=button(tree,label) ?: return@main false
+                    val b=target.boundsInRoot
+                    if(b.width<24*v.resources.displayMetrics.density || b.height<16*v.resources.displayMetrics.density) {
+                        // Reveal the same horizontally scrollable transport used on narrow phones.
+                        generateSequence(target.parent){it.parent}.firstOrNull{
+                            it.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange)!=null
+                        }?.config?.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(500f,0f)
+                        false
+                    } else {
+                        val pos=IntArray(2);v.getLocationOnScreen(pos)
+                        xy=Pair(pos[0]+(b.left+b.right)/2,pos[1]+(b.top+b.bottom)/2)
+                        true
+                    }
+                }}
+                val (x,y)=requireNotNull(xy)
+                touch(x,y)
+                until("Physical speed-button tap did not change the decoder from "+label){abs(rate()-current)>.01f}
+            }
+            clickTag("play-pause")
+            until("Could not pause before comparing speed choices"){!playing()}
+            val paused=at()
+            val visited=mutableListOf(initial)
+            repeat(offered.size) {
+                chooseSpeed(rate())
+                val next=rate()
+                visited.add(next)
+                assertTrue("Not a provider-offered rate: "+next,next in offered)
+                assertFalse("Changing speed must not unpause the lesson",playing())
+                assertTrue("Changing speed must not seek",abs(at()-paused)<=350)
+            }
+            log("Public classroom rate cycle="+visited)
+            assertEquals("Classroom shortcut cannot reach every speed offered by this lesson: "+visited,offered.toSet(),visited.toSet())
+            assertEquals("One complete cycle must return to its initial rate",initial,rate(),.01f)
+            fun select(target:Float) {
+                repeat(offered.size) { if(abs(rate()-target)<.01f) return; chooseSpeed(rate()) }
+                assertEquals(target,rate(),.01f)
+            }
+            fun measure(target:Float) {
+                select(target)
+                clickTag("play-pause")
+                until("Explicit Play at "+target+" did not start"){playing()}
+                var media=0L
+                var elapsed=0L
+                var observed=0.0
+                // A startup rebuffer isn't a speed measurement. Require an uninterrupted interval.
+                var matched=false
+                for(attempt in 0..2) {
+                    val start=at()
+                    val now=SystemClock.elapsedRealtime()
+                    var uninterrupted=true
+                    repeat(10) { SystemClock.sleep(200);if(!playing()) uninterrupted=false }
+                    media=at()-start
+                    elapsed=SystemClock.elapsedRealtime()-now
+                    observed=media.toDouble()/elapsed.coerceAtLeast(1)
+                    if(uninterrupted && abs(observed-target)<target*.22){matched=true;break}
+                }
+                assertTrue("Decoder clock at "+target+"×: "+media+"ms in "+elapsed+"ms",matched)
+                log("Public clock at "+target+"×: "+media+"ms in "+elapsed+"ms ("+observed+"×)")
+                clickTag("play-pause")
+                until("Pause after clock measurement"){!playing()}
+            }
+            measure(offered.first())
+            measure(offered.first { it>=2f })
+            select(initial)
+        } finally {
+            try { scenario.close() } finally {
+                if(hadMarker) store.savePosition(lesson,priorMarker) else prefs.edit().remove("seconds:$lesson").commit()
+            }
+        }
+    }
 }
