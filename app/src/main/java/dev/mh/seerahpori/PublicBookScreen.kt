@@ -52,7 +52,9 @@ internal fun PublicBookCatalog(close:()->Unit,openPage:(String)->Unit,
             Label(if(selected.isBlank()) tr("বইয়ের তালিকা","Book catalog") else tr("বইয়ের তথ্য","Book details"),
                 23,FontWeight.Bold,modifier=Modifier.weight(1f).padding(start=2.dp))
             IconAction(Glyph.REFRESH,tr("হালনাগাদ","Refresh")) {
-                if(selected.isBlank()) shelfRefresh++ else detailRefresh++
+                // An entry opened from a bundle may have appeared or disappeared from
+                // the public shelf since the last check. Revalidate both layers on refresh.
+                if(selected.isBlank() || entry!=null) shelfRefresh++ else detailRefresh++
             }
         }
         key(shelfRefresh) {

@@ -10,5 +10,5 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PublicBundleBookJourneyDeviceTest {
     @get:Rule val ui=createAndroidComposeRule<ComponentActivity>()
-    @Test fun guestOpensIncludedBookNativelyAndReturnsWithoutLosingPlace() = ui.checkPublicBundleBookJourney()
+    @Test fun guestOpensIncludedBookNativelyAndReturnsWithoutLosingPlace() = ui.checkPublicBundleBookJourney { ui.activity.onBackPressedDispatcher.onBackPressed() }
 }

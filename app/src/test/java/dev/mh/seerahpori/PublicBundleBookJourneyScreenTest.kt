@@ -14,5 +14,5 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PublicBundleBookJourneyScreenTest {
     @get:Rule val ui=createAndroidComposeRule<ComponentActivity>()
-    @Test fun guestOpensIncludedBookNativelyAndReturnsWithoutLosingPlace() = ui.checkPublicBundleBookJourney()
+    @Test fun guestOpensIncludedBookNativelyAndReturnsWithoutLosingPlace() = ui.checkPublicBundleBookJourney { ui.activity.onBackPressedDispatcher.onBackPressed() }
 }

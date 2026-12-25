@@ -81,7 +81,12 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
                                         PublicBookRoutes.detail(url)==url && details.included.any { it.url==url }) {
                                         includedBook=url
                                     }
-                                }) { campaign=true }
+                                }) {
+                                    // Campaign keeps its pre-existing return-to-top behavior;
+                                    // only nested bundle-book navigation restores the reading position.
+                                    detailStates.removeState(selected)
+                                    campaign=true
+                                }
                             }
                         }
                     }
