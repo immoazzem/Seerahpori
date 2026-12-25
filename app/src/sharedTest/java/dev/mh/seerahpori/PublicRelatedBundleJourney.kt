@@ -17,6 +17,7 @@ internal fun ComposeContentTestRule.checkPublicRelatedBundleJourney(systemBack:(
     val listed=AtomicBoolean(true)
     val advertise=AtomicBoolean(true)
     val couponVisible=AtomicBoolean(true)
+    val courseCouponVisible=AtomicBoolean(true)
     val fetches=CopyOnWriteArrayList<String>()
     val rootReads=AtomicInteger()
     val external=CopyOnWriteArrayList<String>()
@@ -32,8 +33,17 @@ internal fun ComposeContentTestRule.checkPublicRelatedBundleJourney(systemBack:(
             },loadPublicCourseDetail={ u ->
                 fetches.add(u)
                 when(u) {
-                    origin -> PublicCourseDetail(u,"Sample history course",false,relatedBundle=if(advertise.get()) target else null,
-                        modules=(1..8).map {PublicModule("Part "+it,"",emptyList())})
+                    origin -> PublicCourseDetails.parse(u,Jsoup.parse("""
+                        <main><h1 class="course-head__title">Sample history course</h1>
+                        <aside class="course-aside"><div class="price-card">
+                        <b class="price-card__final">Course fee today</b><del class="price-card__original">List fee</del>
+                        <p class="price-card__save">Published saving</p><div class="enroll">
+                        <a href="/checkout/provider">Enroll</a><div class="enroll__coupon">
+                        <button type="button" class="coupon__toggle coupon--compact"><svg aria-hidden="true"><path d="M0 0h8"/></svg>কুপন কোড আছে?</button>
+                        </div></div></div></aside></main>""").apply {
+                            if(!courseCouponVisible.get()) select("button.coupon__toggle").remove()
+                        }).copy(relatedBundle=if(advertise.get()) target else null,
+                            modules=(1..8).map { PublicModule("Part "+it,"",emptyList()) })
                     target -> { check(listed.get()); PublicCourseDetails.parse(u,Jsoup.parse("""
                         <main><div class="course-main">
                         <header class="course-head"><h1 class="course-head__title">Bundle contents checked</h1></header>
@@ -69,7 +79,23 @@ internal fun ComposeContentTestRule.checkPublicRelatedBundleJourney(systemBack:(
     t("public-course-search").performTextInput("history")
     t("course-filter-category-112233").performClick(); waitText("Sample history course")
     t("public-course-search").performTextInput("Sample")
-    onNodeWithText("View details").performClick(); follow()
+    onNodeWithText("View details").performClick(); waitTag("public-course-detail")
+    t("public-course-detail").performScrollToNode(hasText("Course fee today"))
+    onNodeWithText("Course fee today").assertIsDisplayed()
+    t("public-course-detail").performScrollToNode(hasTestTag("course-coupon-notice"))
+    t("course-coupon-notice").assertIsDisplayed()
+    t("bundle-coupon-notice").assertDoesNotExist()
+    runOnIdle { assertTrue(external.isEmpty()) }
+    t("public-course-detail").performScrollToNode(hasTestTag("coupon-official-course"))
+    t("coupon-official-course").performClick()
+    runOnIdle { assertEquals(listOf(origin),external.toList()); external.clear() }
+    courseCouponVisible.set(false); onNodeWithContentDescription("Refresh").performClick()
+    waitText("Sample history course")
+    t("public-course-detail").performScrollToNode(hasText("Open official page ↗"))
+    onNodeWithText("Open official page ↗").assertIsDisplayed()
+    t("course-coupon-notice").assertDoesNotExist(); t("coupon-official-course").assertDoesNotExist()
+    runOnIdle { assertTrue(external.isEmpty()) }
+    follow()
     waitText("Bundle contents checked")
     for(line in listOf("About this collection","A publisher's note about the collection.",
             "A second paragraph, without extra terms.","Inside this collection","A course and companion reading.")) {

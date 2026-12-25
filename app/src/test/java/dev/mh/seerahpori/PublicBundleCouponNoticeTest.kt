@@ -33,7 +33,25 @@ class PublicBundleCouponNoticeTest {
             card(holder("<input name='coupon'>")),card(holder(button.replace("কুপন কোড আছে?","Not available"))))) {
             assertFalse(markup,data(markup).hasPublishedCouponEntry)
         }
-        assertFalse(data(card(row),Site.CATALOG+"/ordinary").hasPublishedCouponEntry)
+        // The ordinary-course case shares this exact published structure; its contract is tested below.
+    }
+
+    @Test fun ordinaryCourseRecognisesOnlyItsVisiblePriceCardAndKeepsThePublishedAmounts() {
+        val course=Site.CATALOG+"/sample-course"
+        val row=holder(button)
+        val yes=data(card(row),course)
+        val no=data(card(""),course)
+        assertTrue("The published ordinary-course price card advertises code entry",yes.hasPublishedCouponEntry)
+        assertFalse(yes.bundle)
+        assertEquals(no.copy(hasPublishedCouponEntry=true),yes)
+        assertEquals("৳৫০০",yes.price); assertEquals("৳৪,৫০০",yes.original)
+        assertEquals("প্রকাশিত সাশ্রয়",yes.savings)
+        for(markup in listOf(card("")+row,card(holder(button+button)),card(row)+card(row),
+                card("<form>"+row+"</form>"),card(holder(button.replace("type=\"button\"","type=\"submit\""))),
+                card(holder(button.replace("<button ","<button aria-disabled='true' "))),
+                "<section hidden>"+card(row)+"</section>", card(holder(button.replace("কুপন কোড আছে?","Not offered"))))) {
+            assertFalse(data(markup,course).hasPublishedCouponEntry)
+        }
     }
 
     @Test fun disabledHiddenInertAndChangedCopyNeverPresentAnOffer() {
