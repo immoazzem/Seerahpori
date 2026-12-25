@@ -45,7 +45,10 @@ internal fun ComposeContentTestRule.checkPublicRelatedBundleJourney(systemBack:(
                         <p class="course-block__text">A course and companion reading.</p>
                         <a class="bundle-course__link" href="/lp/quran-shikhi"><span class="bundle-course__title">Campaign terms</span></a>
                         </section></div>
-                        <aside class="price-card"><b class="price-card__final">Distinct bundle price</b></aside></main>""")) }
+                        <aside class="course-aside"><div class="price-card"><b class="price-card__final">Distinct bundle price</b>
+                          <div class="enroll"><a href="/not-a-native-destination">Enrollment</a><div class="enroll__coupon">
+                          <button type="button" class="coupon__toggle coupon--compact">কুপন কোড আছে?</button></div></div>
+                        </div></aside></main>""")) }
                     else -> error("Unexpected detail")
                 }
             })
@@ -74,6 +77,13 @@ internal fun ComposeContentTestRule.checkPublicRelatedBundleJourney(systemBack:(
     }
     t("public-course-detail").performScrollToNode(hasText("Distinct bundle price"))
     onNodeWithText("Distinct bundle price").assertIsDisplayed()
+    // Read-only: no speculative price, code input or navigation merely from viewing the notice.
+    t("public-course-detail").performScrollToNode(hasTestTag("bundle-coupon-notice"))
+    t("bundle-coupon-notice").assertIsDisplayed()
+    runOnIdle { assertTrue(external.isEmpty()) }
+    t("public-course-detail").performScrollToNode(hasTestTag("coupon-official-bundle"))
+    t("coupon-official-bundle").performClick()
+    runOnIdle { assertEquals(listOf(target),external.toList()); external.clear() }
     t("public-course-detail").performScrollToNode(hasTestTag("view-campaign"))
     t("view-campaign").assertIsDisplayed()
     runOnIdle { assertTrue(rootReads.get()>=2); assertEquals(1,fetches.count{it==target}); assertTrue(external.isEmpty()); systemBack() }
