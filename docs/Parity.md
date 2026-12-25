@@ -160,3 +160,7 @@ The native Home now opens four exact public routes: workshops, gifts, and schola
 | SVC-10 | Links, referrals, balance and payouts | Planned | Verify referral attribution, balances and payout states with an eligible test account. |
 | SVC-11 | One-to-one session availability | Partial | Native observed explicit-empty availability, explanation, guidance and native course navigation. Active slots, time zones and booking remain unverified. [QA](Native-Student-Services-QA.md). |
 | SVC-12 | Choose a slot, book and join | Planned | Verify slot conflicts, confirmation, cancellation and joining without double booking. |
+
+## Public bundle → included book (QA)
+
+Quran bundle cards can now lead to a current public offer inside the native app. Back restores the bundle and course search. This is discovery, not ownership or a verified acquisition. No task is promoted; see [bundle book navigation QA](Native-Bundle-Books-QA.md).

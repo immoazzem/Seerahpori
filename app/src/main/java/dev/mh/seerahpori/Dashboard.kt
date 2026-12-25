@@ -55,7 +55,8 @@ internal fun LoadError(login:Boolean, retry:()->Unit) {
 }
 
 @Composable
-internal fun <T:Any> Online(url:String, login:()->Unit, load:(String)->T, content:@Composable (T)->Unit) {
+internal fun <T:Any> Online(url:String, login:()->Unit, load:(String)->T,
+    errorAction:(@Composable ()->Unit)?=null, content:@Composable (T)->Unit) {
     var refresh by remember(url) { mutableIntStateOf(0) }
     key(url,refresh) {
         var result by remember { mutableStateOf<Result<T>?>(null) }
@@ -69,6 +70,7 @@ internal fun <T:Any> Online(url:String, login:()->Unit, load:(String)->T, conten
             else -> {
                 val expired=current.exceptionOrNull() is SignInNeeded
                 LoadError(expired) { if(expired) login() else refresh++ }
+                errorAction?.invoke()
             }
         }
     }

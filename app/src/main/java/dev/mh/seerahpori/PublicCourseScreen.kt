@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -34,16 +35,25 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
     var refresh by remember { mutableIntStateOf(0) }
     var selected by rememberSaveable { mutableStateOf("") }
     var detailRefresh by remember { mutableIntStateOf(0) }
+    val detailStates=rememberSaveableStateHolder()
+    var includedBook by rememberSaveable { mutableStateOf("") }
     var campaign by rememberSaveable { mutableStateOf(false) }
     val up:()->Unit={
         when {
+            includedBook.isNotEmpty() -> includedBook=""
             campaign -> campaign=false
-            selected.isNotEmpty() -> selected=""
+            selected.isNotEmpty() -> { detailStates.removeState(selected); selected="" }
             catalogUrl!=Site.CATALOG -> { catalogUrl=Site.CATALOG; categoryQuery="" }
             else -> close()
         }
     }
     BackHandler(campaign || selected.isNotEmpty() || catalogUrl!=Site.CATALOG,onBack=up)
+    if(selected==PublicCampaign.BUNDLE && includedBook.isNotEmpty() && PublicBookRoutes.detail(includedBook)==includedBook) {
+        // The initiating bundle supplied this URL. The book catalog independently checks
+        // live shelf membership before requesting any detail (including after restoration).
+        key(includedBook) { PublicBookCatalog(up,openPage,loadBookList,loadBookDetail,includedBook) }
+        return
+    }
     if(campaign && selected==PublicCampaign.BUNDLE) {
         PublicCampaignPage(up,openPage,loadCampaign)
         return
@@ -65,7 +75,14 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
                         }
                     } else key(selected,detailRefresh) {
                         Online(selected,{},loadDetail) { details ->
-                            if(details.url==selected) PublicCourseDetailsPage(details,openPage) { campaign=true }
+                            if(details.url==selected) detailStates.SaveableStateProvider(selected) {
+                                PublicCourseDetailsPage(details,openPage,{ url ->
+                                    if(details.bundle && details.url==PublicCampaign.BUNDLE &&
+                                        PublicBookRoutes.detail(url)==url && details.included.any { it.url==url }) {
+                                        includedBook=url
+                                    }
+                                }) { campaign=true }
+                            }
                         }
                     }
                 } else {
@@ -127,7 +144,8 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
 }
 
 @Composable
-internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->Unit,openCampaign:()->Unit) {
+internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->Unit,
+    openBook:(String)->Unit,openCampaign:()->Unit) {
     LazyColumn(Modifier.fillMaxSize().testTag("public-course-detail"),
         contentPadding=PaddingValues(18.dp,8.dp,18.dp,24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item {
@@ -185,6 +203,11 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
                     if(entry.url==PublicCampaign.URL && info.url==PublicCampaign.BUNDLE) {
                         TextButton(onClick=openCampaign,modifier=Modifier.testTag("view-campaign")) {
                             Label(tr("ক্যাম্পেইনের শর্ত দেখুন","View campaign terms"),14,color=Pine)
+                        }
+                    } else if(info.bundle && info.url==PublicCampaign.BUNDLE && entry.url!=null &&
+                        PublicBookRoutes.detail(entry.url)==entry.url) {
+                        TextButton(onClick={openBook(entry.url)},modifier=Modifier.testTag("included-item:"+entry.url)) {
+                            Label(tr("বইয়ের তথ্য দেখুন","View book details"),14,color=Pine)
                         }
                     } else if(entry.url!=null) TextButton(modifier=Modifier.testTag("included-item:"+entry.url),onClick={
                         if(PublicCourseRoutes.detail(entry.url)==entry.url || PublicBookRoutes.detail(entry.url)==entry.url)

@@ -23,21 +23,28 @@ private val catalogSpacing=Arrangement.spacedBy(12.dp)
 @Composable
 internal fun PublicBookCatalog(close:()->Unit,openPage:(String)->Unit,
     loadList:(String)->List<PublicBook> = {PublicBooks.list(PublicBooks.fetch(it))},
-    loadDetail:(String)->PublicBookDetail = {PublicBooks.detail(it,PublicBooks.fetch(it))}) {
+    loadDetail:(String)->PublicBookDetail = {PublicBooks.detail(it,PublicBooks.fetch(it))},
+    fromBundle:String?=null) {
     var query by rememberSaveable { mutableStateOf("") }
-    var trail by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    val entry=fromBundle?.takeIf { PublicBookRoutes.detail(it)==it }
+    var trail by rememberSaveable(entry) { mutableStateOf(ArrayList(listOfNotNull(entry))) }
     val selected=trail.lastOrNull().orEmpty()
     val states=rememberSaveableStateHolder()
     val pageKey="detail:${trail.size}:$selected"
     var shelfRefresh by remember { mutableIntStateOf(0) }
     var detailRefresh by remember { mutableIntStateOf(0) }
     val up:()->Unit={
-        if(trail.isEmpty()) close() else {
+        if(trail.isEmpty() || (entry!=null && trail.size==1)) close() else {
             states.removeState(pageKey)
             trail=ArrayList(trail.dropLast(1))
             detailRefresh=0
         }
     }
+    val fallback:(@Composable ()->Unit)?=if(entry!=null && PublicBookRoutes.detail(selected)==selected) {
+        { TextButton(onClick={openPage(selected)},modifier=Modifier.testTag("bundle-official-fallback")) {
+            Label(tr("অফিসিয়াল বইয়ের পাতা খুলুন ↗","Open official book page ↗"),14,color=Pine)
+        } }
+    } else null
     BackHandler(selected.isNotEmpty(),onBack=up)
     Column(Modifier.fillMaxSize().testTag("public-book-catalog")) {
         Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -49,17 +56,18 @@ internal fun PublicBookCatalog(close:()->Unit,openPage:(String)->Unit,
             }
         }
         key(shelfRefresh) {
-            Online(Site.BOOKS,{},loadList) { books ->
+            Online(Site.BOOKS,{},loadList,errorAction=fallback) { books ->
                 if(selected.isBlank()) {
                     states.SaveableStateProvider("catalog") {
                         PublicBookList(books,query,{query=it}) { trail=arrayListOf(it); detailRefresh=0 }
                     }
                 } else if(books.none{it.url==selected}) {
                     SummaryCard(tr("বইটি আর তালিকায় নেই","This book is no longer listed")) {
+                        fallback?.invoke()
                         Action(tr("ফিরুন","Back"),onClick=up)
                     }
                 } else key(selected,detailRefresh) {
-                    Online(selected,{},loadDetail) { book ->
+                    Online(selected,{},loadDetail,errorAction=fallback) { book ->
                         if(book.url==selected) states.SaveableStateProvider(pageKey) {
                             PublicBookDetails(book,listed={target->books.any { it.url==target }},openRelated={target->
                                 if(PublicBookRoutes.detail(target)==target && book.related?.books?.any { it.url==target }==true &&
