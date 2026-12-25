@@ -257,8 +257,17 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
                 }
             }
         }
+        if(info.bundleIntros.isNotEmpty()) {
+            item { Label(tr("প্রকাশকের বর্ণনা","From the publisher"),18,FontWeight.Bold) }
+            items(info.bundleIntros) { intro ->
+                SummaryCard(intro.title) {
+                    intro.paragraphs.forEach { paragraph -> SelectionContainer { Label(paragraph,15) } }
+                }
+            }
+        }
         if(info.included.isNotEmpty()) {
-            item { Label(tr("বান্ডেলে যা আছে","Included in bundle"),18,FontWeight.Bold) }
+            if(info.bundleIntros.none { it.introducesItems })
+                item { Label(tr("বান্ডেলে যা আছে","Included in bundle"),18,FontWeight.Bold) }
             items(info.included) { entry ->
                 SummaryCard(entry.title) {
                     if(entry.meta.isNotBlank()) Label(entry.meta,13,color=Muted)

@@ -15,7 +15,26 @@ class PublicBundleBookLiveDeviceTest {
         val advertised=page.select("main a.bundle-book[href]").mapNotNull {
             PublicBookRoutes.detail(it.attr("href"))
         }.distinct()
-        val observed=PublicCourseDetails.parse(url,page).included.mapNotNull { PublicBookRoutes.detail(it.url) }.distinct()
+        val detail=PublicCourseDetails.parse(url,page)
+        // Independently read the two source-labelled sections only; list rows and price cards are not prose.
+        val expected=page.select("main .course-main > section.course-block").mapNotNull { section ->
+            val key=section.attr("aria-labelledby")
+            if(key !in setOf("about-heading","includes-heading")) return@mapNotNull null
+            val title=page.select("main .course-main > section[aria-labelledby=$key] > h2.course-block__title#$key")
+                .singleOrNull()?.text()
+                ?: return@mapNotNull null
+            val paragraphs=page.select("main .course-main > section[aria-labelledby=$key] > p.course-block__text")
+                .map { it.text() }.filter(String::isNotBlank)
+            if(title.isBlank() || paragraphs.isEmpty()) null else PublicBundleIntro(title,paragraphs,key=="includes-heading")
+        }
+        assertEquals("Two independently named public bundle sections expected on this QA sample",2,expected.size)
+        assertEquals(setOf(false,true),expected.map{it.introducesItems}.toSet())
+        assertEquals(expected,detail.bundleIntros)
+        assertEquals(page.selectFirst("main .price-card .price-card__final")?.text().orEmpty(),detail.price)
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendStatus(2,android.os.Bundle().apply {
+            putString("stream","Native bundle reading: ${expected.size} named sections, ${expected.sumOf{it.paragraphs.size}} published paragraphs, current price read separately.\n")
+        })
+        val observed=detail.included.mapNotNull { PublicBookRoutes.detail(it.url) }.distinct()
         assertTrue(advertised.isNotEmpty()); assertEquals(advertised,observed)
         val books=PublicBooks.list(PublicBooks.fetch(Site.BOOKS))
         val listed=advertised.filter { target -> books.any { it.url==target } }

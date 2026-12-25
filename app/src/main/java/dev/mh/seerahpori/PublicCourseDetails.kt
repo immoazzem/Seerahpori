@@ -9,8 +9,9 @@ data class PointSection(val title:String,val items:List<String>)
 data class PublicLesson(val title:String,val number:String,val free:Boolean,val preview:String?)
 data class PublicModule(val title:String,val meta:String,val lessons:List<PublicLesson>)
 data class BundleEntry(val title:String,val price:String,val meta:String,val url:String?)
+data class PublicBundleIntro(val title:String,val paragraphs:List<String>,val introducesItems:Boolean)
 data class PublicInstructor(val name:String,val designation:String="",val biography:List<String> = emptyList())
-data class PublicCourseDetail(val url:String,val title:String,val bundle:Boolean,val category:String="",val overview:List<String> = emptyList(),val instructors:List<PublicInstructor> = emptyList(),val stats:List<String> = emptyList(),val points:List<PointSection> = emptyList(),val modules:List<PublicModule> = emptyList(),val included:List<BundleEntry> = emptyList(),val faq:List<PublicFaq> = emptyList(),val price:String="",val original:String="",val savings:String="",val bonus:List<String> = emptyList(),val relatedBundle:String?=null)
+data class PublicCourseDetail(val url:String,val title:String,val bundle:Boolean,val category:String="",val overview:List<String> = emptyList(),val instructors:List<PublicInstructor> = emptyList(),val stats:List<String> = emptyList(),val points:List<PointSection> = emptyList(),val modules:List<PublicModule> = emptyList(),val included:List<BundleEntry> = emptyList(),val faq:List<PublicFaq> = emptyList(),val price:String="",val original:String="",val savings:String="",val bonus:List<String> = emptyList(),val relatedBundle:String?=null,val bundleIntros:List<PublicBundleIntro> = emptyList())
 data class PublicHelpInfo(val faq:List<PublicFaq>,val phone:String,val address:String, val support:List<PublicSupportAction> = emptyList())
 
 private fun Element.readText(css:String,limit:Int=240)=selectFirst(css)?.text()?.trim()?.take(limit).orEmpty()
@@ -53,7 +54,7 @@ object PublicCourseDetails {
             node.attr("aria-hidden").equals("true",ignoreCase=true)
         if(hidden(element) || element.parents().any(::hidden)) return ""
         val clean=element.clone()
-        clean.select("script,style,template,noscript,[hidden],[inert],[aria-hidden=true]").remove()
+        clean.select("script,style,template,noscript,form,button,input,select,textarea,iframe,svg,[hidden],[inert],[aria-hidden=true]").remove()
         return clean.text().trim()
     }
 
@@ -73,6 +74,32 @@ object PublicCourseDetails {
                 PublicInstructor(name,field("instructor__designation").firstOrNull().orEmpty(),field("instructor__bio"))
             }.toList()
         return overview to instructors
+    }
+
+    /** Named bundle introductions only. Nested item lists, price arithmetic and campaign copy
+     * do not belong to these paragraphs. An ambiguous section never replaces a missing one. */
+    private fun bundleReadings(main:Element):List<PublicBundleIntro> {
+        val body=main.selectFirst(".course-main") ?: return emptyList()
+        val sections=body.children().mapNotNull { block ->
+            if(block.tagName()!="section" || !block.hasClass("course-block")) return@mapNotNull null
+            val label=block.attr("aria-labelledby")
+            val includes=when(label) {
+                "about-heading" -> false
+                "includes-heading" -> true
+                else -> return@mapNotNull null
+            }
+            val children=block.children()
+            val heading=children.singleOrNull {
+                it.tagName()=="h2" && it.hasClass("course-block__title") && it.id()==label
+            } ?: return@mapNotNull null
+            val title=visibleText(heading)
+            val paragraphs=children.dropWhile { it!==heading }.drop(1)
+                .filter { it.tagName()=="p" && it.hasClass("course-block__text") }
+                .map(::visibleText).filter(String::isNotBlank)
+            if(title.isBlank() || paragraphs.isEmpty()) null else PublicBundleIntro(title,paragraphs,includes)
+        }
+        val counts=sections.groupingBy { it.introducesItems }.eachCount()
+        return sections.filter { counts[it.introducesItems]==1 }
     }
 
     fun parse(url:String,doc:Document):PublicCourseDetail {
@@ -116,7 +143,8 @@ object PublicCourseDetails {
             overview,instructors,main.readTexts(".curriculum-stats li",120),
             points,modules,included,main.readFaq("details.faq__item",".faq__question",".faq__answer"),
             card?.readText(".price-card__final",80).orEmpty(),card?.readText(".price-card__original",80).orEmpty(),
-            card?.readText(".price-card__save",160).orEmpty(),card?.readTexts(".price-card__features li").orEmpty(),related)
+            card?.readText(".price-card__save",160).orEmpty(),card?.readTexts(".price-card__features li").orEmpty(),related,
+            bundleIntros=if(bundle) bundleReadings(main) else emptyList())
     }
 }
 
