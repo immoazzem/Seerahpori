@@ -305,6 +305,10 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
                 val canonical=PublicCourseRoutes.detail(info.url)==info.url
                 val bundlePage=info.bundle && info.url.startsWith(Site.ROOT+"/bundles/")
                 val coursePage=!info.bundle && info.url.startsWith(Site.CATALOG+"/")
+                if(canonical && coursePage) info.paymentNotice?.let { copy ->
+                    Label(tr("পেমেন্ট নিয়ে প্রকাশকের তথ্য","Payment information from the publisher"),13,FontWeight.Medium,Muted)
+                    Label(copy,14,modifier=Modifier.testTag("course-payment-notice"))
+                }
                 val coupon=canonical && info.hasPublishedCouponEntry && (bundlePage || coursePage)
                 if(coupon) {
                     val notice=if(bundlePage) tr("অফিসিয়াল বান্ডেল পাতায় কুপন কোড দেওয়ার অপশন আছে। এই অ্যাপে কোড যাচাই হয় না।",
