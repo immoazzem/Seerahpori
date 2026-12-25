@@ -129,9 +129,9 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                   loadPublicPractice:(String)->PracticeInfo={ PublicServices.practice(PublicServices.fetch(it)) },
                   loadPublicBookList:(String)->List<PublicBook> = {PublicBooks.list(PublicBooks.fetch(it))},
                   loadPublicBookDetail:(String)->PublicBookDetail = {PublicBooks.detail(it,PublicBooks.fetch(it))},
-                  loadLearning: () -> LearningGuide = PublicLearning::fetch,
                   loadPublicCourseList:(String)->PublicCourseIndex = PublicCourseCategories::load,
-                  loadPublicCourseDetail:(String)->PublicCourseDetail = {PublicCourseDetails.parse(it,PublicCourseDetails.fetch(it))}) {
+                  loadPublicCourseDetail:(String)->PublicCourseDetail = {PublicCourseDetails.parse(it,PublicCourseDetails.fetch(it))},
+                  loadLearning: () -> LearningGuide = PublicLearning::fetch) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var detail by rememberSaveable { mutableIntStateOf(-1) }
     var edit by remember { mutableStateOf<Page?>(null) }
