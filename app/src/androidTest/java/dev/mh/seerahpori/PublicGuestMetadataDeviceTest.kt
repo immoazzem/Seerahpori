@@ -44,6 +44,7 @@ class PublicGuestMetadataDeviceTest {
         fun currentlyPaid(price:String)=price.startsWith("৳") &&
             price.drop(1).any { it in '1'..'9' || it in '১'..'৯' }
         val observedSections=mutableSetOf<String>()
+        var relatedDestination:Pair<String,String>?=null
         listOf("paid book metadata" to ::currentlyPaid, "free book metadata" to ::currentlyFree).forEach { (label,kind) ->
             phase(label) {
                 // Choose only a currently advertised product. Prices and catalog membership are live.
@@ -70,11 +71,29 @@ class PublicGuestMetadataDeviceTest {
                     check(detail.sections.first { it.id=="specs-heading" }.facts==specs)
                     observedSections.add("specs")
                 }
+                val liveShelf=doc.select("main > section.more-books[aria-labelledby=more-books-heading]").singleOrNull()
+                val sourceLinks=liveShelf?.select("div.container > ul.more-books__shelf > li.more-books__item > a.more-books__link").orEmpty()
+                    .mapNotNull { link ->
+                        val to=PublicBookRoutes.detail(link.attr("href"))
+                        val name=link.selectFirst(".more-books__name")?.text().orEmpty()
+                        if(to==null || to==book.url || name.isEmpty()) null else to to name
+                    }.distinctBy { it.first }
+                check(detail.related?.books.orEmpty().map { it.url to it.title }==sourceLinks)
+                if(sourceLinks.isNotEmpty()) {
+                    check(detail.related?.heading==liveShelf?.selectFirst("h2#more-books-heading")?.text())
+                    if(relatedDestination==null) relatedDestination=sourceLinks.firstOrNull { (url,_) -> books.any { it.url==url } }
+                }
                 check(detail.url==book.url && detail.title.isNotBlank() && detail.formats.isNotEmpty())
                 check(detail.prices.any { it.price.isNotBlank() })
                 // The list and detail can legitimately advertise different format-specific prices.
                 // Neither is an entitlement check or a transaction quote.
             }
+        }
+
+        phase("published related book destination") {
+            val (url,title)=checkNotNull(relatedDestination)
+            val target=PublicBooks.detail(url,PublicBooks.fetch(url))
+            check(target.url==url && target.title==title)
         }
 
         phase("published book detail sections") { check(observedSections==setOf("about","specs")) }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,10 +25,19 @@ internal fun PublicBookCatalog(close:()->Unit,openPage:(String)->Unit,
     loadList:(String)->List<PublicBook> = {PublicBooks.list(PublicBooks.fetch(it))},
     loadDetail:(String)->PublicBookDetail = {PublicBooks.detail(it,PublicBooks.fetch(it))}) {
     var query by rememberSaveable { mutableStateOf("") }
-    var selected by rememberSaveable { mutableStateOf("") }
+    var trail by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    val selected=trail.lastOrNull().orEmpty()
+    val states=rememberSaveableStateHolder()
+    val pageKey="detail:${trail.size}:$selected"
     var shelfRefresh by remember { mutableIntStateOf(0) }
     var detailRefresh by remember { mutableIntStateOf(0) }
-    val up:()->Unit={if(selected.isNotEmpty()) selected="" else close()}
+    val up:()->Unit={
+        if(trail.isEmpty()) close() else {
+            states.removeState(pageKey)
+            trail=ArrayList(trail.dropLast(1))
+            detailRefresh=0
+        }
+    }
     BackHandler(selected.isNotEmpty(),onBack=up)
     Column(Modifier.fillMaxSize().testTag("public-book-catalog")) {
         Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -41,14 +51,23 @@ internal fun PublicBookCatalog(close:()->Unit,openPage:(String)->Unit,
         key(shelfRefresh) {
             Online(Site.BOOKS,{},loadList) { books ->
                 if(selected.isBlank()) {
-                    PublicBookList(books,query,{query=it}) { selected=it; detailRefresh=0 }
+                    states.SaveableStateProvider("catalog") {
+                        PublicBookList(books,query,{query=it}) { trail=arrayListOf(it); detailRefresh=0 }
+                    }
                 } else if(books.none{it.url==selected}) {
                     SummaryCard(tr("বইটি আর তালিকায় নেই","This book is no longer listed")) {
-                        Action(tr("তালিকায় ফিরুন","Return to catalog"),onClick=up)
+                        Action(tr("ফিরুন","Back"),onClick=up)
                     }
                 } else key(selected,detailRefresh) {
                     Online(selected,{},loadDetail) { book ->
-                        PublicBookDetails(book) { if(PublicBookRoutes.detail(book.url)==book.url) openPage(book.url) }
+                        if(book.url==selected) states.SaveableStateProvider(pageKey) {
+                            PublicBookDetails(book,listed={target->books.any { it.url==target }},openRelated={target->
+                                if(PublicBookRoutes.detail(target)==target && book.related?.books?.any { it.url==target }==true &&
+                                    books.any { it.url==target }) {
+                                    trail=ArrayList(trail+target); detailRefresh=0
+                                }
+                            }) { openPage(selected) }
+                        }
                     }
                 }
             }
@@ -59,8 +78,7 @@ internal fun PublicBookCatalog(close:()->Unit,openPage:(String)->Unit,
 @Composable
 internal fun PublicBookList(books:List<PublicBook>,query:String,filter:(String)->Unit,select:(String)->Unit) {
     val results=PublicBooks.search(books,query)
-    val scroll=rememberLazyListState()
-    LaunchedEffect(query) { scroll.scrollToItem(0) }
+    val scroll=key(query) { rememberLazyListState() }
     LazyColumn(Modifier.fillMaxSize().testTag("public-book-list"),state=scroll,
         contentPadding=catalogInsets,verticalArrangement=catalogSpacing) {
         item {
@@ -96,7 +114,8 @@ internal fun PublicBookList(books:List<PublicBook>,query:String,filter:(String)-
 }
 
 @Composable
-internal fun PublicBookDetails(book:PublicBookDetail,openPage:()->Unit) {
+internal fun PublicBookDetails(book:PublicBookDetail,listed:(String)->Boolean={false},openRelated:((String)->Unit)?=null,
+    openPage:()->Unit) {
     LazyColumn(Modifier.fillMaxSize().testTag("public-book-detail"),
         contentPadding=catalogInsets,verticalArrangement=catalogSpacing) {
         item {
@@ -136,6 +155,25 @@ internal fun PublicBookDetails(book:PublicBookDetail,openPage:()->Unit) {
             itemsIndexed(book.contents) { i,heading ->
                 Label(tr((i+1).bangla(),(i+1).toString())+". "+heading,14,modifier=Modifier.fillMaxWidth()
                     .background(Paper,RoundedCornerShape(12.dp)).padding(12.dp))
+            }
+        }
+        // An owned-shelf offer reuses the editorial view, not the public catalog's verified navigation.
+        val shelf=book.related
+        if(openRelated!=null && shelf!=null) {
+            item(key="related-heading") { Label(shelf.heading,18,FontWeight.Bold) }
+            items(shelf.books,key={"related:"+it.url}) { card ->
+                val available=listed(card.url)
+                Surface(onClick={openRelated(card.url)},enabled=available,modifier=Modifier.fillMaxWidth(),
+                    shape=RoundedCornerShape(16.dp),color=Paper,border=BorderStroke(1.dp,Line)) {
+                    Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        Label(card.title,16,FontWeight.SemiBold)
+                        if(card.author.isNotBlank()) Label(card.author,14,color=Muted)
+                        if(card.price.isNotBlank()) Label(card.price,15,FontWeight.Bold,Pine)
+                        if(card.original.isNotBlank()) Label(tr("আগের মূল্য · ","Previous price · ")+card.original,13,color=Muted)
+                        if(card.discount.isNotBlank()) Label(card.discount,13,color=Pine)
+                        if(!available) Label(tr("বইটি এখন তালিকায় নেই","Not in the current catalog"),13,color=Muted)
+                    }
+                }
             }
         }
     }

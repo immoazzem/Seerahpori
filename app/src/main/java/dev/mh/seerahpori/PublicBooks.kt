@@ -32,14 +32,17 @@ data class PublicBook(val url:String,val title:String,val author:String,val form
 data class BookPrice(val label:String,val price:String,val original:String)
 data class BookFact(val label:String,val value:String)
 data class BookInfoSection(val id:String,val heading:String,val lines:List<String>,val facts:List<BookFact>)
+data class PublicRelatedBook(val url:String,val title:String,val author:String,val price:String,val original:String,val discount:String)
+data class PublicRelatedShelf(val heading:String,val books:List<PublicRelatedBook>)
 data class PublicBookDetail(val url:String,val title:String,val author:String,val publisher:String,
                             val formats:List<String>,val info:List<String>,val prices:List<BookPrice>,
-                            val contents:List<String>,val subtitle:String="",val sections:List<BookInfoSection> = emptyList())
+                            val contents:List<String>,val subtitle:String="",val sections:List<BookInfoSection> = emptyList(),
+                            val related:PublicRelatedShelf?=null)
 
 private fun Element.publicText(css:String,limit:Int=240)=selectFirst(css)?.text()?.trim()?.take(limit).orEmpty()
 private fun Element.publicTexts(css:String)=select(css).map { it.text().trim().take(240) }.filter { it.isNotBlank() }
 
-// Presentation metadata only: never inspect an order form, reader, account panel or related book.
+// Presentation metadata only: never inspect an order form, reader or account panel.
 private val nonEditorial="script, style, svg, button, form, input, select, textarea, [hidden], [aria-hidden=true], template, noscript"
 private fun Element?.editorialText():String {
     val node=this ?: return ""
@@ -76,6 +79,30 @@ private fun publicInfoSections(layout:Element):List<BookInfoSection> {
             }.orEmpty()
         if(rows.isEmpty() && facts.isEmpty()) null else BookInfoSection(id,heading,rows,facts)
     }
+}
+
+/** Only follow explicit, visible native product cards from the official related-books shelf.
+ * Never crawl generic links, checkout buttons, book-reader content or media assets. */
+private fun publicRelatedShelf(ownUrl:String,doc:Document):PublicRelatedShelf? {
+    val shelf=doc.select("main > section.more-books[aria-labelledby=more-books-heading]").singleOrNull()
+        ?.children()?.singleOrNull { it.`is`("div.container") } ?: return null
+    val heading=shelf.children().singleOrNull { it.`is`(".more-books__head") }
+        ?.children()?.singleOrNull { it.`is`("h2.more-books__title#more-books-heading") }.editorialText()
+    if(heading.isEmpty()) return null
+    val list=shelf.children().singleOrNull { it.`is`("ul.more-books__shelf") } ?: return null
+    val cards=list.children().filter { it.`is`("li.more-books__item") }.mapNotNull { row ->
+        val link=row.children().singleOrNull { it.`is`("a.more-books__link[href]") } ?: return@mapNotNull null
+        val url=PublicBookRoutes.detail(link.attr("href")) ?: return@mapNotNull null
+        if(url==ownUrl) return@mapNotNull null
+        fun child(css:String)=link.children().singleOrNull { it.`is`(css) }
+        val title=child(".more-books__name").editorialText()
+        if(title.isEmpty()) return@mapNotNull null
+        val price=child(".more-books__price")?.takeIf { it.editorialText().isNotEmpty() }
+        PublicRelatedBook(url,title,child(".more-books__author").editorialText(),
+            price?.ownText().orEmpty(),price?.children()?.singleOrNull { it.normalName()=="del" }.editorialText(),
+            child(".more-books__stand")?.children()?.singleOrNull { it.`is`(".more-books__off") }.editorialText())
+    }.distinctBy { it.url }
+    return if(cards.isEmpty()) null else PublicRelatedShelf(heading,cards)
 }
 
 object PublicBooks {
@@ -122,7 +149,7 @@ object PublicBooks {
         return PublicBookDetail(url,title,names.getOrElse(0){""},names.getOrElse(1){""},
             top.publicTexts(".book-format").distinct(),top.publicTexts(".book-meta li"),offers,
             layout.publicTexts("section.book-section .book-toc__name"),
-            top.select(".book-top__info > p.book-top__subtitle").singleOrNull().editorialText(),publicInfoSections(layout))
+            top.select(".book-top__info > p.book-top__subtitle").singleOrNull().editorialText(),publicInfoSections(layout),publicRelatedShelf(url,doc))
     }
 
     private fun searchKey(value:String)=Normalizer.normalize(value,Normalizer.Form.NFC)
