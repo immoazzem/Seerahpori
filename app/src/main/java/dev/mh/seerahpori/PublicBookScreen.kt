@@ -69,7 +69,7 @@ internal fun PublicBookList(books:List<PublicBook>,query:String,filter:(String)-
                 13,color=Muted)
             OutlinedTextField(query,{filter(it.take(100))},singleLine=true,shape=RoundedCornerShape(16.dp),
                 modifier=Modifier.fillMaxWidth().testTag("public-book-search"),
-                placeholder={Label(tr("বই বা লেখক খুঁজুন","Search title or author"),14,color=Muted)})
+                placeholder={Label(tr("নাম, উপশিরোনাম বা লেখক খুঁজুন","Search title, subtitle or author"),14,color=Muted)})
             Label(tr(results.size.bangla()+"টি বই",results.size.toString()+" books"),14,color=Muted)
         }
         if(results.isEmpty()) item { SummaryCard(tr("বইটি পাওয়া যায়নি","No matching books")) }
@@ -81,6 +81,7 @@ internal fun PublicBookList(books:List<PublicBook>,query:String,filter:(String)-
                         contentAlignment=Alignment.Center) { Mark(Glyph.BOOK,Gold,25) }
                     Column(Modifier.weight(1f).padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                         Label(book.title,16,FontWeight.SemiBold)
+                        if(book.subtitle.isNotBlank()) Label(book.subtitle,14,color=Muted)
                         if(book.author.isNotBlank()) Label(book.author,13,color=Muted)
                         if(book.formats.isNotEmpty()) Label(book.formats.joinToString(" · "),12,color=Pine)
                         if(book.price.isNotBlank()) Label(book.price,16,FontWeight.Bold,Pine)
@@ -100,6 +101,7 @@ internal fun PublicBookDetails(book:PublicBookDetail,openPage:()->Unit) {
         contentPadding=catalogInsets,verticalArrangement=catalogSpacing) {
         item {
             SummaryCard(book.title) {
+                if(book.subtitle.isNotBlank()) Label(book.subtitle,16,color=Pine)
                 if(book.author.isNotBlank()) Label(tr("লেখক · ","Author · ")+book.author,14)
                 if(book.publisher.isNotBlank()) Label(tr("প্রকাশনী · ","Publisher · ")+book.publisher,14)
                 if(book.formats.isNotEmpty()) Label(book.formats.joinToString(" · "),14,color=Pine)
@@ -116,6 +118,17 @@ internal fun PublicBookDetails(book:PublicBookDetail,openPage:()->Unit) {
             SummaryCard(tr("অফিসিয়াল বইয়ের পাতা","Official book page"),
                 tr("চূড়ান্ত মূল্য, প্রবেশাধিকার ও নেওয়ার নিয়ম সাইটে যাচাই করুন।","Confirm current prices, ownership and availability on the official site.")) {
                 Action(tr("ওয়েবসাইটে বিস্তারিত দেখুন ↗","Open official book page ↗"),Modifier.fillMaxWidth(),onClick=openPage)
+            }
+        }
+        items(book.sections,key={ "book-section-"+it.id }) { section ->
+            SummaryCard(section.heading) {
+                section.lines.forEach { line -> Label(line,14) }
+                section.facts.forEach { fact ->
+                    Column(Modifier.fillMaxWidth().padding(vertical=3.dp)) {
+                        Label(fact.label,13,FontWeight.SemiBold,Pine)
+                        Label(fact.value,15)
+                    }
+                }
             }
         }
         if(book.contents.isNotEmpty()) {

@@ -28,14 +28,55 @@ object PublicBookRoutes {
 }
 
 data class PublicBook(val url:String,val title:String,val author:String,val formats:List<String>,
-                      val price:String,val original:String,val discount:String)
+                      val price:String,val original:String,val discount:String,val subtitle:String="")
 data class BookPrice(val label:String,val price:String,val original:String)
+data class BookFact(val label:String,val value:String)
+data class BookInfoSection(val id:String,val heading:String,val lines:List<String>,val facts:List<BookFact>)
 data class PublicBookDetail(val url:String,val title:String,val author:String,val publisher:String,
                             val formats:List<String>,val info:List<String>,val prices:List<BookPrice>,
-                            val contents:List<String>)
+                            val contents:List<String>,val subtitle:String="",val sections:List<BookInfoSection> = emptyList())
 
 private fun Element.publicText(css:String,limit:Int=240)=selectFirst(css)?.text()?.trim()?.take(limit).orEmpty()
 private fun Element.publicTexts(css:String)=select(css).map { it.text().trim().take(240) }.filter { it.isNotBlank() }
+
+// Presentation metadata only: never inspect an order form, reader, account panel or related book.
+private val nonEditorial="script, style, svg, button, form, input, select, textarea, [hidden], [aria-hidden=true], template, noscript"
+private fun Element?.editorialText():String {
+    val node=this ?: return ""
+    if(node.`is`(nonEditorial) || node.parents().any { it.`is`(nonEditorial) }) return ""
+    val copy=node.clone()
+    copy.select(nonEditorial).remove()
+    return copy.text().trim()
+}
+
+private fun publicInfoSections(layout:Element):List<BookInfoSection> {
+    val body=layout.select(".book-layout__body").singleOrNull() ?: return emptyList()
+    val eligible=body.children().filter { it.`is`("section.book-section[aria-labelledby]") }
+    val known=setOf("about-heading","highlights-heading","author-heading","specs-heading")
+    return eligible.mapNotNull { section ->
+        val id=section.attr("aria-labelledby")
+        if(id !in known || eligible.count { it.attr("aria-labelledby")==id }!=1) return@mapNotNull null
+        val heading=section.children().singleOrNull { it.`is`("h2.book-section__title") && it.id()==id }.editorialText()
+        if(heading.isBlank()) return@mapNotNull null
+        val rows=when(id) {
+            "about-heading" -> section.children().filter { it.`is`("p.book-section__text") }
+            "highlights-heading" -> section.children().singleOrNull { it.`is`("ul.book-highlights") }
+                ?.children()?.filter { it.normalName()=="li" }.orEmpty()
+            "author-heading" -> section.children().singleOrNull { it.`is`(".book-author") }
+                ?.children()?.singleOrNull { it.`is`(".book-author__text") }
+                ?.children()?.filter { it.`is`("p.book-author__name, p.book-section__text") }.orEmpty()
+            else -> emptyList()
+        }.map { it.editorialText() }.filter(String::isNotBlank)
+        val facts=if(id!="specs-heading") emptyList() else
+            section.children().singleOrNull { it.`is`("dl.book-specs") }?.children()?.mapNotNull { row ->
+                if(row.normalName()!="div") return@mapNotNull null
+                val label=row.children().singleOrNull { it.normalName()=="dt" }.editorialText()
+                val value=row.children().singleOrNull { it.normalName()=="dd" }.editorialText()
+                if(label.isEmpty() || value.isEmpty()) null else BookFact(label,value)
+            }.orEmpty()
+        if(rows.isEmpty() && facts.isEmpty()) null else BookInfoSection(id,heading,rows,facts)
+    }
+}
 
 object PublicBooks {
     /** One new anonymous request, no CookieManager/session, mutations, redirect or resource fetch. */
@@ -57,7 +98,7 @@ object PublicBooks {
             PublicBook(url,title,card.publicText(".book-card__author"),
                 card.publicTexts(".book-card__formats .book-format").distinct(),
                 card.publicText(".book-card__final",80),card.publicText(".book-card__original",80),
-                card.publicText(".book-card__off",80))
+                card.publicText(".book-card__off",80),card.select(".book-card__subtitle").singleOrNull().editorialText())
         }.distinctBy { it.url }
         // There is no verified empty-catalog marker. Unexpected pages are load errors.
         check(books.isNotEmpty())
@@ -80,7 +121,8 @@ object PublicBooks {
         }
         return PublicBookDetail(url,title,names.getOrElse(0){""},names.getOrElse(1){""},
             top.publicTexts(".book-format").distinct(),top.publicTexts(".book-meta li"),offers,
-            layout.publicTexts("section.book-section .book-toc__name"))
+            layout.publicTexts("section.book-section .book-toc__name"),
+            top.select(".book-top__info > p.book-top__subtitle").singleOrNull().editorialText(),publicInfoSections(layout))
     }
 
     private fun searchKey(value:String)=Normalizer.normalize(value,Normalizer.Form.NFC)
@@ -89,7 +131,7 @@ object PublicBooks {
     fun search(books:List<PublicBook>,query:String):List<PublicBook> {
         val needle=searchKey(query)
         return if(needle.isBlank()) books else books.filter {
-            searchKey(it.title+" "+it.author+" "+it.formats.joinToString(" ")).contains(needle)
+            searchKey(it.title+" "+it.subtitle+" "+it.author+" "+it.formats.joinToString(" ")).contains(needle)
         }
     }
 }

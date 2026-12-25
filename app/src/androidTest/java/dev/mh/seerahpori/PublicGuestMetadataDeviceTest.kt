@@ -26,7 +26,15 @@ class PublicGuestMetadataDeviceTest {
 
         var books=emptyList<PublicBook>()
         phase("book catalog") {
-            books=PublicBooks.list(PublicBooks.fetch(Site.BOOKS))
+            val doc=PublicBooks.fetch(Site.BOOKS)
+            books=PublicBooks.list(doc)
+            val advertised=doc.select("main article.book-card").mapNotNull { card ->
+                val url=PublicBookRoutes.detail(card.selectFirst("a.book-card__link")?.attr("href")) ?: return@mapNotNull null
+                val sub=card.selectFirst(".book-card__subtitle")?.text().orEmpty()
+                if(sub.isEmpty()) null else url to sub
+            }
+            check(advertised.isNotEmpty())
+            check(advertised.all { (url,subtitle) -> books.any { it.url==url && it.subtitle==subtitle } })
             check(books.isNotEmpty())
             check(books.all { it.title.isNotBlank() && PublicBookRoutes.detail(it.url)==it.url })
         }
@@ -35,17 +43,41 @@ class PublicGuestMetadataDeviceTest {
             price.trim().equals("Free",true)
         fun currentlyPaid(price:String)=price.startsWith("৳") &&
             price.drop(1).any { it in '1'..'9' || it in '১'..'৯' }
+        val observedSections=mutableSetOf<String>()
         listOf("paid book metadata" to ::currentlyPaid, "free book metadata" to ::currentlyFree).forEach { (label,kind) ->
             phase(label) {
                 // Choose only a currently advertised product. Prices and catalog membership are live.
-                val book=books.firstOrNull { kind(it.price) } ?: error("No matching public offer")
-                val detail=PublicBooks.detail(book.url,PublicBooks.fetch(book.url))
+                val book=books.firstOrNull { kind(it.price) && it.subtitle.isNotEmpty() }
+                    ?: books.firstOrNull { kind(it.price) } ?: error("No matching public offer")
+                val doc=PublicBooks.fetch(book.url)
+                val detail=PublicBooks.detail(book.url,doc)
+                val info=doc.selectFirst("main .book-layout .book-top__info")
+                check(detail.subtitle==info?.selectFirst(".book-top__subtitle")?.text().orEmpty())
+                val body=doc.selectFirst("main .book-layout .book-layout__body")
+                // Compare with separately scoped DOM selectors, not constant titles or prices.
+                val about=body?.selectFirst("section[aria-labelledby=about-heading] > p.book-section__text")?.text()
+                if(!about.isNullOrBlank()) {
+                    check(detail.sections.first { it.id=="about-heading" }.lines.first()==about)
+                    observedSections.add("about")
+                }
+                val specs=body?.select("section[aria-labelledby=specs-heading] > dl.book-specs > div").orEmpty()
+                    .mapNotNull { row ->
+                        val label=row.selectFirst("dt")?.text()
+                        val value=row.selectFirst("dd")?.text()
+                        if(label.isNullOrBlank() || value.isNullOrBlank()) null else BookFact(label,value)
+                    }
+                if(specs.isNotEmpty()) {
+                    check(detail.sections.first { it.id=="specs-heading" }.facts==specs)
+                    observedSections.add("specs")
+                }
                 check(detail.url==book.url && detail.title.isNotBlank() && detail.formats.isNotEmpty())
                 check(detail.prices.any { it.price.isNotBlank() })
                 // The list and detail can legitimately advertise different format-specific prices.
                 // Neither is an entitlement check or a transaction quote.
             }
         }
+
+        phase("published book detail sections") { check(observedSections==setOf("about","specs")) }
 
         phase("public practice setup") {
             val setup=PublicServices.practice(PublicServices.fetch(Site.QUIZ))

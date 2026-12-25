@@ -127,6 +127,8 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                   readQuizDocument:(String)->org.jsoup.nodes.Document=Student::fetch,
                   readProfileDocument:(String)->org.jsoup.nodes.Document=Student::fetch,
                   loadPublicPractice:(String)->PracticeInfo={ PublicServices.practice(PublicServices.fetch(it)) },
+                  loadPublicBookList:(String)->List<PublicBook> = {PublicBooks.list(PublicBooks.fetch(it))},
+                  loadPublicBookDetail:(String)->PublicBookDetail = {PublicBooks.detail(it,PublicBooks.fetch(it))},
                   loadLearning: () -> LearningGuide = PublicLearning::fetch) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var detail by rememberSaveable { mutableIntStateOf(-1) }
@@ -184,7 +186,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                     publicService.isNotEmpty() -> PublicServicesPage(publicService,back,launch,loadPractice=loadPublicPractice)
                     publicHelp -> PublicHelpPage(back,launch)
                     publicCourses -> PublicCourseCatalog(back,launch)
-                    publicCatalog -> PublicBookCatalog(back,launch)
+                    publicCatalog -> PublicBookCatalog(back,launch,loadPublicBookList,loadPublicBookDetail)
                     publicLearning -> PublicLearningPage(back,open,launch,loadLearning)
                     screen.isNotEmpty() -> key(accountGeneration) { StudentDestination(screen,library,sync,open,back,loadStudentService,openOfficialStudentService,readQuizDocument,readProfileDocument) }
                     detail >= 0 -> CoursePage(detail, saved, ready, back, open) { edit = it }
