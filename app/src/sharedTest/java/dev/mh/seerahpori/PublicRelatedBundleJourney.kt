@@ -6,6 +6,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.*
+import org.jsoup.Jsoup
 
 /** Use the actual Home, category, course, nested bundle and platform Back handlers. */
 internal fun ComposeContentTestRule.checkPublicRelatedBundleJourney(systemBack:()->Unit) {
@@ -32,8 +33,19 @@ internal fun ComposeContentTestRule.checkPublicRelatedBundleJourney(systemBack:(
                 when(u) {
                     origin -> PublicCourseDetail(u,"Sample history course",false,relatedBundle=if(advertise.get()) target else null,
                         modules=(1..8).map {PublicModule("Part "+it,"",emptyList())})
-                    target -> { check(listed.get()); PublicCourseDetail(u,"Bundle contents checked",true,price="Distinct bundle price",
-                        included=listOf(BundleEntry("Campaign terms","","",PublicCampaign.URL))) }
+                    target -> { check(listed.get()); PublicCourseDetails.parse(u,Jsoup.parse("""
+                        <main><div class="course-main">
+                        <header class="course-head"><h1 class="course-head__title">Bundle contents checked</h1></header>
+                        <section class="course-block" aria-labelledby="about-heading">
+                        <h2 class="course-block__title" id="about-heading">About this collection</h2>
+                        <p class="course-block__text">A publisher's note about the collection.</p>
+                        <p class="course-block__text">A second paragraph, without extra terms.</p></section>
+                        <section class="course-block" aria-labelledby="includes-heading">
+                        <h2 class="course-block__title" id="includes-heading">Inside this collection</h2>
+                        <p class="course-block__text">A course and companion reading.</p>
+                        <a class="bundle-course__link" href="/lp/quran-shikhi"><span class="bundle-course__title">Campaign terms</span></a>
+                        </section></div>
+                        <aside class="price-card"><b class="price-card__final">Distinct bundle price</b></aside></main>""")) }
                     else -> error("Unexpected detail")
                 }
             })
@@ -55,6 +67,11 @@ internal fun ComposeContentTestRule.checkPublicRelatedBundleJourney(systemBack:(
     t("public-course-search").performTextInput("Sample")
     onNodeWithText("View details").performClick(); follow()
     waitText("Bundle contents checked")
+    for(line in listOf("About this collection","A publisher's note about the collection.",
+            "A second paragraph, without extra terms.","Inside this collection","A course and companion reading.")) {
+        t("public-course-detail").performScrollToNode(hasText(line))
+        onNodeWithText(line).assertIsDisplayed()
+    }
     t("public-course-detail").performScrollToNode(hasText("Distinct bundle price"))
     onNodeWithText("Distinct bundle price").assertIsDisplayed()
     t("public-course-detail").performScrollToNode(hasTestTag("view-campaign"))
