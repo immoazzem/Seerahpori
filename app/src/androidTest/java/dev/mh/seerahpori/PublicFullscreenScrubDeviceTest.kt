@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -94,6 +95,30 @@ class PublicFullscreenScrubDeviceTest {
         }
         fail("No visible fullscreen control on the provider's public player")
     }
+    /** Fresh API 35 images show a system tutorial above the first immersive video. A real learner
+     * taps its "Got it" button before Back reaches the app. Never acknowledge other system dialogs. */
+    private fun waitForFullscreenInput() {
+        until("Fullscreen must own input after the first-use Android tutorial",7000) {
+            if(main { active()?.hasWindowFocus()==true }) true else {
+                val root=inst.uiAutomation.rootInActiveWindow
+                val pkg=root?.packageName?.toString()
+                if(root!=null && (pkg=="android" || pkg=="com.android.systemui")) {
+                    fun nodes(n:AccessibilityNodeInfo):List<AccessibilityNodeInfo> =
+                        listOf(n)+(0 until n.childCount).flatMap{i->n.getChild(i)?.let(::nodes).orEmpty()}
+                    val all=nodes(root)
+                    val coach=all.any{n->
+                        val s=n.text?.toString().orEmpty().lowercase()
+                        "full screen" in s || "fullscreen" in s || ("exit" in s && "swipe" in s)
+                    }
+                    if(coach) all.firstOrNull{ it.isEnabled && it.text?.toString().equals("Got it",true) }?.let { button->
+                        val r=Rect();button.getBoundsInScreen(r)
+                        if(!r.isEmpty) touch(r.exactCenterX(),r.exactCenterY())
+                    }
+                }
+                false
+            }
+        }
+    }
     @Test fun scrubPausedAndPlayingAcrossFullscreenThenReturnToSameClass() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("publicPreview")=="yes")
         val ctx=inst.targetContext
@@ -169,6 +194,7 @@ class PublicFullscreenScrubDeviceTest {
             SystemClock.sleep(1300)
             assertFalse("Paused scrub must not start in fullscreen",playing())
             assertTrue("Paused fullscreen changes position",abs(at()-scrubbed)<=550)
+            waitForFullscreenInput()
             evidence("Paused in landscape before Android Back")
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
             try {until("Back must restore the same course, lesson, scrubber and orientation"){returned()}}
@@ -182,6 +208,7 @@ class PublicFullscreenScrubDeviceTest {
             fullscreenButton()
             until("Playing fullscreen must fill the landscape screen"){landscapePicture()}
             until("Entering fullscreen from Play must keep playback advancing",7000){playing() && at()>entering+1100}
+            waitForFullscreenInput()
             val beforeReturn=at()
             fullscreenButton()
             until("Exit icon must return to the same classroom and earlier orientation"){returned()}
