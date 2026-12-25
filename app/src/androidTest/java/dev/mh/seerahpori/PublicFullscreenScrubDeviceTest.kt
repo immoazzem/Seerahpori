@@ -141,8 +141,13 @@ class PublicFullscreenScrubDeviceTest {
             assertTrue("Seek track is too narrow to use",slider[2]>40f)
             // Physical touch, not an SDK seek. The exact conversion depends on thumb/padding size.
             touch(slider[0]+slider[2]*.10f,slider[1],slider[0]+slider[2]*.38f)
-            until("A scrub on the actual slider must move the real paused clock"){
-                !playing() && at() in (duration*.19).toLong()..(duration*.57).toLong()
+            try {
+                until("A scrub on the actual slider must move the real paused clock"){
+                    !playing() && at() in (duration*.19).toLong()..(duration*.57).toLong()
+                }
+            } catch(e:AssertionError) {
+                throw AssertionError("Physical scrub: position="+at()+"ms, duration="+duration+"ms, playing="+playing()+
+                    ", visible track x/y/width="+slider.joinToString(),e)
             }
             val scrubbed=at()
             fullscreenButton()

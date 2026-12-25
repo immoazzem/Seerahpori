@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -103,6 +104,25 @@ class NativeLessonTest {
         ui.onNodeWithText("Video access was denied").assertIsDisplayed()
         ui.onNodeWithTag("retry-player").performClick()
         ui.runOnIdle { Assert.assertEquals(1,retries) }
+    }
+    @Test fun compactClassroomGivesTheScrubberItsOwnUsableTrack() {
+        var at=4
+        ui.setContent { StudyTheme(true) {
+            Box(Modifier.width(320.dp).fillMaxHeight()) {
+                LessonScreen(fakeFirst,testBook(),false,null,Panel.NativeReady,
+                    Playback(4,600,connected=true,visible=true,playing=false),0,null,
+                    {},{},{},{},{_,_->}, seek={at=it})
+            }
+        } }
+        val slider=ui.onNodeWithTag("seek").assertIsDisplayed()
+        val panel=ui.onNodeWithTag("video-panel").fetchSemanticsNode().boundsInRoot
+        val track=slider.fetchSemanticsNode().boundsInRoot
+        Assert.assertTrue("Compact layout needs a separate full-width track rather than a clipped transport-row slider",
+            track.width >= panel.width*.77f)
+        slider.performTouchInput {
+            swipe(Offset(width*.10f,centerY),Offset(width*.38f,centerY),240)
+        }
+        ui.runOnIdle { Assert.assertTrue("Gesture must finish by committing a nonzero seek, was $at",at in 150..280) }
     }
     @Test fun timestampAndRecovery() {
         val data=Playback.read("""{"seconds":103.6,"duration":1120,"rate":1.5,"connected":true}""")!!

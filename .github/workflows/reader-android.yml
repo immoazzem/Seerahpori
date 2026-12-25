@@ -85,6 +85,11 @@ jobs:
           runCheck UpgradeDeviceTest -e upgradePhase seed
           adb install -r -t app/build/outputs/apk/debug/app-debug.apk
           runCheck UpgradeDeviceTest -e upgradePhase verify
+          if [[ "$GITHUB_REF_NAME" == "qa/native-classroom-fullscreen-scrubber" ]]; then
+            adb shell input keyevent KEYCODE_WAKEUP
+            adb shell wm dismiss-keyguard
+            runCheck PublicFullscreenScrubDeviceTest -e publicPreview yes
+          fi
           runCheck LessonToolsDeviceTest
           runCheck ReaderDeviceTest
           if [[ "$GITHUB_REF_NAME" == "qa/public-learning-guide" || "$GITHUB_REF_NAME" == "qa/public-campaign-preview" || "$GITHUB_REF_NAME" == "qa/public-course-categories" || "$GITHUB_REF_NAME" == "qa/native-account-isolation" || "$GITHUB_REF_NAME" == "qa/public-support-actions" || "$GITHUB_REF_NAME" == "qa/native-account-bookshelf" || "$GITHUB_REF_NAME" == "qa/native-student-services" || "$GITHUB_REF_NAME" == "qa/native-scholarship-requests" || "$GITHUB_REF_NAME" == "qa/native-enrolled-quiz-metadata" || "$GITHUB_REF_NAME" == "qa/native-enrolled-leaderboard" || "$GITHUB_REF_NAME" == "qa/native-gift-catalog" || "$GITHUB_REF_NAME" == "qa/native-profile-edit-options" || "$GITHUB_REF_NAME" == "qa/native-public-practice-setup" || "$GITHUB_REF_NAME" == "qa/native-public-book-details" || "$GITHUB_REF_NAME" == "qa/native-related-books" || "$GITHUB_REF_NAME" == "qa/native-book-format-terms" || "$GITHUB_REF_NAME" == "qa/native-bundle-books" || "$GITHUB_REF_NAME" == "qa/native-course-related-bundles" || "$GITHUB_REF_NAME" == "qa/native-course-overview-instructors" || "$GITHUB_REF_NAME" == "qa/native-bundle-overview-sections" || "$GITHUB_REF_NAME" == "qa/native-bundle-coupon-notice" || "$GITHUB_REF_NAME" == "qa/native-course-coupon-notice" || "$GITHUB_REF_NAME" == "qa/native-free-class-shortcut" || "$GITHUB_REF_NAME" == "qa/native-course-category-link" || "$GITHUB_REF_NAME" == "qa/native-course-introduction" || "$GITHUB_REF_NAME" == "qa/native-course-payment-notice" || "$GITHUB_REF_NAME" == "qa/native-public-playback-resume" || "$GITHUB_REF_NAME" == "qa/native-classroom-fullscreen-scrubber" ]]; then
@@ -152,9 +157,6 @@ jobs:
           fi
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
-          if [[ "$GITHUB_REF_NAME" == "qa/native-classroom-fullscreen-scrubber" ]]; then
-            runCheck PublicFullscreenScrubDeviceTest -e publicPreview yes
-          fi
           if [[ "$GITHUB_REF_NAME" == "qa/native-course-introduction" || "$GITHUB_REF_NAME" == "qa/native-course-payment-notice" || "$GITHUB_REF_NAME" == "qa/native-public-playback-resume" || "$GITHUB_REF_NAME" == "qa/native-classroom-fullscreen-scrubber" ]]; then
             runCheck PublicCourseIntroductionDeviceTest
           fi
