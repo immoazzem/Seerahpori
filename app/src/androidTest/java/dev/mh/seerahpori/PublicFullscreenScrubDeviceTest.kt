@@ -111,8 +111,8 @@ class PublicFullscreenScrubDeviceTest {
                         "full screen" in s || "fullscreen" in s || ("exit" in s && "swipe" in s)
                     }
                     if(coach) all.firstOrNull{ it.isEnabled && it.text?.toString().equals("Got it",true) }?.let { button->
-                        val r=Rect();button.getBoundsInScreen(r)
-                        if(!r.isEmpty) touch(r.exactCenterX(),r.exactCenterY())
+                        // Android-owned tutorial: use its advertised click action, not app-window input injection.
+                        if(button.isClickable) button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                     }
                 }
                 false
