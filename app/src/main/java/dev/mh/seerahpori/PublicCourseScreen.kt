@@ -229,14 +229,24 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
                 if(info.savings.isNotBlank()) Label(info.savings,13,color=Pine)
                 Label(tr("মূল্য, অফার, ভর্তি ও প্রবেশাধিকার অফিসিয়াল সাইটে যাচাই করুন।",
                     "Confirm price, offers, enrollment and access on the official site."),13,color=Muted)
-                val coupon=info.bundle && info.hasPublishedCouponEntry && info.url.startsWith(Site.ROOT+"/bundles/") &&
-                    PublicCourseRoutes.detail(info.url)==info.url
-                if(coupon) Label(tr("অফিসিয়াল বান্ডেল পাতায় কুপন কোড দেওয়ার অপশন আছে। এই অ্যাপে কোড যাচাই হয় না।",
-                    "The official bundle page offers coupon entry. This app does not check codes or eligibility."),
-                    14,modifier=Modifier.testTag("bundle-coupon-notice"))
-                val destination=if(coupon) tr("অফিসিয়াল বান্ডেল পাতা দেখুন ↗","Open official bundle page ↗")
-                    else tr("অফিসিয়াল পাতা দেখুন ↗","Open official page ↗")
-                Action(destination,Modifier.fillMaxWidth().then(if(coupon) Modifier.testTag("coupon-official-bundle") else Modifier),
+                val canonical=PublicCourseRoutes.detail(info.url)==info.url
+                val bundlePage=info.bundle && info.url.startsWith(Site.ROOT+"/bundles/")
+                val coursePage=!info.bundle && info.url.startsWith(Site.CATALOG+"/")
+                val coupon=canonical && info.hasPublishedCouponEntry && (bundlePage || coursePage)
+                if(coupon) {
+                    val notice=if(bundlePage) tr("অফিসিয়াল বান্ডেল পাতায় কুপন কোড দেওয়ার অপশন আছে। এই অ্যাপে কোড যাচাই হয় না।",
+                        "The official bundle page offers coupon entry. This app does not check codes or eligibility.")
+                    else tr("অফিসিয়াল কোর্স পাতায় কুপন কোড দেওয়ার জায়গা আছে। এই অ্যাপে কোড যাচাই করা হয় না।",
+                        "You can enter a coupon code on the official course page. This app does not check codes or eligibility.")
+                    Label(notice,14,modifier=Modifier.testTag(if(bundlePage) "bundle-coupon-notice" else "course-coupon-notice"))
+                }
+                val destination=when {
+                    coupon && bundlePage -> tr("অফিসিয়াল বান্ডেল পাতা দেখুন ↗","Open official bundle page ↗")
+                    coupon && coursePage -> tr("অফিসিয়াল কোর্স পাতা দেখুন ↗","Open official course page ↗")
+                    else -> tr("অফিসিয়াল পাতা দেখুন ↗","Open official page ↗")
+                }
+                val handoff=if(coupon) Modifier.testTag(if(bundlePage) "coupon-official-bundle" else "coupon-official-course") else Modifier
+                Action(destination,Modifier.fillMaxWidth().then(handoff),
                     onClick={if(PublicCourseRoutes.detail(info.url)==info.url) openPage(info.url)})
             }
         }

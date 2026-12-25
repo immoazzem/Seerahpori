@@ -102,10 +102,10 @@ object PublicCourseDetails {
         return sections.filter { counts[it.introducesItems]==1 }
     }
 
-    /** Public bundle presentation only: a visible, enabled toggle in its price card is evidence
+    /** Course and bundle price cards share this verified widget. A visible, enabled toggle is evidence
      * of a place to enter a code, never of a code, a discount, eligibility or a final price.
      * No URL, form, input, embedded state or code value is read from the coupon widget. */
-    private fun hasBundleCouponEntry(main:Element, card:Element?):Boolean {
+    private fun hasPublishedCouponEntry(main:Element, card:Element?):Boolean {
         if(card==null || main.select("aside.course-aside > .price-card").singleOrNull()!==card) return false
         val toggle=card.children().filter { it.hasClass("enroll") }
             .flatMap { enroll -> enroll.children().filter { it.hasClass("enroll__coupon") } }
@@ -170,7 +170,7 @@ object PublicCourseDetails {
             card?.readText(".price-card__final",80).orEmpty(),card?.readText(".price-card__original",80).orEmpty(),
             card?.readText(".price-card__save",160).orEmpty(),card?.readTexts(".price-card__features li").orEmpty(),related,
             bundleIntros=if(bundle) bundleReadings(main) else emptyList(),
-            hasPublishedCouponEntry=bundle && hasBundleCouponEntry(main,card))
+            hasPublishedCouponEntry=hasPublishedCouponEntry(main,card))
     }
 }
 
