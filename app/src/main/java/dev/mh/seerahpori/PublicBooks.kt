@@ -29,7 +29,9 @@ object PublicBookRoutes {
 
 data class PublicBook(val url:String,val title:String,val author:String,val formats:List<String>,
                       val price:String,val original:String,val discount:String,val subtitle:String="")
-data class BookPrice(val label:String,val price:String,val original:String)
+data class BookPrice(val label:String,val price:String,val original:String,
+                     val savings:String="",val accessNote:String="")
+data class BookOfferNotice(val formats:List<String>,val lines:List<String>)
 data class BookFact(val label:String,val value:String)
 data class BookInfoSection(val id:String,val heading:String,val lines:List<String>,val facts:List<BookFact>)
 data class PublicRelatedBook(val url:String,val title:String,val author:String,val price:String,val original:String,val discount:String)
@@ -37,7 +39,7 @@ data class PublicRelatedShelf(val heading:String,val books:List<PublicRelatedBoo
 data class PublicBookDetail(val url:String,val title:String,val author:String,val publisher:String,
                             val formats:List<String>,val info:List<String>,val prices:List<BookPrice>,
                             val contents:List<String>,val subtitle:String="",val sections:List<BookInfoSection> = emptyList(),
-                            val related:PublicRelatedShelf?=null)
+                            val related:PublicRelatedShelf?=null,val offerNotices:List<BookOfferNotice> = emptyList())
 
 private fun Element.publicText(css:String,limit:Int=240)=selectFirst(css)?.text()?.trim()?.take(limit).orEmpty()
 private fun Element.publicTexts(css:String)=select(css).map { it.text().trim().take(240) }.filter { it.isNotBlank() }
@@ -50,6 +52,40 @@ private fun Element?.editorialText():String {
     val copy=node.clone()
     copy.select(nonEditorial).remove()
     return copy.text().trim()
+}
+
+// These are presentational statements in the public bookstore, never transaction or account data.
+// A note belongs only to its own visible format. Trust bullets sit one level above the buy
+// group(s) and must not be relabelled as free shipping, paid access, or a personal entitlement.
+private val nonOfferText="$nonEditorial, a, [inert]"
+private fun Element.offerVisible()=!`is`(nonOfferText) && parents().none { it.`is`(nonOfferText) }
+private fun Element?.offerText():String {
+    if(this==null || !offerVisible()) return ""
+    return clone().also { it.select(nonOfferText).remove() }.text().trim()
+}
+private fun Element.directOffer(css:String)=children().filter { it.`is`(css) && it.offerVisible() }.singleOrNull()
+private fun publicOffers(layout:Element):Pair<List<BookPrice>,List<BookOfferNotice>> {
+    val prices=mutableListOf<BookPrice>()
+    val notices=mutableListOf<BookOfferNotice>()
+    val side=layout.directOffer("aside.book-layout__side") ?: return prices to notices
+    for(card in side.children().filter { it.`is`(".book-price-card") && it.offerVisible() }) {
+        val groups=card.children().filter { it.`is`("div.book-buy") }
+        val cardPrices=(if(groups.isEmpty()) listOf(card) else groups.filter { it.offerVisible() }).mapNotNull { group ->
+            val row=group.directOffer(".price-card__price") ?: group
+            val current=row.directOffer(".price-card__final").offerText()
+            if(current.isBlank()) return@mapNotNull null
+            val note=group.directOffer("div.enroll")?.directOffer("p.enroll__note").offerText()
+            BookPrice(group.directOffer(".price-card__label").offerText(),current,
+                row.directOffer(".price-card__original").offerText(), group.directOffer("p.price-card__save").offerText(),note)
+        }
+        prices+=cardPrices
+        val lines=card.directOffer("ul.book-trust")?.children().orEmpty().filter { it.normalName()=="li" }
+            .map { it.offerText() }.filter { it.isNotEmpty() }
+        if(cardPrices.isNotEmpty() && lines.isNotEmpty()) {
+            notices+=BookOfferNotice(cardPrices.map { it.label }.filter { it.isNotEmpty() },lines)
+        }
+    }
+    return prices to notices
 }
 
 private fun publicInfoSections(layout:Element):List<BookInfoSection> {
@@ -142,14 +178,11 @@ object PublicBooks {
         val title=top.publicText(".book-top__title")
         check(title.isNotBlank())
         val names=top.publicTexts(".book-byline__name")
-        val offers=layout.select(".book-layout__side .book-price-card").mapNotNull { node ->
-            val price=node.publicText(".price-card__final",80).ifBlank { return@mapNotNull null }
-            BookPrice(node.publicText(".price-card__label",80),price,node.publicText(".price-card__original",80))
-        }
+        val (offers,notices)=publicOffers(layout)
         return PublicBookDetail(url,title,names.getOrElse(0){""},names.getOrElse(1){""},
             top.publicTexts(".book-format").distinct(),top.publicTexts(".book-meta li"),offers,
             layout.publicTexts("section.book-section .book-toc__name"),
-            top.select(".book-top__info > p.book-top__subtitle").singleOrNull().editorialText(),publicInfoSections(layout),publicRelatedShelf(url,doc))
+            top.select(".book-top__info > p.book-top__subtitle").singleOrNull().editorialText(),publicInfoSections(layout),publicRelatedShelf(url,doc),notices)
     }
 
     private fun searchKey(value:String)=Normalizer.normalize(value,Normalizer.Form.NFC)

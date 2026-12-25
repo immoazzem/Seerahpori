@@ -52,6 +52,34 @@ class PublicGuestMetadataDeviceTest {
                     ?: books.firstOrNull { kind(it.price) } ?: error("No matching public offer")
                 val doc=PublicBooks.fetch(book.url)
                 val detail=PublicBooks.detail(book.url,doc)
+                // Independent source selectors on this live, anonymous page. Never follow an
+                // offer control or assert a purchase outcome. No fixed price, format or policy.
+                val liveCards=doc.select("main .book-layout > aside.book-layout__side > .book-price-card")
+                val liveOffers=liveCards.flatMap { card -> card.children().filter { it.hasClass("book-buy") } }
+                    .filter { it.parents().none { parent -> parent.hasAttr("hidden") || parent.attr("aria-hidden")=="true" } &&
+                        !it.hasAttr("hidden") && it.attr("aria-hidden")!="true" }
+                fun visible(node:org.jsoup.nodes.Element?):String {
+                    val e=node?.clone() ?: return ""
+                    if(e.hasAttr("hidden") || e.attr("aria-hidden")=="true" || e.hasAttr("inert")) return ""
+                    e.select("svg,script,style,form,input,button,a,textarea,select,[hidden],[aria-hidden=true],[inert],template,noscript").remove()
+                    return e.text().trim()
+                }
+                val expected=liveOffers.mapNotNull { offer ->
+                    val current=visible(offer.selectFirst(".price-card__price > .price-card__final"))
+                    if(current.isBlank()) null else BookPrice(visible(offer.selectFirst(".price-card__label")),current,
+                        visible(offer.selectFirst(".price-card__price > .price-card__original")),
+                        visible(offer.selectFirst("p.price-card__save")),
+                        visible(offer.selectFirst("div.enroll > p.enroll__note")))
+                }
+                if(liveOffers.isNotEmpty()) {
+                    check(expected.isNotEmpty() && detail.prices==expected)
+                    if(expected.any { it.savings.isNotBlank() }) observedSections.add("advertised savings")
+                    if(expected.any { it.accessNote.isNotBlank() }) observedSections.add("format note")
+                }
+                val advertisedNotes=liveCards.flatMap { card->
+                    card.select("ul.book-trust > li").map { visible(it) }.filter(String::isNotBlank)
+                }
+                check(detail.offerNotices.flatMap { it.lines }==advertisedNotes)
                 val info=doc.selectFirst("main .book-layout .book-top__info")
                 check(detail.subtitle==info?.selectFirst(".book-top__subtitle")?.text().orEmpty())
                 val body=doc.selectFirst("main .book-layout .book-layout__body")
@@ -96,7 +124,7 @@ class PublicGuestMetadataDeviceTest {
             check(target.url==url && target.title==title)
         }
 
-        phase("published book detail sections") { check(observedSections==setOf("about","specs")) }
+        phase("published book detail sections") { check(observedSections.containsAll(setOf("about","specs","advertised savings","format note"))) }
 
         phase("public practice setup") {
             val setup=PublicServices.practice(PublicServices.fetch(Site.QUIZ))

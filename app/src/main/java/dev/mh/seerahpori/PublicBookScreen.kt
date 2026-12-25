@@ -131,11 +131,22 @@ internal fun PublicBookDetails(book:PublicBookDetail,listed:(String)->Boolean={f
             SummaryCard(price.label.ifBlank{tr("মূল্য","Price")}) {
                 Label(price.price,22,FontWeight.Bold,Pine)
                 if(price.original.isNotBlank()) Label(tr("আগের মূল্য · ","Previous price · ")+price.original,13,color=Muted)
+                if(price.savings.isNotBlank()) Label(price.savings,14,FontWeight.SemiBold,Pine)
+                if(price.accessNote.isNotBlank()) {
+                    Label(tr("এই সংস্করণ সম্পর্কে সাইটে বলা হয়েছে","What the bookstore says about this format"),13,FontWeight.SemiBold)
+                    Label(price.accessNote,14)
+                }
+            }
+        }
+        items(book.offerNotices) { notice ->
+            SummaryCard(tr("বইয়ের পাতায় প্রকাশিত তথ্য","Information published on the book page")) {
+                if(notice.formats.isNotEmpty()) Label(notice.formats.joinToString(" · "),13,color=Muted)
+                notice.lines.forEach { Label(it,14) }
             }
         }
         item {
             SummaryCard(tr("অফিসিয়াল বইয়ের পাতা","Official book page"),
-                tr("চূড়ান্ত মূল্য, প্রবেশাধিকার ও নেওয়ার নিয়ম সাইটে যাচাই করুন।","Confirm current prices, ownership and availability on the official site.")) {
+                tr("দাম ও শর্ত সাইটে যাচাই করুন। এখানে বইটির তথ্য দেখানো হচ্ছে, আপনার অ্যাকাউন্টে বইটি আছে কি না তা নয়।","Confirm the terms and current price on the official site. This listing does not verify access on your account.")) {
                 Action(tr("ওয়েবসাইটে বিস্তারিত দেখুন ↗","Open official book page ↗"),Modifier.fillMaxWidth(),onClick=openPage)
             }
         }
