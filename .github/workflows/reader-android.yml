@@ -74,7 +74,7 @@ jobs:
           package=dev.mh.seerahpori
           outline_lane=false
           case "$GITHUB_REF_NAME" in
-            qa/native-preview-full-outline|qa/native-catalog-card-summaries|qa/native-scholarship-estimator|qa/native-public-gift-card|qa/native-campaign-curriculum|qa/native-campaign-book-details|qa/native-campaign-learning-guide|qa/native-campaign-instructor-disclosure) outline_lane=true ;;
+            qa/native-preview-full-outline|qa/native-catalog-card-summaries|qa/native-scholarship-estimator|qa/native-public-gift-card|qa/native-campaign-curriculum|qa/native-campaign-book-details|qa/native-campaign-learning-guide|qa/native-campaign-instructor-disclosure|qa/native-campaign-introduction) outline_lane=true ;;
           esac
           function runCheck() {
             local className=$1
@@ -92,41 +92,41 @@ jobs:
           runCheck UpgradeDeviceTest -e upgradePhase seed
           adb install -r -t app/build/outputs/apk/debug/app-debug.apk
           runCheck UpgradeDeviceTest -e upgradePhase verify
-          if [[ "$GITHUB_REF_NAME" == "qa/native-campaign-instructor-disclosure" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "qa/native-campaign-instructor-disclosure" || "$GITHUB_REF_NAME" == "qa/native-campaign-introduction" ]]; then
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
-            runCheck CampaignIntroDeviceTest
+            if [[ "$GITHUB_REF_NAME" == "qa/native-campaign-introduction" ]]; then runCheck CampaignIntroDeviceTest; fi
             runCheck CampaignInstructorDeviceTest
             runCheck CampaignInstructorRefreshDeviceTest
           fi
-          if [[ "$GITHUB_REF_NAME" == "qa/native-campaign-learning-guide" || "$GITHUB_REF_NAME" == "qa/native-campaign-instructor-disclosure" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "qa/native-campaign-learning-guide" || "$GITHUB_REF_NAME" == "qa/native-campaign-instructor-disclosure" || "$GITHUB_REF_NAME" == "qa/native-campaign-introduction" ]]; then
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
             runCheck CampaignGuideDeviceTest
             runCheck CampaignGuideRefreshDeviceTest
           fi
-          if [[ "$GITHUB_REF_NAME" == "qa/native-campaign-book-details" || "$GITHUB_REF_NAME" == "qa/native-campaign-learning-guide" || "$GITHUB_REF_NAME" == "qa/native-campaign-instructor-disclosure" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "qa/native-campaign-book-details" || "$GITHUB_REF_NAME" == "qa/native-campaign-learning-guide" || "$GITHUB_REF_NAME" == "qa/native-campaign-instructor-disclosure" || "$GITHUB_REF_NAME" == "qa/native-campaign-introduction" ]]; then
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
             runCheck CampaignBookDeviceTest
             runCheck CampaignBookRefreshDeviceTest
           fi
-          if [[ "$GITHUB_REF_NAME" == "qa/native-campaign-curriculum" || "$GITHUB_REF_NAME" == "qa/native-campaign-book-details" || "$GITHUB_REF_NAME" == "qa/native-campaign-learning-guide" || "$GITHUB_REF_NAME" == "qa/native-campaign-instructor-disclosure" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "qa/native-campaign-curriculum" || "$GITHUB_REF_NAME" == "qa/native-campaign-book-details" || "$GITHUB_REF_NAME" == "qa/native-campaign-learning-guide" || "$GITHUB_REF_NAME" == "qa/native-campaign-instructor-disclosure" || "$GITHUB_REF_NAME" == "qa/native-campaign-introduction" ]]; then
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
             runCheck CampaignCurriculumDeviceTest
           fi
-          if [[ "$GITHUB_REF_NAME" == "qa/native-public-gift-card" || "$GITHUB_REF_NAME" == "qa/native-campaign-curriculum" || "$GITHUB_REF_NAME" == "qa/native-campaign-book-details" || "$GITHUB_REF_NAME" == "qa/native-campaign-learning-guide" || "$GITHUB_REF_NAME" == "qa/native-campaign-instructor-disclosure" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "qa/native-public-gift-card" || "$GITHUB_REF_NAME" == "qa/native-campaign-curriculum" || "$GITHUB_REF_NAME" == "qa/native-campaign-book-details" || "$GITHUB_REF_NAME" == "qa/native-campaign-learning-guide" || "$GITHUB_REF_NAME" == "qa/native-campaign-instructor-disclosure" || "$GITHUB_REF_NAME" == "qa/native-campaign-introduction" ]]; then
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
             runCheck PublicGiftCardDeviceTest
           fi
-          if [[ "$GITHUB_REF_NAME" == "qa/native-scholarship-estimator" || "$GITHUB_REF_NAME" == "qa/native-public-gift-card" || "$GITHUB_REF_NAME" == "qa/native-campaign-curriculum" || "$GITHUB_REF_NAME" == "qa/native-campaign-book-details" || "$GITHUB_REF_NAME" == "qa/native-campaign-learning-guide" || "$GITHUB_REF_NAME" == "qa/native-campaign-instructor-disclosure" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "qa/native-scholarship-estimator" || "$GITHUB_REF_NAME" == "qa/native-public-gift-card" || "$GITHUB_REF_NAME" == "qa/native-campaign-curriculum" || "$GITHUB_REF_NAME" == "qa/native-campaign-book-details" || "$GITHUB_REF_NAME" == "qa/native-campaign-learning-guide" || "$GITHUB_REF_NAME" == "qa/native-campaign-instructor-disclosure" || "$GITHUB_REF_NAME" == "qa/native-campaign-introduction" ]]; then
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
             runCheck ScholarshipEstimateDeviceTest
           fi
-          if [[ "$GITHUB_REF_NAME" == "qa/native-catalog-card-summaries" || "$GITHUB_REF_NAME" == "qa/native-scholarship-estimator" || "$GITHUB_REF_NAME" == "qa/native-public-gift-card" || "$GITHUB_REF_NAME" == "qa/native-campaign-curriculum" || "$GITHUB_REF_NAME" == "qa/native-campaign-book-details" || "$GITHUB_REF_NAME" == "qa/native-campaign-learning-guide" || "$GITHUB_REF_NAME" == "qa/native-campaign-instructor-disclosure" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "qa/native-catalog-card-summaries" || "$GITHUB_REF_NAME" == "qa/native-scholarship-estimator" || "$GITHUB_REF_NAME" == "qa/native-public-gift-card" || "$GITHUB_REF_NAME" == "qa/native-campaign-curriculum" || "$GITHUB_REF_NAME" == "qa/native-campaign-book-details" || "$GITHUB_REF_NAME" == "qa/native-campaign-learning-guide" || "$GITHUB_REF_NAME" == "qa/native-campaign-instructor-disclosure" || "$GITHUB_REF_NAME" == "qa/native-campaign-introduction" ]]; then
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
             runCheck PublicCardSummaryDeviceTest
@@ -275,7 +275,7 @@ jobs:
           totals = {key: sum(int(s.get(key, "0")) for s in suites) for key in ("tests","failures","errors","skipped")}
           print("Android host JUnit: " + ", ".join(f"{k}={v}" for k,v in totals.items()), flush=True)
           assert totals["tests"] > 0 and not (totals["failures"] or totals["errors"])
-          if __import__("os").environ.get("GITHUB_REF_NAME") in ("qa/native-catalog-card-summaries","qa/native-scholarship-estimator","qa/native-public-gift-card","qa/native-campaign-curriculum","qa/native-campaign-book-details","qa/native-campaign-learning-guide","qa/native-campaign-instructor-disclosure"):
+          if __import__("os").environ.get("GITHUB_REF_NAME") in ("qa/native-catalog-card-summaries","qa/native-scholarship-estimator","qa/native-public-gift-card","qa/native-campaign-curriculum","qa/native-campaign-book-details","qa/native-campaign-learning-guide","qa/native-campaign-instructor-disclosure","qa/native-campaign-introduction"):
               anchor=parse(next(Path("app/build/test-results/testDebugUnitTest").glob("TEST-*PublicCardSummaryAnchorTest.xml"))).getroot()
               measurements=[line for line in anchor.findtext("system-out","").splitlines() if line.startswith("Disclosure offset from heading:")]
               assert len(measurements)==1, "Expected one fixed public disclosure geometry measurement"
