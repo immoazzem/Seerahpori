@@ -100,6 +100,7 @@ class PublicFullscreenScrubDeviceTest {
     private fun waitForFullscreenInput(backTarget: Activity? = null): Long {
         var since = 0L
         var settledFor = 0L
+        var coachAttempted = false
         until("Fullscreen must own input after the first-use Android tutorial",7000) {
             val appFocused = main {
                 val a = active()
@@ -125,9 +126,13 @@ class PublicFullscreenScrubDeviceTest {
                     val s=n.text?.toString().orEmpty().lowercase()
                     "full screen" in s || "fullscreen" in s || ("exit" in s && "swipe" in s)
                 }
-                if(coach) all.firstOrNull{ it.isEnabled && it.text?.toString().equals("Got it",true) }?.let { button->
+                if(coach && !coachAttempted) all.singleOrNull{ it.isEnabled && it.text?.toString().equals("Got it",true) }?.let { button->
                     // Android-owned tutorial: use its advertised click action, not app-window input injection.
-                    if(button.isClickable) button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    if(button.isClickable && button.isVisibleToUser) {
+                        coachAttempted=true
+                        val accepted=button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                        inst.sendStatus(2,Bundle().apply{putString("stream","\nINPUT_TRACE fullscreen-tutorial: owner="+pkg+" recognized text + visible Got it id="+button.viewIdResourceName+" accepted="+accepted+" once\n")})
+                    }
                 }
             }
             false
@@ -399,9 +404,11 @@ class PublicFullscreenScrubDeviceTest {
                 val entering=at()
                 if(wasPlaying) until("Video stalled before Home"){playing() && at()>entering+750}
                 else still("Paused before Home",entering)
-                val before=at()
-                trace("overview-before-home",classroomTrace(classroom,task,lesson,engine))
+                trace("overview-before-home-readiness",classroomTrace(classroom,task,lesson,engine))
+                val homeOwned=waitForFullscreenInput(classroom)
+                val before=at() // no tracing or accessibility poll between this clock and the one global key
                 systemInput("input keyevent KEYCODE_HOME")
+                inst.sendStatus(2,Bundle().apply{putString("stream","\nINPUT_TRACE single Home: last input owner and focused classroom agreed for "+homeOwned+"ms, before="+before+"ms\n")})
                 until("Home must actually stop the classroom and give focus to the launcher",9000) {
                     stage()==Stage.STOPPED && inst.uiAutomation.rootInActiveWindow?.packageName?.toString()==launcher
                 }
@@ -425,10 +432,15 @@ class PublicFullscreenScrubDeviceTest {
                 waitForFullscreenInput()
                 val foreground=at()
                 still("Re-entered fullscreen without a Play tap",stopped)
+                trace("overview-before-back-readiness",classroomTrace(classroom,task,lesson,engine))
+                val backOwned=waitForFullscreenInput(classroom)
                 inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-                until("Back must exit only fullscreen and restore this same inline classroom and orientation"){main{
+                inst.sendStatus(2,Bundle().apply{putString("stream","\nINPUT_TRACE single Back: last input owner and focused classroom agreed for "+backOwned+"ms\n")})
+                try { until("Back must exit only fullscreen and restore this same inline classroom and orientation"){main{
                     same() && classroom.resources.configuration.orientation==original && root(classroom)?.second?.let{node(it,"seek")}!=null
-                }}
+                }} } catch(e:AssertionError) {
+                    trace("overview-single-back-failed",classroomTrace(classroom,task,lesson,engine)+" "+focusAfterFailure());throw e
+                }
                 still("Inline after Back",stopped)
                 assertEquals("Neighbouring public lesson was touched",neighbourBefore,store.position(neighbour))
                 inst.sendStatus(2,Bundle().apply{putString("stream","\nFullscreen Home/Overview: playingBefore="+wasPlaying+
