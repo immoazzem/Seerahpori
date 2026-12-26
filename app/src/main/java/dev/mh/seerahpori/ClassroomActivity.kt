@@ -70,6 +70,24 @@ class ClassroomActivity : ComponentActivity() {
         }
     }
 
+    private val outlineEntry=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val data=result.data
+        val course=Student.preview(selected)?.url
+        if(result.resultCode==RESULT_OK && data!=null && course!=null && previewCourse==course &&
+            data.getStringExtra(PublicPreviewOutlineActivity.FROM)==selected) {
+            data.getStringExtra(PublicPreviewOutlineActivity.CHOICE)?.takeIf {
+                it!=selected && Student.preview(it)?.url==course
+            }?.let(::select)
+        }
+    }
+    private fun showPublicOutline() {
+        val course=previewCourse ?: return
+        if(isFinishing || Student.preview(selected)?.url!=course) return
+        command(MediaAction.Pause)
+        outlineEntry.launch(Intent(this,PublicPreviewOutlineActivity::class.java)
+            .putExtra(PublicPreviewOutlineActivity.FROM,selected).putExtra(PublicPreviewOutlineActivity.COURSE,course))
+    }
+
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         val initial=savedInstanceState?.getString("lesson") ?: intent.getStringExtra(URL)
@@ -92,7 +110,7 @@ class ClassroomActivity : ComponentActivity() {
                     if(remove) store.remove(item.link) else store.save(item)
                     saved=store.all().find { it.link==selected }
                 },resources,::requestSignIn,lessonTools,
-                quizTarget==selected,{quizTarget=null},::refreshProgress,updating,::seek,nativeFullscreen || floatingVideo,::changeLessonVolume,previewCourse)
+                quizTarget==selected,{quizTarget=null},::refreshProgress,updating,::seek,nativeFullscreen || floatingVideo,::changeLessonVolume,previewCourse,::showPublicOutline)
         } } }
     }
     override fun onSaveInstanceState(outState:Bundle) {

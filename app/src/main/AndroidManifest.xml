@@ -34,6 +34,8 @@
             </intent-filter>
         </activity>
         <activity android:name=".LoginActivity" android:exported="false" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
+        <activity android:name=".PublicPreviewOutlineActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ClassroomActivity"
             android:exported="false"
             android:supportsPictureInPicture="true"

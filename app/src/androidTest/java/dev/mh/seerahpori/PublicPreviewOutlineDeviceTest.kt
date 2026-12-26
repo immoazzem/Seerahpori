@@ -33,10 +33,13 @@ class PublicPreviewOutlineDeviceTest {
         if(v is ViewGroup) for(i in 0 until v.childCount) player(v.getChildAt(i))?.let{return it}
         return null
     }
+    private var classroom:ClassroomActivity?=null
     private data class SampleClock(val view:BunnyStreamPlayer,val millis:Long,val playing:Boolean)
     private fun clock():SampleClock? {
         var value:SampleClock?=null
-        ins.runOnMainSync{(activity() as? ClassroomActivity)?.window?.decorView?.let(::player)?.let {
+        ins.runOnMainSync{
+            (activity() as? ClassroomActivity)?.let{classroom=it}
+            classroom?.window?.decorView?.let(::player)?.let {
             value=SampleClock(it,it.getCurrentPosition(),it.isPlaying())
         }}
         return value
@@ -48,7 +51,7 @@ class PublicPreviewOutlineDeviceTest {
     private fun windowState():WindowState {
         var state=WindowState(false,false)
         ins.runOnMainSync {
-            val a=activity() as? ClassroomActivity ?: return@runOnMainSync
+            val a=classroom ?: return@runOnMainSync
             val top=WindowInspector.getGlobalWindowViews().lastOrNull{it.isAttachedToWindow && it.hasWindowFocus()} ?: return@runOnMainSync
             state=WindowState(top!==a.window.decorView,top.rootWindowInsets?.isVisible(WindowInsets.Type.ime())==true)
         }
@@ -130,7 +133,10 @@ class PublicPreviewOutlineDeviceTest {
             assertTrue("Switch saved the original preview's paused position",abs(StudyStore(ins.targetContext).position(shown)-paused/1000)<=1)
             ins.sendStatus(2,Bundle().apply{putString("stream","Public guest outline: "+modules.size+" modules, "+rows.size+" classes, "+free.size+" visible free links; enrollment-only title was inert; same decoder paused on Back; sibling opened idle.\n")})
         } finally {
-            ins.runOnMainSync { (activity() as? ClassroomActivity)?.finish() }
+            ins.runOnMainSync {
+                (activity() as? PublicPreviewOutlineActivity)?.finish()
+                classroom?.takeUnless{it.isDestroyed}?.finish()
+            }
             ins.waitForIdleSync()
             // Leave both disposable public markers as found: the independent playback
             // regression later in the same emulator is entitled to a pristine marker.
