@@ -148,8 +148,8 @@ The native Home now opens four exact public routes: workshops, gifts, and schola
 
 | ID | User task | Status | Current behavior or next check |
 | --- | --- | --- | --- |
-| SVC-01 | Choose a scholarship to give | Partial | Native public scholarship give tab with advertised product, share and price, official page handoff only. Contribution not initiated. |
-| SVC-02 | Sponsor by count or amount | Planned | Show contribution units, amount, privacy and the provider-confirmed total. |
+| SVC-01 | Choose a scholarship to give | Partial | Native public Give list shows each published product and share. A verified Give-course listing can open its [native scholarship estimator](Native-Scholarship-Estimate-QA.md); Receive has no sponsor control. No contribution is initiated. |
+| SVC-02 | Sponsor by count or amount | Partial | Native [count and budget estimates](Native-Scholarship-Estimate-QA.md) for the two observed public courses. Unit rate and initial summary are revalidated, and only whole shares are counted. This is a local estimate: no identity collection, checkout, confirmed final amount or award. |
 | SVC-03 | Choose a scholarship to receive | Partial | Native public receive tab with published products, seat descriptions and price labels; personal eligibility, deadlines and actual applications not verified. |
 | SVC-04 | Application step one | Planned | Preserve step validation and show only required fields for the current applicant. |
 | SVC-05 | Education, Seerah background and consent | Planned | Verify the gated steps and consent text using a test profile. |
@@ -170,3 +170,7 @@ Quran bundle cards can now lead to a current public offer inside the native app.
 [Native introduction and limits](Native-Course-Introduction-QA.md): separate from the free classroom preview and explicitly invoked. PUB-03/PUB-04 remain Partial; do not infer full parity, Android release or physical-device verification.
 
 The ordinary course fee card's [publisher payment-methods notice](Native-Course-Payment-Notice-QA.md) is read-only, distinct from checkout and from coupon entry. PUB-04 remains Partial; BUY-01 and BUY-05 remain Planned. No change to the 83-row status counts.
+
+## Public sponsorship estimates (26 December 2026, isolated QA)
+
+SVC-02 moves from Planned to Partial after the native Give → estimate → Back journey. Current register: **83 tasks = 20 Native, 35 Partial, 17 Planned, 10 Trial, 1 Web**. Estimates are read-only. Sponsorship completion, real-account workflows and physical-phone behavior remain unverified; see [the qualification and its limits](Native-Scholarship-Estimate-QA.md).
