@@ -27,17 +27,23 @@ internal fun PublicCampaignPage(
     load:()->CampaignInfo = PublicCampaign::fetch,
 ) {
     var outline by rememberSaveable { mutableStateOf(false) }
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val panes=rememberSaveableStateHolder()
-    BackHandler(outline) { outline=false }
+    BackHandler(outline || selected!=null) { if(selected!=null) selected=null else outline=false }
+    val identity=selected
+    if(identity!=null) {
+        CampaignBookScreen(identity,load) { selected=null }
+        return
+    }
     if(outline) {
         CampaignCurriculumScreen(load,{url->PublicCourseDetails.parse(url,PublicCourseDetails.fetch(url))},open,{outline=false})
         return
     }
-    panes.SaveableStateProvider("campaign") { CampaignOfferPane(close,open,load) { outline=true } }
+    panes.SaveableStateProvider("campaign") { CampaignOfferPane(close,open,load,{outline=true},{ selected=it.identity }) }
 }
 
 @Composable
-private fun CampaignOfferPane(close:()->Unit,open:(String)->Unit,load:()->CampaignInfo,browse:()->Unit) {
+private fun CampaignOfferPane(close:()->Unit,open:(String)->Unit,load:()->CampaignInfo,browse:()->Unit,selectBook:(CampaignBook)->Unit) {
     var revision by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize().testTag("campaign-page")) {
         Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -48,12 +54,12 @@ private fun CampaignOfferPane(close:()->Unit,open:(String)->Unit,load:()->Campai
         TextButton(onClick={open(PublicCampaign.URL)},modifier=Modifier.align(Alignment.End).testTag("campaign-official")) {
             Label(tr("অফিসিয়াল ক্যাম্পেইন দেখুন ↗","View official campaign ↗"),13,color=Pine)
         }
-        key(revision) { Online(PublicCampaign.URL,{}, { load() }) { info -> CampaignContent(info,open,browse) } }
+        key(revision) { Online(PublicCampaign.URL,{}, { load() }) { info -> CampaignContent(info,open,browse,selectBook) } }
     }
 }
 
 @Composable
-private fun CampaignContent(data:CampaignInfo, open:(String)->Unit,browse:()->Unit) {
+private fun CampaignContent(data:CampaignInfo, open:(String)->Unit,browse:()->Unit,selectBook:(CampaignBook)->Unit) {
     var now by remember(data) { mutableStateOf(data.currentTime()) }
     val view=LocalView.current
     DisposableEffect(data,view) {
@@ -110,7 +116,14 @@ private fun CampaignContent(data:CampaignInfo, open:(String)->Unit,browse:()->Un
         if(data.books.isNotEmpty()) {
             item { SummaryCard(tr("ক্যাম্পেইনে উল্লেখিত ই-বুক","E-books described on this campaign"),
                 tr("এই তালিকা থেকে বইয়ের মালিকানা বা প্রবেশাধিকার বোঝায় না।","This list does not establish ownership or access.")) }
-            items(data.books) { title -> Label(title,15,modifier=Modifier.padding(horizontal=8.dp,vertical=3.dp)) }
+            items(data.books) { title ->
+                val book=data.bookDetails[title]
+                if(book==null) Label(title,15,modifier=Modifier.padding(horizontal=8.dp,vertical=3.dp))
+                else TextButton(onClick={selectBook(book)},modifier=Modifier.fillMaxWidth().testTag("campaign-book:"+title)) {
+                    Label(title,15,FontWeight.Medium,modifier=Modifier.weight(1f))
+                    Mark(Glyph.NEXT,Pine,18)
+                }
+            }
         }
     }
 }
