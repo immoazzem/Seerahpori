@@ -95,6 +95,7 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == "qa/native-campaign-instructor-disclosure" ]]; then
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
+            runCheck CampaignIntroDeviceTest
             runCheck CampaignInstructorDeviceTest
             runCheck CampaignInstructorRefreshDeviceTest
           fi
