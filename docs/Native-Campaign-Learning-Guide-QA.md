@@ -15,3 +15,12 @@ Opening the guide, refreshing or recreating the screen reads the anonymous campa
 - The device tests independently read the public source and operate from the real guest entry, then check multiple open questions, accessible expand/collapse, and both forms of Back. A separate instrumentation test substitutes only the anonymous responses to change an already-open answer and then withdraw the guide on Refresh.
 
 PUB-08 remains **Partial**. The 83-row register is unchanged: 20 Native, 36 Partial, 16 Planned, 10 Trial, 1 Web. This does not cover purchase, coupon redemption, account-specific content, hidden biography, a physical S24, signing or release.
+
+## Verified cumulative gate
+
+Branch `qa/native-campaign-learning-guide`, [tested source `ec24ba74e6c4a7966a9dd2eef3a360c4182b7ec8`](https://github.com/immoazzem/Seerahpori/commit/ec24ba74e6c4a7966a9dd2eef3a360c4182b7ec8), [run 51970078053](https://github.com/immoazzem/Seerahpori/actions/runs/51970078053), both jobs green on the first attempt.
+
+- A separate JVM comparison matched all **30** current published fields in order (4 overview fields, 6 feature labels and 6 descriptions, 5 outcomes, 3 visible instructor fields and 6 audience entries), plus **11/11** exact question/answer pairs and their initial disclosure states. All **9** focused unit tests passed; the role-button reproducer no longer returned a static answer.
+- [Reader 160682728738](https://github.com/immoazzem/Seerahpori/actions/runs/51970078053/job/160682728738): **46/46** individual invocations on an Android API 35 x86_64 emulator, including the two new guide checks and all 44 inherited ones. From the actual guest search and bundle, the guide matched every tested public field, expanded all 11 FAQ answers individually, kept the first expanded while toggling others, exercised semantic Expand and Collapse actions, and restored the campaign, bundle and original search using both return controls. A separate real Android refresh test used five controlled anonymous responses: a revised answer started closed, the old answer and outcome disappeared, then the entire withdrawn guide and entry disappeared. No outbound action was taken.
+- [Host 160682728468](https://github.com/immoazzem/Seerahpori/actions/runs/51970078053/job/160682728468): **318/318** host tests, zero failures, errors or skips; release lint passed; **27/27** JavaScript tests passed.
+- Only QA code and documentation were published on the isolated branch. No merge, signing, release or production deployment.
