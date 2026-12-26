@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: f3ad5839ef7545a90fce4b9b9837b21fbe9420fd
+          ref: 38a72d62d32293cea4453dd664968a05aa0e3a4f
           path: .diagnostic
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -41,9 +41,9 @@ jobs:
           target=app/src/androidTest/java/dev/mh/seerahpori/PublicFullscreenScrubDeviceTest.kt
           test "$(git hash-object "$target")" = 3a124caa77ef89e03334644424f9ab0c3a022f82
           cp ".diagnostic/$target" "$target"
-          test "$(git hash-object "$target")" = 3be18d08b5a0de31b9005d856d06337c2c504b6b
+          test "$(git hash-object "$target")" = c322634ca47017b5776ea6dfa2416a7f584de57b
           git diff --quiet -- app/src/main
-          printf 'Production %s; original test %s; shared diagnostic %s\n' "$(git rev-parse HEAD)" 3a124caa77ef89e03334644424f9ab0c3a022f82 3be18d08b5a0de31b9005d856d06337c2c504b6b
+          printf 'Production %s; original test %s; shared diagnostic %s\n' "$(git rev-parse HEAD)" 3a124caa77ef89e03334644424f9ab0c3a022f82 c322634ca47017b5776ea6dfa2416a7f584de57b
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager "platforms;android-36" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
