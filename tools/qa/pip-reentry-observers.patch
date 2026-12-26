@@ -1,0 +1,81 @@
+--- a/app/src/main/java/dev/mh/seerahpori/ClassroomActivity.kt
++++ b/app/src/main/java/dev/mh/seerahpori/ClassroomActivity.kt
+@@ -329,6 +329,7 @@
+         } else if(playback.seconds>3) store.savePlaybackPosition(selected,playback.seconds,historyTicket)
+     }
+     private fun command(action:MediaAction) {
++        if(action==MediaAction.Play || action==MediaAction.Pause) qaPip("command="+action+" uiPlaying="+playback.playing+" sdkPlaying="+androidVideo?.view?.isPlaying())
+         if(action==MediaAction.Embedded) {
+             useCoursePlayer()
+             return
+@@ -586,18 +587,34 @@
+     }
+     // The SDK's visible PiP button supplies its own source rectangle and aspect ratio.
+     // Do not auto-enter on Home or allow a private, idle or embedded classroom to float.
++    private fun qaPip(event:String) {
++        android.util.Log.i("SeerahPipQA","t="+SystemClock.uptimeMillis()+" app="+event+
++            " state="+lifecycle.currentState+" focus="+hasWindowFocus()+" pip="+isInPictureInPictureMode)
++    }
++    override fun onWindowFocusChanged(hasFocus:Boolean) {
++        super.onWindowFocusChanged(hasFocus)
++        qaPip("window.focus="+hasFocus)
++    }
+     override fun enterPictureInPictureMode(params:android.app.PictureInPictureParams):Boolean {
+-        if(androidVideo==null || panel!=Panel.NativeReady) return false
++        qaPip("entry.call panel="+panel+" engine="+(androidVideo!=null))
++        if(androidVideo==null || panel!=Panel.NativeReady) {
++            qaPip("entry.return origin=engineGuard result=false")
++            return false
++        }
+         if(Student.preview(selected)==null) {
+             android.widget.Toast.makeText(this,
+                 if(store.english) "Picture-in-picture is available for free preview lessons."
+                 else "শুধু ফ্রি ক্লাস ছোট উইন্ডোতে দেখা যায়।",android.widget.Toast.LENGTH_SHORT).show()
++            qaPip("entry.return origin=accessGuard result=false")
+             return false
+         }
+-        return super.enterPictureInPictureMode(params)
++        return try {
++            super.enterPictureInPictureMode(params).also{qaPip("entry.return origin=framework result="+it)}
++        } catch(e:Exception) { qaPip("entry.throw type="+e.javaClass.simpleName);throw e }
+     }
+ 
+     override fun onPictureInPictureModeChanged(inPip:Boolean,newConfig:android.content.res.Configuration) {
++        qaPip("mode.callback="+inPip)
+         super.onPictureInPictureModeChanged(inPip,newConfig)
+         floatingVideo=inPip
+         // The system owns the floating-window controls. Keep the same decoder/AndroidView
+@@ -606,6 +623,7 @@
+     }
+ 
+     override fun onResume() {
++        qaPip("lifecycle.onResume")
+         super.onResume()
+         if(Student.lesson(selected)==selected && !store.historyIsCurrent(historyTicket) && panel!=Panel.Login) {
+             fail(Panel.Login)
+@@ -613,6 +631,7 @@
+         player?.onResume()
+     }
+     override fun onPause() {
++        qaPip("lifecycle.onPause")
+         // Bunny marks its own lifecycle pause as resumable. A public explicit pause clears that
+         // flag; returning to the classroom must not restart audio until the learner taps Play.
+         // Android also sends onPause on entry to explicit PiP. Starting from Pause
+@@ -624,6 +643,7 @@
+         super.onPause()
+     }
+     override fun onStop() {
++        qaPip("lifecycle.onStop")
+         // Dismissing the pinned window can skip a second onPause. The live decoder,
+         // not the time shown on entry to PiP, owns the final local bookmark.
+         if(androidVideo!=null) {
+--- a/app/src/main/java/dev/mh/seerahpori/AndroidVideo.kt
++++ b/app/src/main/java/dev/mh/seerahpori/AndroidVideo.kt
+@@ -122,6 +122,7 @@
+     }
+ 
+     fun control(action:MediaAction,at:Int) {
++        if(action==MediaAction.Play || action==MediaAction.Pause) android.util.Log.i("SeerahPipQA","t="+android.os.SystemClock.uptimeMillis()+" sdk.control="+action+" closed="+closed+" inAd="+inAd)
+         if(closed) return
+         when(action) {
+             MediaAction.Pause -> view.pause()

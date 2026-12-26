@@ -673,6 +673,7 @@ class PublicFullscreenScrubDeviceTest {
                 android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
         }
         val scenario=ActivityScenario.launch<ClassroomActivity>(Intent(ctx,ClassroomActivity::class.java).putExtra(ClassroomActivity.URL,lesson))
+        var cleanupTrace:PipReentryTrace?=null
         try {
             val classroom=main{active() as ClassroomActivity}
             val task=main{classroom.taskId}
@@ -683,6 +684,12 @@ class PublicFullscreenScrubDeviceTest {
                 player?.let{it.isPlaying() && it.getCurrentPosition()>5200 && it.getDuration()>30000}==true
             }}
             val engine=player!!
+            val probe=InstrumentationRegistry.getArguments().getString("pipProbe")
+            val trace=if(probe=="immediate" || probe=="stable-focus") main{
+                PipReentryTrace(classroom,requireNotNull(sdkSurface(classroom).player),requireNotNull(probe))
+            } else null
+            cleanupTrace=trace
+            var ordinal=0
             fun at()=main{engine.getCurrentPosition()}
             fun playing()=main{engine.isPlaying()}
             touchVolume(classroom,.40f)
@@ -693,6 +700,7 @@ class PublicFullscreenScrubDeviceTest {
                 find(classroom.window.decorView){it as? BunnyStreamPlayer}===engine
             fun log(s:String)=inst.sendStatus(2,Bundle().apply{putString("stream","\n"+s+"\n")})
             fun enterByTap() {
+                ordinal++
                 assertFalse("Already in PiP before explicit tap",inPip())
                 fun icon()=main{
                     val id=classroom.resources.getIdentifier("bunny_pip","id",classroom.packageName)
@@ -704,7 +712,19 @@ class PublicFullscreenScrubDeviceTest {
                     touch(b.left+b.width()*.28f,b.top+b.height()*.27f)
                     until("Provider PiP control not visible on this public lesson",4000){iconBox=icon();iconBox!=null}
                 }
+                if(ordinal==2 && trace?.mode=="stable-focus") {
+                    // Independent comparison process only. Never wait here in the immediate arm.
+                    var key:String?=null;var since=0L
+                    until("Stable-focus comparison never acquired an unchanged focused visible target",4000) {
+                        val next=main{trace.stableKey()}
+                        val now=SystemClock.uptimeMillis()
+                        if(next!=key || next==null){key=next;since=now}
+                        next!=null && now-since>=350
+                    }
+                    iconBox=icon()
+                }
                 val b=requireNotNull(iconBox)
+                if(trace!=null) main{trace.arming(ordinal,b)}
                 touch(b.exactCenterX(),b.exactCenterY())
                 until("Tapping the visible provider PiP button did not pin the classroom",9000){inPip()}
                 until("Pinned window must show only the same decoder, not the curriculum or transport",9000){main{
@@ -749,6 +769,7 @@ class PublicFullscreenScrubDeviceTest {
                     }
                     acted
                 }
+                if(trace!=null && action==AccessibilityNodeInfo.ACTION_EXPAND) main{trace.expandAccepted()}
                 log("System PiP "+id+" accepted; "+seen)
             }
             fun inline() {
@@ -766,6 +787,7 @@ class PublicFullscreenScrubDeviceTest {
             inline()
             until("Expanding a playing window stopped playback"){playing() && at()>floating+800}
             log("Playing PiP clock: "+before+"ms → "+floating+"ms → inline "+at()+"ms")
+            if(trace!=null) main{trace.point("before-pause-action")}
             clickTag("play-pause")
             until("Explicit pause did not settle"){!playing()}
             val paused=at()
@@ -779,8 +801,10 @@ class PublicFullscreenScrubDeviceTest {
             assertFalse("Expanding a paused PiP restarted the lesson",playing())
             assertTrue("Expanded paused window lost position",abs(at()-paused)<=350)
             log("Paused PiP round trip: "+paused+"ms → "+at()+"ms")
+            if(trace!=null) main{trace.point("before-explicit-play")}
             clickTag("play-pause")
             until("Explicit play not resumed"){playing()}
+            if(trace!=null) main{trace.point("explicit-play-resumed")}
             enterByTap()
             val entry=at()
             until("No sustained playback before closing PiP"){playing() && at()>entry+5200}
@@ -795,8 +819,14 @@ class PublicFullscreenScrubDeviceTest {
                 finalBookmark>=closing/1000-1 && finalBookmark<=closing/1000+5)
             assertEquals("Closing PiP touched a different lesson",neighbourBefore,store.position(neighbour))
             log("Dismissed playing PiP: entry="+entry+"ms, closing="+closing+"ms, saved="+finalBookmark+"s")
+        } catch(e:AssertionError) {
+            cleanupTrace?.let{trace->
+                val windows=automation.windows
+                main{trace.point("assertion-failed");trace.failedWindows(windows)}
+            }
+            throw e
         } finally {
-            try{scenario.close()} finally {
+            try{main{cleanupTrace?.close()};scenario.close()} finally {
                 automation.serviceInfo=automation.serviceInfo.apply{flags=oldFlags}
                 if(hadMarker) store.savePosition(lesson,priorMarker) else prefs.edit().remove("seconds:$lesson").commit()
             }

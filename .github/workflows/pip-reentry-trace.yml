@@ -1,0 +1,113 @@
+name: Focused public PiP re-entry diagnostic
+on:
+  push:
+    branches: [qa/public-pip-reentry-trace]
+    paths:
+      - '.github/workflows/pip-reentry-trace.yml'
+      - 'tools/qa/pip-reentry-observers.patch'
+      - 'app/src/androidTest/**'
+
+permissions:
+  contents: read
+
+jobs:
+  reader:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Get the 0.4.0 source for the upgrade check
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: e527a9a48853f41463f9150d9ce30b03aa72623a
+          path: .baseline
+          persist-credentials: false
+      - name: Set up API 35 and compile the test APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "platforms;android-36" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+          # This branch never changes production sources. Apply logging only to this disposable debug build.
+          test "$(git rev-parse HEAD:app/src/main)" = 13a7acfca423b79003241402049556f6ed7b0ff1
+          git apply --check tools/qa/pip-reentry-observers.patch
+          git apply tools/qa/pip-reentry-observers.patch
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+          (cd .baseline && ./gradlew :app:assembleDebug)
+      - name: Run both independent guest input arms once, even when one fails
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --name reader --device pixel_6 --force \
+            --path "$ANDROID_AVD_HOME/reader.avd" --package "system-images;android-35;google_apis;x86_64" <<<no
+          test -s "$ANDROID_AVD_HOME/reader.avd/config.ini"
+          if [[ ! -s "$ANDROID_AVD_HOME/reader.ini" ]]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/reader.avd" > "$ANDROID_AVD_HOME/reader.ini"
+          fi
+          emulator -list-avds | grep -x reader
+          if [[ ! -w /dev/kvm ]]; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+          adb start-server
+          emulator -avd reader -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -cores 2 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator_pid=$!
+          trap 'adb emu kill || true' EXIT
+          for attempt in {1..120}; do
+            if ! kill -0 "$emulator_pid" 2>/dev/null || [[ "$attempt" == 120 ]]; then
+              tail -60 "$RUNNER_TEMP/emulator.log"
+              exit 1
+            fi
+            if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then
+              break
+            fi
+            sleep 2
+          done
+          package=dev.mh.seerahpori
+          function runCheck() {
+            local className=$1
+            shift
+            adb shell am instrument -w -r -e class "$package.$className" "$@" \
+              "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee "$RUNNER_TEMP/android-result.log"
+            grep -q 'INSTRUMENTATION_STATUS_CODE: 0' "$RUNNER_TEMP/android-result.log"
+            grep -Eq 'OK \(1 tests?\)' "$RUNNER_TEMP/android-result.log"
+          }
+          adb install -t .baseline/app/build/outputs/apk/debug/app-debug.apk
+          adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          runCheck UpgradeDeviceTest -e upgradePhase seed
+          adb install -r -t app/build/outputs/apk/debug/app-debug.apk
+          runCheck UpgradeDeviceTest -e upgradePhase verify
+          function arm() {
+            local mode=$1
+            local log="$RUNNER_TEMP/pip-$mode.log"
+            local outcome=0
+            adb shell input keyevent KEYCODE_WAKEUP || return 1
+            adb shell wm dismiss-keyguard || return 1
+            # Each invocation gets its own instrumentation process and Activity/player.
+            # Device and data stay the same; the original PiP test saves/restores its marker.
+            adb logcat -c || return 1
+            echo "PIP_ARM_BEGIN $mode"
+            adb shell am instrument -w -r -e class "$package.PublicFullscreenScrubDeviceTest#explicitPictureInPictureKeepsOnlyTheSameLessonAndStopsOnClose" \
+              -e publicPreview yes -e pipProbe "$mode" "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee "$log" || outcome=1
+            grep -q 'INSTRUMENTATION_STATUS_CODE: 0' "$log" && grep -Eq 'OK \(1 tests?\)' "$log" || outcome=1
+            # Only our numeric/enum/touch trace, not provider URLs, request data, or general device logs.
+            adb logcat -d -v brief -s 'SeerahPipQA:I' '*:S' >"$RUNNER_TEMP/observations-$mode.log" || return 1
+            cat "$RUNNER_TEMP/observations-$mode.log"
+            grep -q 'provider.button.pointer=ACTION_DOWN' "$RUNNER_TEMP/observations-$mode.log" &&
+              grep -q 'entry.return origin=framework result=' "$RUNNER_TEMP/observations-$mode.log" &&
+              grep -q 'mode.callback=true' "$RUNNER_TEMP/observations-$mode.log" || outcome=1
+            echo "PIP_ARM_END $mode exit=$outcome"
+            return "$outcome"
+          }
+          result=0
+          arm immediate || result=1
+          arm stable-focus || result=1
+          exit "$result"
