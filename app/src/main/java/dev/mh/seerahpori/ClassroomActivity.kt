@@ -23,6 +23,9 @@ import kotlin.coroutines.resume
 import org.json.JSONTokener
 import org.jsoup.Jsoup
 
+private data class ClassroomReading(val book:Syllabus?,val video:LessonVideo?,val documents:List<StudyDocument>,
+    val tools:List<LessonTool>,val previewCourse:String?)
+
 /** Native classroom. Only the provider's video rectangle is ever exposed by the media surface. */
 class ClassroomActivity : ComponentActivity() {
     companion object { const val URL="dev.mh.seerahpori.page" }
@@ -36,6 +39,7 @@ class ClassroomActivity : ComponentActivity() {
     private var updating by mutableStateOf(false)
     private var refreshJob:Job?=null
     private var discoverJob:Job?=null
+    private var previewCourse by mutableStateOf<String?>(null)
     private var listError by mutableStateOf(false)
     private var player by mutableStateOf<WebView?>(null)
     private var nativeSource:LessonVideo?=null
@@ -88,7 +92,7 @@ class ClassroomActivity : ComponentActivity() {
                     if(remove) store.remove(item.link) else store.save(item)
                     saved=store.all().find { it.link==selected }
                 },resources,::requestSignIn,lessonTools,
-                quizTarget==selected,{quizTarget=null},::refreshProgress,updating,::seek,nativeFullscreen || floatingVideo,::changeLessonVolume)
+                quizTarget==selected,{quizTarget=null},::refreshProgress,updating,::seek,nativeFullscreen || floatingVideo,::changeLessonVolume,previewCourse)
         } } }
     }
     override fun onSaveInstanceState(outState:Bundle) {
@@ -119,6 +123,7 @@ class ClassroomActivity : ComponentActivity() {
         discoverJob?.cancel()
         updating=false
         if(link!=selected || !embedded) {
+            previewCourse=null
             resources=emptyList()
             lessonTools=emptyList()
         }
@@ -143,7 +148,7 @@ class ClassroomActivity : ComponentActivity() {
                     val docs=if(book!=null) runCatching { StudyDocuments.resources(doc) }.getOrDefault(emptyList())
                         else emptyList()
                     val tools=if(book!=null) LessonTool.available(doc) else emptyList()
-                    Triple(book,LessonVideo.from(doc,link),docs to tools)
+                    ClassroomReading(book,LessonVideo.from(doc,link),docs,tools,PublicPreviewOutlines.source(link,doc))
                 }
             }
             if(round!=serial) return@launch
@@ -151,11 +156,13 @@ class ClassroomActivity : ComponentActivity() {
                 fail(Panel.Login)
                 return@launch
             }
-            result.getOrNull()?.first?.let { syllabus=it }
-            resources=result.getOrNull()?.third?.first.orEmpty()
-            lessonTools=result.getOrNull()?.third?.second.orEmpty()
-            if(result.getOrNull()?.first!=null) discoverIfNeeded(round,link)
-            val source=result.getOrNull()?.second
+            val page=result.getOrNull()
+            page?.book?.let { syllabus=it }
+            resources=page?.documents.orEmpty()
+            lessonTools=page?.tools.orEmpty()
+            previewCourse=page?.previewCourse
+            if(page?.book!=null) discoverIfNeeded(round,link)
+            val source=page?.video
             if(source!=null) {
                 nativeSource=source
                 panel=Panel.NativeIdle

@@ -79,8 +79,8 @@ class PublicPreviewOutlineDeviceTest {
             lockedRow.assertExists().assertHasNoClickAction()
             ui.onAllNodesWithTag("outline-play:"+sibling).assertCountEquals(0)
             ins.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            ui.waitUntil(8000){ui.onAllNodesWithTag("preview-outline-search").fetchSemanticsNodes().isEmpty()}
             awaitTag("preview-course-outline")
-            ui.onNodeWithTag("preview-outline-search").assertDoesNotExist()
             val after=clock()!!
             assertSame(initialPlayer,after.view);assertFalse(after.playing)
             assertTrue("No progress underneath the outline",abs(after.millis-paused)<700)
@@ -92,7 +92,9 @@ class PublicPreviewOutlineDeviceTest {
             ui.onNodeWithTag("preview-outline-rows").performScrollToNode(choice)
             ui.onNode(choice).performClick()
             awaitTag("start-android-video",50000)
-            ui.onNodeWithText(c.samples.first().en).assertExists()
+            assertTrue(ui.onAllNodesWithText(c.samples.first().en).fetchSemanticsNodes().isNotEmpty())
+            ui.onNodeWithText("Free lesson "+c.samples.first().number).assertExists()
+            ui.onNodeWithText("Free lesson "+c.samples[1].number).assertDoesNotExist()
             assertNull("Second preview must wait for a deliberate Play",clock())
             assertTrue("Switch saved the original preview's paused position",abs(StudyStore(ins.targetContext).position(shown)-paused/1000)<=1)
             ins.sendStatus(2,Bundle().apply{putString("stream","Public guest outline: "+modules.size+" modules, "+rows.size+" classes, "+free.size+" visible free links; enrollment-only title was inert; same decoder paused on Back; sibling opened idle.\n")})

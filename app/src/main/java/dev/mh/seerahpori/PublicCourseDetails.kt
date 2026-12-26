@@ -122,7 +122,7 @@ object PublicCourseDetails {
         return activeControl(toggle)
     }
 
-    private fun activeControl(element:Element):Boolean =
+    internal fun activeControl(element:Element):Boolean =
         (sequenceOf(element)+element.parents().asSequence()).none { node ->
             val style=node.attr("style").lowercase().replace(Regex("\\s+"),"")
             node.tagName() in setOf("template","noscript","form") || node.hasAttr("hidden") ||
@@ -177,6 +177,14 @@ object PublicCourseDetails {
         return target.takeIf { modules.sumOf { module -> module.lessons.count { it.free && it.preview==target } }==1 }
     }
 
+    /** Collapsed details still publish their children on expand. Hidden/inert rows don't. */
+    private fun outlineText(parent:Element,selector:String,limit:Int):String {
+        val field=parent.select(selector).singleOrNull()?.takeIf(::activeControl) ?: return ""
+        val clean=field.clone()
+        clean.getAllElements().filter { it!==clean && !activeControl(it) }.forEach { it.remove() }
+        return visibleText(clean).take(limit)
+    }
+
     fun parse(url:String,doc:Document):PublicCourseDetail {
         require(PublicCourseRoutes.detail(url)==url)
         doc.selectFirst("link[rel=canonical][href]")?.attr("href")?.let {
@@ -191,16 +199,18 @@ object PublicCourseDetails {
             val rows=node.readTexts(".course-points__item")
             if(heading.isBlank() || rows.isEmpty()) null else PointSection(heading,rows)
         }
-        val modules=if(bundle) emptyList() else main.select("details.curriculum__module").mapNotNull { node ->
-            val heading=node.readText(".curriculum__title").ifBlank { return@mapNotNull null }
-            val lessons=node.select("li.curriculum__lesson").mapNotNull lesson@{ item ->
-                val label=item.readText(".curriculum__lesson-title").ifBlank { return@lesson null }
+        val modules=if(bundle) emptyList() else main.select("details.curriculum__module").filter(::activeControl).mapNotNull { node ->
+            val heading=outlineText(node,".curriculum__title",240).ifBlank { return@mapNotNull null }
+            val lessons=node.select("li.curriculum__lesson").filter {
+                activeControl(it) && it.closest("details.curriculum__module")===node
+            }.mapNotNull lesson@{ item ->
+                val label=outlineText(item,".curriculum__lesson-title",240).ifBlank { return@lesson null }
                 val free=item.hasClass("is-free")
                 val watch=if(free) item.select("a.curriculum__watch").singleOrNull()?.takeIf(::activeControl) else null
                 val preview=watch?.let { knownPreview(it.attr("href"),url) }
-                PublicLesson(label,item.readText(".curriculum__lesson-no",80),free,preview)
+                PublicLesson(label,outlineText(item,".curriculum__lesson-no",80),free,preview)
             }
-            PublicModule(heading,node.readText(".curriculum__meta",120),lessons)
+            PublicModule(heading,outlineText(node,".curriculum__meta",120),lessons)
         }
         val included=if(!bundle) emptyList() else main.select("a.bundle-course__link,a.bundle-book").mapNotNull { node ->
             val course=node.hasClass("bundle-course__link")

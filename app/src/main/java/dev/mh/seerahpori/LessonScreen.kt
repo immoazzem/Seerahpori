@@ -94,7 +94,7 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
                  resources:List<StudyDocument> = emptyList(), signIn:()->Unit={},
                  tools:List<LessonTool> = emptyList(),openQuiz:Boolean=false,consume:()->Unit={},
                  refresh:(()->Unit)?=null,updating:Boolean=false,seek:((Int)->Unit)?=null,
-                 nativeFullscreen:Boolean=false,setLessonVolume:((Int)->Unit)?=null) {
+                 nativeFullscreen:Boolean=false,setLessonVolume:((Int)->Unit)?=null,previewCourse:String?=null) {
     val english=Lang.current
     val pos=book?.at(link) ?: -1
     val active=book?.all?.getOrNull(pos)
@@ -106,6 +106,8 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
     LaunchedEffect(link,tools,openQuiz) {
         if(openQuiz && LessonTool.Quiz in tools) { consume();openTool(LessonTool.Quiz) }
     }
+    val outlineSource=previewCourse?.takeIf { Student.preview(link)?.url==it }
+    var fullOutline by rememberSaveable(link) { mutableStateOf(false) }
     var editing by remember(link) { mutableStateOf(false) }
     var filter by rememberSaveable(link) { mutableStateOf("") }
     var searching by rememberSaveable(link) { mutableStateOf(false) }
@@ -119,8 +121,15 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
             if(!nativeFullscreen) Row(Modifier.fillMaxWidth().background(Paper).padding(horizontal=4.dp),
                 verticalAlignment=Alignment.CenterVertically) {
                 IconAction(Glyph.BACK,tr("ফিরুন","Back"),onClick=close)
-                Label(course?.let { tr(it.bn,it.en) } ?: tr("আমার কোর্স","My course"),16,FontWeight.SemiBold,
-                    modifier=Modifier.weight(1f),lines=1)
+                val courseName=course?.let { tr(it.bn,it.en) } ?: tr("আমার কোর্স","My course")
+                if(outlineSource!=null && (panel==Panel.NativeIdle || panel==Panel.NativeReady || panel==Panel.Ready)) {
+                    Column(Modifier.weight(1f).heightIn(min=48.dp).testTag("preview-course-outline")
+                        .clickable(role=androidx.compose.ui.semantics.Role.Button) { action(MediaAction.Pause);fullOutline=true },
+                        verticalArrangement=Arrangement.Center) {
+                        Label(courseName,15,FontWeight.SemiBold,lines=1)
+                        Label(tr("পুরো পাঠ্যসূচি","Full course outline"),12,FontWeight.Medium,Pine)
+                    }
+                } else Label(courseName,16,FontWeight.SemiBold,modifier=Modifier.weight(1f),lines=1)
                 if(panel==Panel.NativeIdle || panel==Panel.NativeReady || panel==Panel.NativeStarting) {
                     TextButton(onClick={action(MediaAction.Embedded)},modifier=Modifier.testTag("course-player")) {
                         Label(tr("কোর্স প্লেয়ার","Course player"),13,FontWeight.SemiBold,Pine)
@@ -260,6 +269,8 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
                     top=if(!side && showPlayer) playerHeight else 0.dp).background(Backdrop),content=content)
             }
         }
+        if(fullOutline && outlineSource!=null && !nativeFullscreen)
+            PublicPreviewOutlineScreen(link,outlineSource,select,{fullOutline=false})
         activeTool?.let { tool -> key(link,tool) { LessonToolDialog(link,name,tool,signIn) {activeTool=null} } }
         if(editing) EditPage(saved ?: Page(link,name),saved!=null,{editing=false}) { item,remove ->
             save(item,remove);editing=false
