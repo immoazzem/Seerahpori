@@ -36,12 +36,12 @@ class CampaignInstructorRefreshDeviceTest {
             if(reads.incrementAndGet()==2){starts.countDown();check(release.await(15,TimeUnit.SECONDS))}
             PublicCampaign.readInstructor(current,key).also { if(starts.count==0L) returned.countDown() }
         },close={})}}
-        fun has(tag:String)=ui.onAllNodesWithTag(tag).fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()
+        fun has(tag:String)=ui.activityRule.scenario.instructorFrame(tag)
         fun await(tag:String)=ui.waitUntil(12000){has(tag)}
         val tag="guide-instructor:Teacher";await(tag);ui.runOnIdle{assertEquals(0,reads.get())}
         source.set(page("Fresh body\n\nSecond fresh paragraph"))
         ui.onNodeWithTag(tag).performClick()
-        ui.waitUntil(12000){ui.onAllNodesWithText("Fresh body").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+        ui.waitUntil(12000){ui.activityRule.scenario.instructorFrame(texts=setOf("Fresh body"))}
         ui.onNodeWithText("Second fresh paragraph").assertExists();ui.onNodeWithText("Old body").assertDoesNotExist()
         ui.onNodeWithTag(tag).performClick();ui.onNodeWithText("Fresh body").assertDoesNotExist()
         source.set(page("Superseded body"));ui.onNodeWithTag(tag).performClick()

@@ -32,7 +32,7 @@ class CampaignInstructorDeviceTest {
         val faq=doc.select("section[aria-labelledby=lp-faq] details").first()!!
         val question=faq.select("summary > span:not([aria-hidden])").single().text()
         val answer=faq.select("p.faq__answer").single().text()
-        fun await(tag:String)=ui.waitUntil(35000){ui.onAllNodesWithTag(tag).fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+        fun await(tag:String)=ui.waitUntil(35000){ui.activityRule.scenario.instructorFrame(tag)}
         fun jump(list:String,matcher:SemanticsMatcher)=ui.onNodeWithTag(list).performScrollToNode(matcher)
         fun gotoText(list:String,text:String) {jump(list,hasText(text));ui.onNodeWithText(text).assertExists()}
         fun back()=ui.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
@@ -52,16 +52,17 @@ class CampaignInstructorDeviceTest {
         jump(list,hasTestTag("guide-q:"+question));ui.onNodeWithTag("guide-q:"+question).performClick();gotoText(list,answer)
         button(more,"Collapsed").performSemanticsAction(SemanticsActions.Expand)
         // First paragraph is inserted immediately below the excerpt, before the same close button.
-        ui.waitUntil(35000){ui.onAllNodesWithText(parts.first()).fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty() ||
-            ui.onAllNodesWithText("কম দেখুন").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+        ui.waitUntil(35000){ui.activityRule.scenario.instructorFrame(texts=setOf(parts.first(),"কম দেখুন"))}
         parts.forEach {gotoText(list,it)}
         button("কম দেখুন","Expanded").performSemanticsAction(SemanticsActions.Collapse)
         button(more,"Collapsed");parts.forEach {ui.onNodeWithText(it).assertDoesNotExist()}
         gotoText(list,answer)
         button(more,"Collapsed").performClick()
-        ui.waitUntil(35000){ui.onAllNodesWithText(parts.first()).fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty() ||
-            ui.onAllNodesWithText("কম দেখুন").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
-        gotoText(list,parts.last());back();await("campaign-list")
+        ui.waitUntil(35000){ui.activityRule.scenario.instructorFrame(texts=setOf(parts.first(),"কম দেখুন"))}
+        gotoText(list,parts.last())
+        InstrumentationRegistry.getInstrumentation().sendStatus(2,Bundle().apply {putString("stream",
+            "Instructor live: exact public paragraphs "+parts.map{it.length}+", accessibility Expand/Collapse, independent FAQ and second open verified.\n")})
+        back();await("campaign-list")
         enter();button(more,"Collapsed");ui.onNodeWithContentDescription("Back to campaign").performClick();await("campaign-list")
         back();await("public-course-detail");back();await("public-course-search");ui.onNodeWithTag("public-course-search").assertTextContains(query)
         InstrumentationRegistry.getInstrumentation().sendStatus(2,Bundle().apply {putString("stream",
