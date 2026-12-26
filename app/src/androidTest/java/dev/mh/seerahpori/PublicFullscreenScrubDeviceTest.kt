@@ -97,27 +97,42 @@ class PublicFullscreenScrubDeviceTest {
     }
     /** Fresh API 35 images show a system tutorial above the first immersive video. A real learner
      * taps its "Got it" button before Back reaches the app. Never acknowledge other system dialogs. */
-    private fun waitForFullscreenInput() {
+    private fun waitForFullscreenInput(backTarget: Activity? = null): Long {
+        var since = 0L
+        var settledFor = 0L
         until("Fullscreen must own input after the first-use Android tutorial",7000) {
-            if(main { active()?.hasWindowFocus()==true }) true else {
-                val root=inst.uiAutomation.rootInActiveWindow
-                val pkg=root?.packageName?.toString()
-                if(root!=null && (pkg=="android" || pkg=="com.android.systemui")) {
-                    fun nodes(n:AccessibilityNodeInfo):List<AccessibilityNodeInfo> =
-                        listOf(n)+(0 until n.childCount).flatMap{i->n.getChild(i)?.let(::nodes).orEmpty()}
-                    val all=nodes(root)
-                    val coach=all.any{n->
-                        val s=n.text?.toString().orEmpty().lowercase()
-                        "full screen" in s || "fullscreen" in s || ("exit" in s && "swipe" in s)
-                    }
-                    if(coach) all.firstOrNull{ it.isEnabled && it.text?.toString().equals("Got it",true) }?.let { button->
-                        // Android-owned tutorial: use its advertised click action, not app-window input injection.
-                        if(button.isClickable) button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                    }
-                }
-                false
+            val appFocused = main {
+                val a = active()
+                a != null && a.hasWindowFocus() && (backTarget == null || a === backTarget)
             }
+            if (appFocused && backTarget == null) return@until true
+            val window = inst.uiAutomation.rootInActiveWindow
+            val pkg = window?.packageName?.toString()
+            val now = SystemClock.elapsedRealtime()
+            if (backTarget != null && appFocused && pkg == backTarget.packageName) {
+                if (since == 0L) since = now
+                settledFor = now - since
+                // A fresh immersive window briefly reported app focus before Android took it.
+                // Back is a global key: wait for both the actual input owner and the Activity.
+                return@until settledFor >= 450L
+            }
+            since = 0L
+            if(window!=null && (pkg=="android" || pkg=="com.android.systemui")) {
+                fun nodes(n:AccessibilityNodeInfo):List<AccessibilityNodeInfo> =
+                    listOf(n)+(0 until n.childCount).flatMap{i->n.getChild(i)?.let(::nodes).orEmpty()}
+                val all=nodes(window)
+                val coach=all.any{n->
+                    val s=n.text?.toString().orEmpty().lowercase()
+                    "full screen" in s || "fullscreen" in s || ("exit" in s && "swipe" in s)
+                }
+                if(coach) all.firstOrNull{ it.isEnabled && it.text?.toString().equals("Got it",true) }?.let { button->
+                    // Android-owned tutorial: use its advertised click action, not app-window input injection.
+                    if(button.isClickable) button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                }
+            }
+            false
         }
+        return settledFor
     }
     @Test fun scrubPausedAndPlayingAcrossFullscreenThenReturnToSameClass() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("publicPreview")=="yes")
@@ -202,9 +217,15 @@ class PublicFullscreenScrubDeviceTest {
             SystemClock.sleep(1300)
             assertFalse("Paused scrub must not start in fullscreen",playing())
             assertTrue("Paused fullscreen changes position",abs(at()-scrubbed)<=550)
-            waitForFullscreenInput()
-            evidence("Paused in landscape before Android Back")
+            evidence("Paused in landscape before checking the Android Back input owner")
+            val ownershipMillis=waitForFullscreenInput(home)
+            val owner=inst.uiAutomation.rootInActiveWindow?.packageName?.toString()
+            val focused=main { active()===home && home.hasWindowFocus() }
+            assertTrue("Lost the classroom input window before the single Back: owner="+owner+", appFocused="+focused,
+                owner==home.packageName && focused)
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            inst.sendStatus(2,Bundle().apply { putString("stream","Single Android Back dispatched after fullscreen owner="+owner+
+                ", classroom focused="+focused+", stable owner "+ownershipMillis+"ms.\n") })
             try {until("Back must restore the same course, lesson, scrubber and orientation"){returned()}}
             catch(e:AssertionError){throw AssertionError("Android Back: "+diagnosis(),e)}
             SystemClock.sleep(1100)
