@@ -1,9 +1,12 @@
 package dev.mh.seerahpori
 
 import android.app.Activity
+import android.accessibilityservice.AccessibilityService
+import android.content.Context
 import android.os.Bundle
 import android.os.SystemClock
-import android.view.KeyEvent
+import android.view.WindowInsets
+import android.view.inspector.WindowInspector
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.test.*
@@ -41,10 +44,39 @@ class PublicPreviewOutlineDeviceTest {
     private fun awaitTag(t:String,ms:Long=18000) {
         ui.waitUntil(ms){ui.onAllNodesWithTag(t).fetchSemanticsNodes().isNotEmpty()}
     }
+    private data class WindowState(val outlineFocused:Boolean,val ime:Boolean)
+    private fun windowState():WindowState {
+        var state=WindowState(false,false)
+        ins.runOnMainSync {
+            val a=activity() as? ClassroomActivity ?: return@runOnMainSync
+            val top=WindowInspector.getGlobalWindowViews().lastOrNull{it.isAttachedToWindow && it.hasWindowFocus()} ?: return@runOnMainSync
+            state=WindowState(top!==a.window.decorView,top.rootWindowInsets?.isVisible(WindowInsets.Type.ime())==true)
+        }
+        return state
+    }
+    private fun systemBackToLesson() {
+        // On a real phone Back goes to the IME first if it is still open. Do not send a
+        // second Back to the classroom or guess from hasFocus on the search text field.
+        fun present()=ui.onAllNodesWithTag("preview-outline-search").fetchSemanticsNodes().isNotEmpty()
+        ui.waitUntil(10000){windowState().outlineFocused}
+        if(windowState().ime) {
+            assertTrue("Android did not accept keyboard Back",ins.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+            ui.waitUntil(10000){!present() || !windowState().ime}
+        }
+        if(present()) {
+            ui.waitUntil(10000){windowState()==WindowState(true,false)}
+            assertTrue("Android did not accept outline Back",ins.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+        }
+        ui.waitUntil(10000){!present()}
+    }
     @Test fun guestReadsTheWholePublishedCourseAndSwitchesOnlyToAnotherFreePreview() {
+        val prefs=ins.targetContext.getSharedPreferences("shelf",Context.MODE_PRIVATE)
+        assertTrue("Only the disposable upgrade fixture is eligible",prefs.getBoolean("upgradeTest",false))
         val c=courses.first()
         val shown=c.preview(c.samples[1])
         val sibling=c.preview(c.samples.first())
+        val old=listOf(shown,sibling).associateWith{key->prefs.contains("seconds:"+key) to prefs.getInt("seconds:"+key,0)}
+        val recent=prefs.getString("last-public",null)
         val previewDoc=Student.fetch(shown)
         val target=previewDoc.select("main a[href]").single{it.text()=="কোর্সের বিস্তারিত দেখুন"}.absUrl("href")
         assertEquals(c.url,target)
@@ -76,10 +108,9 @@ class PublicPreviewOutlineDeviceTest {
             ui.onNodeWithTag("preview-outline-search").performTextInput(lockedName)
             ui.onNodeWithTag("preview-outline-search").performImeAction()
             val lockedRow=ui.onNode(hasTestTag("outline-reference") and hasAnyDescendant(hasText(lockedName)),useUnmergedTree=true)
-            lockedRow.assertExists().assertHasNoClickAction()
+            lockedRow.assertExists().assertHasNoClickAction().assert(!hasAnyDescendant(hasClickAction()))
             ui.onAllNodesWithTag("outline-play:"+sibling).assertCountEquals(0)
-            ins.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-            ui.waitUntil(8000){ui.onAllNodesWithTag("preview-outline-search").fetchSemanticsNodes().isEmpty()}
+            systemBackToLesson()
             awaitTag("preview-course-outline")
             val after=clock()!!
             assertSame(initialPlayer,after.view);assertFalse(after.playing)
@@ -100,6 +131,13 @@ class PublicPreviewOutlineDeviceTest {
             ins.sendStatus(2,Bundle().apply{putString("stream","Public guest outline: "+modules.size+" modules, "+rows.size+" classes, "+free.size+" visible free links; enrollment-only title was inert; same decoder paused on Back; sibling opened idle.\n")})
         } finally {
             ins.runOnMainSync { (activity() as? ClassroomActivity)?.finish() }
+            ins.waitForIdleSync()
+            // Leave both disposable public markers as found: the independent playback
+            // regression later in the same emulator is entitled to a pristine marker.
+            val restore=prefs.edit()
+            old.forEach { (key,before)->if(before.first) restore.putInt("seconds:"+key,before.second) else restore.remove("seconds:"+key) }
+            if(recent==null) restore.remove("last-public") else restore.putString("last-public",recent)
+            assertTrue(restore.commit())
         }
     }
 }
