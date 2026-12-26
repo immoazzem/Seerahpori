@@ -509,7 +509,7 @@ class PublicFullscreenScrubDeviceTest {
     }
 
     /** Touch the actual inline control. No setting a view-model, SDK volume or Android stream from the test. */
-    private fun touchVolume(a:Activity,fraction:Float) {
+    private fun touchVolume(a:Activity,fraction:Float,dragTo:Float=fraction) {
         var geometry:FloatArray?=null
         until("Playing public preview has no adjustable lesson-volume slider",7000){main{
             val (v,tree)=root(a) ?: return@main false
@@ -521,7 +521,7 @@ class PublicFullscreenScrubDeviceTest {
             true
         }}
         val (left,y,width)=requireNotNull(geometry)
-        touch(left+width*fraction,y)
+        touch(left+width*fraction,y,left+width*dragTo)
     }
 
     private fun sdkSurface(a:Activity)=picture(a) as net.bunny.bunnystreamplayer.ui.widget.BunnyPlayerView
@@ -608,14 +608,30 @@ class PublicFullscreenScrubDeviceTest {
             tapSdkMute(a)
             until("Provider Unmute did not restore the learner's previous level"){abs(observe().first-high)<.001f && !main{sdk.isMuted()}}
             matchUi(high)
-            touchVolume(a,.001f)
-            until("The slider's zero end did not mute the SDK"){observe().first==0f && main{sdk.isMuted()}}
+            log("paused gain="+high+", SDK icon muted to 0 and restored "+observe().first)
+            // Material3 1.4.0 enlarges the horizontal accessibility box beyond the pointer track.
+            // Use the slider's actual SetProgress action for an exact one-step change to zero.
+            assertTrue("The learner's slider must offer an accessible exact minimum",main{
+                root(a)?.second?.let{node(it,"lesson-volume")}?.config
+                    ?.getOrNull(SemanticsActions.SetProgress)?.action?.invoke(0f)==true
+            })
+            until("Setting the learner's slider to its minimum did not mute the SDK"){observe().first==0f && main{sdk.isMuted()}}
+            matchUi(0f)
             tapSdkMute(a)
             until("SDK Unmute after slider zero did not restore prior gain"){abs(observe().first-high)<.001f}
             matchUi(high)
+            // Independently exercise the actual physical endpoint. Start inside the visible slider
+            // and drag past its left end: a captured pointer is not a tap outside the track.
+            touchVolume(a,.75f,-.04f)
+            try { until("Dragging the real slider to its left stop did not mute the lesson"){observe().first==0f && main{sdk.isMuted()}} }
+            catch(e:AssertionError) { throw AssertionError("After physical end drag: SDK/Media3="+observe()+", visible percent="+shown(),e) }
+            matchUi(0f)
+            touchVolume(a,.75f)
+            until("A physical tap must restore the same intermediate level from a silent slider"){abs(observe().first-high)<.001f && !main{sdk.isMuted()}}
+            matchUi(high)
             assertFalse("Adjusting paused volume started the lesson",main{player.isPlaying})
             assertTrue("Adjusting paused volume moved the lesson",abs(observe().second-paused)<=250L)
-            log("paused "+low+" -> "+high+" -> SDK mute 0 -> "+high+" -> slider zero -> "+high+" at "+paused+"ms")
+            log("paused "+low+" -> "+high+" -> SDK mute 0 -> "+high+" -> accessible zero -> "+high+" -> physical drag to zero -> "+high+" at "+paused+"ms")
             assertEquals("Changing volume touched the neighbouring bookmark",old.getValue(neighbour).second,store.position(neighbour))
             // Navigate using the classroom's actual Previous button to a second known free preview.
             clickTag("previous")
