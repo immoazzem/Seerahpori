@@ -76,6 +76,8 @@ private fun CourseBrowserPane(entry:CourseCategoryVisit?,close:()->Unit,openPage
     val categoryScroll=key(catalogUrl) { rememberLazyListState() }
     val scope=rememberCoroutineScope()
     var refresh by remember { mutableIntStateOf(0) }
+    // Keep only identities for this list, not publisher text or an entitlement.
+    var expandedCards by rememberSaveable(catalogUrl) { mutableStateOf(arrayListOf<String>()) }
     var selected by rememberSaveable { mutableStateOf("") }
     var detailRefresh by remember { mutableIntStateOf(0) }
     val detailStates=rememberSaveableStateHolder()
@@ -109,7 +111,7 @@ private fun CourseBrowserPane(entry:CourseCategoryVisit?,close:()->Unit,openPage
             IconAction(Glyph.BACK,tr("ফিরুন","Back"),onClick=up)
             Label(if(selected.isBlank()) tr("কোর্সের তালিকা","Course catalog") else tr("বিস্তারিত","Course details"),23,FontWeight.Bold,
                 modifier=Modifier.weight(1f).padding(start=2.dp))
-            IconAction(Glyph.REFRESH,tr("হালনাগাদ","Refresh")) { if(selected.isBlank()) refresh++ else detailRefresh++ }
+            IconAction(Glyph.REFRESH,tr("হালনাগাদ","Refresh")) { if(selected.isBlank()) { expandedCards=arrayListOf(); refresh++ } else detailRefresh++ }
         }
         key(refresh) {
             Online(catalogUrl,{}, { target ->
@@ -204,6 +206,11 @@ private fun CourseBrowserPane(entry:CourseCategoryVisit?,close:()->Unit,openPage
                             else Label(tr("মূল্য সাইটে দেখুন","Check price on site"),13,color=Muted)
                             if(course.original.isNotBlank()) Label(tr("আগের মূল্য · ","Previous price · ")+course.original,12,color=Muted)
                             if(course.offer.isNotBlank()) Label(course.offer,12,FontWeight.Medium,Pine)
+                            PublicCardSummary(course,course.url in expandedCards) {
+                                expandedCards=ArrayList(expandedCards).apply {
+                                    if(!remove(course.url)) add(course.url)
+                                }
+                            }
                             Action(tr("বিস্তারিত দেখুন","View details"),
                                 Modifier.fillMaxWidth(),onClick={
                                     if(PublicCourseRoutes.detail(course.url)==course.url) { selected=course.url; detailRefresh=0 }

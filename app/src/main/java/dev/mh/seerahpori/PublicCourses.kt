@@ -34,7 +34,8 @@ object PublicCourseRoutes {
 }
 
 data class PublicCourse(val url:String,val title:String,val category:String,val price:String,
-                        val original:String,val offer:String,val bundle:Boolean,val bundleCount:String)
+                        val original:String,val offer:String,val bundle:Boolean,val bundleCount:String,
+                        val summary:String="")
 
 private fun Element.courseText(css:String,limit:Int=240)=selectFirst(css)?.text()?.trim()?.take(limit).orEmpty()
 
@@ -58,10 +59,11 @@ object PublicCourses {
             val url=PublicCourseRoutes.detail(link) ?: return@mapNotNull null
             if(bundle != url.startsWith(Site.ROOT+"/bundles/")) return@mapNotNull null
             val title=card.courseText(".course-card__title").ifBlank { return@mapNotNull null }
-            PublicCourse(url,title,card.courseText(".course-card__category",80),
+            val course=PublicCourse(url,title,card.courseText(".course-card__category",80),
                 card.courseText(".course-card__final",80),card.courseText(".course-card__original",80),
                 card.courseText(if(bundle) ".bundle-card__save" else ".course-card__badge",80),
                 bundle,card.courseText(".bundle-card__count",80))
+            course.copy(summary=PublicCardSummaries.read(card,course))
         }.distinctBy { it.url }
         return courses
     }
