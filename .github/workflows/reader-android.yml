@@ -88,7 +88,11 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == "qa/native-preview-full-outline" ]]; then
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
-            runCheck PublicPreviewOutlineDeviceTest
+            # Isolate result selection from Back: both journeys get a fresh process and activity stack.
+            status=0
+            runCheck PublicPreviewOutlineDeviceTest#verifiedSiblingOpensIdleIndependentlyOfSystemBack || status=1
+            runCheck PublicPreviewOutlineDeviceTest#systemBackAndVisibleCloseReturnToTheOriginalPausedClassroom || status=1
+            test "$status" -eq 0
           fi
           if [[ "$GITHUB_REF_NAME" == "qa/native-classroom-lesson-volume" || "$GITHUB_REF_NAME" == "qa/native-preview-full-outline" ]]; then
             adb shell input keyevent KEYCODE_WAKEUP

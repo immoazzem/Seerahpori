@@ -47,32 +47,120 @@ class PublicPreviewOutlineDeviceTest {
     private fun awaitTag(t:String,ms:Long=18000) {
         ui.waitUntil(ms){ui.onAllNodesWithTag(t).fetchSemanticsNodes().isNotEmpty()}
     }
-    private data class WindowState(val outlineFocused:Boolean,val ime:Boolean)
-    private fun windowState():WindowState {
-        var state=WindowState(false,false)
+    private var outline:PublicPreviewOutlineActivity?=null
+    private val life get()=ActivityLifecycleMonitorRegistry.getInstance()
+    private data class Front(val resumed:String,val focus:String,val outlineStage:String,val task:Int,
+        val onOutline:Boolean,val onClass:Boolean,val destroyed:Boolean,val ime:Boolean?)
+    private fun front():Front {
+        lateinit var result:Front
         ins.runOnMainSync {
-            val a=classroom ?: return@runOnMainSync
-            val top=WindowInspector.getGlobalWindowViews().lastOrNull{it.isAttachedToWindow && it.hasWindowFocus()} ?: return@runOnMainSync
-            state=WindowState(top!==a.window.decorView,top.rootWindowInsets?.isVisible(WindowInsets.Type.ime())==true)
+            val a=activity()
+            val o=outline
+            val roots=WindowInspector.getGlobalWindowViews().filter{it.isAttachedToWindow && it.hasWindowFocus()}
+            val decor=a?.window?.decorView
+            val focused=roots.singleOrNull()
+            val owner=when {
+                focused==null -> "none/multiple:"+roots.size
+                o!=null && focused===o.window.decorView -> "outline"
+                classroom!=null && focused===classroom?.window?.decorView -> "classroom"
+                focused===decor && a!=null -> a.javaClass.simpleName
+                else -> "other"
+            }
+            result=Front(a?.javaClass?.simpleName ?: "none/multiple",owner,
+                o?.let{life.getLifecycleStageOf(it).name} ?: "none",a?.taskId ?: -1,
+                a===o && o!=null && owner=="outline",a===classroom && classroom!=null && owner=="classroom",
+                o?.isDestroyed==true,focused?.rootWindowInsets?.isVisible(WindowInsets.Type.ime()))
         }
-        return state
+        return result
     }
-    private fun systemBackToLesson() {
-        // On a real phone Back goes to the IME first if it is still open. Do not send a
-        // second Back to the classroom or guess from hasFocus on the search text field.
-        fun present()=ui.onAllNodesWithTag("preview-outline-search").fetchSemanticsNodes().isNotEmpty()
-        ui.waitUntil(10000){windowState().outlineFocused}
-        if(windowState().ime) {
-            assertTrue("Android did not accept keyboard Back",ins.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
-            ui.waitUntil(10000){!present() || !windowState().ime}
-        }
-        if(present()) {
-            ui.waitUntil(10000){windowState()==WindowState(true,false)}
-            assertTrue("Android did not accept outline Back",ins.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
-        }
-        ui.waitUntil(10000){!present()}
+    private fun note(message:String) {
+        ins.sendStatus(2,Bundle().apply{putString("stream","OUTLINE-QA "+message+"\n")})
     }
-    @Test fun guestReadsTheWholePublishedCourseAndSwitchesOnlyToAnotherFreePreview() {
+    private fun shell(command:String):String=android.os.ParcelFileDescriptor.AutoCloseInputStream(
+        ins.uiAutomation.executeShellCommand(command)).bufferedReader().use { it.readText() }
+    private fun snapshot(label:String) {
+        val wm=shell("dumpsys window")
+        val am=shell("dumpsys activity activities")
+        val im=shell("dumpsys input_method")
+        val kinds=listOf("PublicPreviewOutlineActivity","ClassroomActivity","MainActivity","InputMethod","SystemUI","Launcher")
+        fun owner(line:String?)=if(line==null) "unavailable" else kinds.firstOrNull{line.contains(it,true)} ?: "other"
+        val hist=am.lineSequence().filter{it.contains("Hist #") && it.contains("dev.mh.seerahpori/")}.map{owner(it)}.toList()
+        fun flag(n:String)=Regex(n+"=(true|false|0x[0-9a-fA-F]+|[0-9]+)").find(im)?.groupValues?.get(1) ?: "unavailable"
+        val nodes=runCatching {ui.onAllNodesWithTag("preview-outline-search").fetchSemanticsNodes().size}.getOrDefault(-1)
+        note(label+" "+front()+" composeSearch="+nodes+" osTop="+owner(am.lineSequence().firstOrNull{it.contains("topResumedActivity") || it.contains("mResumedActivity")})+
+            " stack="+hist+" wmFocus="+owner(wm.lineSequence().firstOrNull{it.contains("mCurrentFocus=")})+
+            " imeTarget="+owner(wm.lineSequence().firstOrNull{it.contains("mImeInputTarget")})+" inputShown="+flag("mInputShown")+
+            " showRequested="+flag("mShowRequested")+" imeWindowVis="+flag("mImeWindowVis"))
+    }
+    private fun until(ms:Long, test:()->Boolean):Boolean {
+        val end=SystemClock.elapsedRealtime()+ms
+        while(SystemClock.elapsedRealtime()<end) { if(test()) return true;SystemClock.sleep(65) }
+        return test()
+    }
+    private fun isBack()=front().let{it.onClass && it.destroyed}
+    private fun openOutline() {
+        ui.onNodeWithTag("preview-course-outline").performClick()
+        awaitTag("preview-outline-search",35000)
+        ins.runOnMainSync { outline=activity() as? PublicPreviewOutlineActivity }
+        assertNotNull("The resumed Activity must be the outline itself",outline)
+        assertTrue("The outline's own decor must have window focus",until(8000){front().onOutline})
+    }
+    private fun editAndSubmit(query:String) {
+        ui.onNodeWithTag("preview-outline-search").performTextInput(query)
+        ui.onNodeWithTag("preview-outline-search").performImeAction()
+    }
+    private fun closeControl(label:String) {
+        assertTrue("Never tap a back control on the wrong destination",front().onOutline)
+        ui.onNodeWithContentDescription("Back to lesson").assertIsDisplayed().performTouchInput{click()}
+        val ok=until(8000,::isBack)
+        snapshot(label)
+        assertTrue("Visible Back to lesson did not return to the original classroom: "+front(),ok)
+    }
+    private fun compareSystemBack(label:String):Boolean {
+        val o=outline!!
+        // Observe only; never register an alternative AndroidX/predictive Back consumer.
+        ins.runOnMainSync {
+            val previous=o.window.callback
+            o.window.callback=object:android.view.Window.Callback by previous {
+                override fun dispatchKeyEvent(e:android.view.KeyEvent):Boolean {
+                    val handled=previous.dispatchKeyEvent(e)
+                    if(e.keyCode==android.view.KeyEvent.KEYCODE_BACK)
+                        android.util.Log.i("OutlineNav","outline window BACK action="+e.action+" handled="+handled)
+                    return handled
+                }
+            }
+        }
+        val mark="BEGIN "+label
+        android.util.Log.i("OutlineNav",mark)
+        snapshot(label+":before")
+        var before=front()
+        assertTrue("Wrong system Back target: "+before,before.onOutline && before.ime!=null)
+        fun send()=ins.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        if(before.ime==true) {
+            assertTrue("Android refused IME Back",send())
+            assertTrue("Visible IME did not leave",until(8000){isBack() || front().let{it.onOutline && it.ime==false}})
+            snapshot(label+":after-visible-ime-back")
+            if(isBack()) return true
+        }
+        before=front()
+        assertTrue("No app Back without known focus and hidden IME: "+before,before.onOutline && before.ime==false)
+        val accepted=send()
+        val returned=until(8000,::isBack)
+        snapshot(label+":after accepted="+accepted+" returned="+returned)
+        // Only these fixed, non-content tags from our own disposable app may enter the public log.
+        val lines=shell("logcat -d -v brief -s OutlineNav:I ImeTracker:I").lineSequence().toList()
+        val at=lines.indexOfLast{it.contains(mark)}
+        val span=if(at<0) emptyList() else lines.drop(at+1)
+        val callbacks=span.filter{it.contains("OutlineNav")}.map{it.substringAfter("): ").take(110)}
+        val ime=span.filter{it.contains("ImeTracker") && it.contains("dev.mh.seerahpori")}.mapNotNull{
+            Regex("onRequestHide|onRequestShow|onShown|onHidden|onCancelled|onFailed").find(it)?.value
+        }
+        note(label+":trace marker="+(at>=0)+" app="+callbacks+" imeEvents="+ime)
+        return accepted && returned
+    }
+    @Test fun systemBackAndVisibleCloseReturnToTheOriginalPausedClassroom()=exercise(false)
+    @Test fun verifiedSiblingOpensIdleIndependentlyOfSystemBack()=exercise(true)
+    private fun exercise(switch:Boolean) {
         val prefs=ins.targetContext.getSharedPreferences("shelf",Context.MODE_PRIVATE)
         assertTrue("Only the disposable upgrade fixture is eligible",prefs.getBoolean("upgradeTest",false))
         val c=courses.first()
@@ -101,37 +189,57 @@ class PublicPreviewOutlineDeviceTest {
             ui.onNodeWithTag("start-android-video").performClick()
             ui.waitUntil(55000){clock()?.let{it.playing && it.millis>4200}==true}
             val initialPlayer=clock()!!.view
-            ui.onNodeWithTag("preview-course-outline").assertExists().performClick()
-            awaitTag("preview-outline-search",35000)
+            openOutline()
             ui.waitUntil(5000){clock()?.playing==false}
             val paused=clock()!!.millis
-            assertTrue("Classroom remains attached",clock()!!.view===initialPlayer)
+            assertSame("Classroom retains its own player",initialPlayer,clock()!!.view)
             val total=modules.size.toString()+" modules · "+rows.size+" classes"
             ui.onNodeWithText(total).assertExists()
-            ui.onNodeWithTag("preview-outline-search").performTextInput(lockedName)
-            ui.onNodeWithTag("preview-outline-search").performImeAction()
-            val lockedRow=ui.onNode(hasTestTag("outline-reference") and hasAnyDescendant(hasText(lockedName)),useUnmergedTree=true)
-            lockedRow.assertExists().assertHasNoClickAction().assert(!hasAnyDescendant(hasClickAction()))
-            ui.onAllNodesWithTag("outline-play:"+sibling).assertCountEquals(0)
-            systemBackToLesson()
-            awaitTag("preview-course-outline")
-            val after=clock()!!
-            assertSame(initialPlayer,after.view);assertFalse(after.playing)
-            assertTrue("No progress underneath the outline",abs(after.millis-paused)<700)
-            ui.onNodeWithTag("preview-course-outline").performClick()
-            awaitTag("preview-outline-search",35000)
-            ui.onNodeWithTag("preview-outline-search").performTextInput(siblingNumber)
-            ui.onNodeWithTag("preview-outline-search").performImeAction()
-            val choice=hasTestTag("outline-play:"+sibling)
-            ui.onNodeWithTag("preview-outline-rows").performScrollToNode(choice)
-            ui.onNode(choice).performClick()
-            awaitTag("start-android-video",50000)
-            assertTrue(ui.onAllNodesWithText(c.samples.first().en).fetchSemanticsNodes().isNotEmpty())
-            ui.onNodeWithText("Free lesson "+c.samples.first().number).assertExists()
-            ui.onNodeWithText("Free lesson "+c.samples[1].number).assertDoesNotExist()
-            assertNull("Second preview must wait for a deliberate Play",clock())
-            assertTrue("Switch saved the original preview's paused position",abs(StudyStore(ins.targetContext).position(shown)-paused/1000)<=1)
-            ins.sendStatus(2,Bundle().apply{putString("stream","Public guest outline: "+modules.size+" modules, "+rows.size+" classes, "+free.size+" visible free links; enrollment-only title was inert; same decoder paused on Back; sibling opened idle.\n")})
+            fun checkPaused() {
+                assertTrue("Classroom must be resumed and the precise old outline destroyed",isBack())
+                awaitTag("preview-course-outline")
+                val after=clock()!!
+                assertSame(initialPlayer,after.view);assertFalse(after.playing)
+                assertTrue("No progress underneath the outline",abs(after.millis-paused)<700)
+            }
+            fun readLocked() {
+                editAndSubmit(lockedName)
+                val lockedRow=ui.onNode(hasTestTag("outline-reference") and hasAnyDescendant(hasText(lockedName)),useUnmergedTree=true)
+                lockedRow.assertExists().assertHasNoClickAction().assert(!hasAnyDescendant(hasClickAction()))
+                ui.onAllNodesWithTag("outline-play:"+sibling).assertCountEquals(0)
+            }
+            if(switch) {
+                editAndSubmit(siblingNumber)
+                val choice=hasTestTag("outline-play:"+sibling)
+                ui.onNodeWithTag("preview-outline-rows").performScrollToNode(choice)
+                ui.onNode(choice).assertIsDisplayed().performTouchInput{click()}
+                awaitTag("start-android-video",50000)
+                assertTrue("Chosen outline finished and original classroom has focus",until(8000,::isBack))
+                assertTrue(ui.onAllNodesWithText(c.samples.first().en).fetchSemanticsNodes().isNotEmpty())
+                ui.onNodeWithText("Free lesson "+c.samples.first().number).assertExists()
+                ui.onNodeWithText("Free lesson "+c.samples[1].number).assertDoesNotExist()
+                assertNull("Second preview must wait for a deliberate Play",clock())
+                assertTrue("Switch saved the first preview's paused position",abs(StudyStore(ins.targetContext).position(shown)-paused/1000)<=1)
+                snapshot("sibling:idle")
+                note("independent sibling selected by its public class number; original checkpoint="+paused/1000+"s; second player absent")
+            } else {
+                val untouched=compareSystemBack("no-edit")
+                if(!untouched) closeControl("no-edit:explicit-recovery")
+                checkPaused()
+                openOutline()
+                readLocked()
+                snapshot("edited:visible-control-before")
+                closeControl("edited:visible-control-after")
+                checkPaused()
+                openOutline()
+                readLocked()
+                val edited=compareSystemBack("edited:ime-search")
+                if(!edited) closeControl("edited:explicit-recovery")
+                checkPaused()
+                note("controls: no-edit="+untouched+" visible-close=true edited-search="+edited+
+                    "; published "+modules.size+" modules/"+rows.size+" classes/"+free.size+" free links; locked row inert")
+                assertTrue("Single hidden-IME system Back must finish the outline, with and without editing; untouched="+untouched+" edited="+edited,untouched && edited)
+            }
         } finally {
             ins.runOnMainSync {
                 (activity() as? PublicPreviewOutlineActivity)?.finish()

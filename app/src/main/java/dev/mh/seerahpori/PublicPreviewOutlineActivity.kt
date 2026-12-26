@@ -15,6 +15,11 @@ class PublicPreviewOutlineActivity:ComponentActivity() {
         const val COURSE="dev.mh.seerahpori.outline.course"
         const val CHOICE="dev.mh.seerahpori.outline.choice"
     }
+    // Fixed labels only for instrumentation; no titles, URLs or account data are logged.
+    private fun trace(action:String) {
+        if((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)
+            android.util.Log.i("OutlineNav",action)
+    }
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         val from=intent.getStringExtra(FROM)
@@ -22,17 +27,18 @@ class PublicPreviewOutlineActivity:ComponentActivity() {
         if(from==null || course==null || Student.preview(from)?.url!=course) {finish();return}
         enableEdgeToEdge()
         onBackPressedDispatcher.addCallback(this,object:OnBackPressedCallback(true) {
-            override fun handleOnBackPressed()=finish()
+            override fun handleOnBackPressed() { trace("activity Back callback -> finish");finish() }
         })
         val english=StudyStore(this).english
         setContent { StudyTheme(english) {
             PublicPreviewOutlineScreen(from,course,{ target ->
                 // The clicked row was revalidated against current public HTML by the screen.
                 if(target!=from && Student.preview(target)?.url==course) {
+                    trace("sibling result -> finish")
                     setResult(RESULT_OK,Intent().putExtra(FROM,from).putExtra(CHOICE,target))
                     finish()
                 }
-            },::finish)
+            },{trace("visible lesson control -> finish");finish()})
         } }
     }
 }
