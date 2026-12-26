@@ -23,6 +23,13 @@ internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)-
     var chosenUrl by rememberSaveable(route) { mutableStateOf("") }
     var chosenTitle by rememberSaveable(route) { mutableStateOf("") }
     var chosenUnit by rememberSaveable(route) { mutableLongStateOf(0L) }
+    var gift by rememberSaveable(route) { mutableStateOf(arrayListOf<String>()) }
+    if(route==Site.GIFT && gift.size==4) {
+        val up:()->Unit={ gift=arrayListOf() }
+        BackHandler(onBack=up)
+        PublicGiftPreviewPage(PublicGiftChoice(gift[0],gift[1],gift[2],gift[3]),up)
+        return
+    }
     if(route==Site.SCHOLARSHIP && chosenUrl.isNotEmpty()) {
         val returnToList:()->Unit={ chosenUrl="";chosenTitle="";chosenUnit=0L }
         BackHandler(onBack=returnToList)
@@ -68,6 +75,12 @@ internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)-
                             if(card.summary.isNotBlank()) Label(card.summary,15)
                             if(card.price.isNotBlank()) Label(tr("প্রকাশিত মূল্য · ","Published price · ")+card.price,17,FontWeight.Bold,Pine)
                             if(card.previousPrice.isNotBlank()) Label(tr("আগের মূল্য · ","Previous price · ")+card.previousPrice,13,color=Muted)
+                            card.gift?.takeIf { route==Site.GIFT }?.let { chosen ->
+                                Action(tr("উপহারের কার্ড সাজান","Preview gift card"),
+                                    Modifier.fillMaxWidth().testTag("gift-preview-open-"+chosen.slug)) {
+                                    gift=arrayListOf(chosen.slug,chosen.title,chosen.price,chosen.previous)
+                                }
+                            }
                             card.planner?.takeIf { route==Site.SCHOLARSHIP }?.let { offer ->
                                 Action(tr("স্কলারশিপের হিসাব দেখুন","Estimate a scholarship"),
                                     Modifier.fillMaxWidth().testTag("sch-estimate-open-"+offer.url.substringAfterLast('/'))) {
