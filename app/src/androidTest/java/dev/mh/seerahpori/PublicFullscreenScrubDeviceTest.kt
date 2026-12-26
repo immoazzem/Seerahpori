@@ -767,8 +767,11 @@ class PublicFullscreenScrubDeviceTest {
                         " global="+global?.toShortString()+" xy="+xy.joinToString(",")+" size="+v?.width+"x"+v?.height
                 }
                 var iconBox=icon()
-                if(settledAfterExpand) trace("pip-before-reveal-decision",classroomTrace(classroom,task,lesson,engine)+" "+buttonTrace()+" initialRect="+iconBox?.toShortString())
-                if(iconBox==null) {
+                if(settledAfterExpand) trace("pip-before-passive-paused-transition",classroomTrace(classroom,task,lesson,engine)+" "+buttonTrace()+" initialRect="+iconBox?.toShortString())
+                // Pausing the SDK can already start revealing its chrome. A picture tap during
+                // that transition toggles the controls instead of merely revealing them. Observe
+                // this arm without any picture gesture; if the button never settles the test fails.
+                if(iconBox==null && !settledAfterExpand) {
                     val b=main{bounds(picture(classroom))} ?: error("No visible public lesson")
                     touch(b.left+b.width()*.28f,b.top+b.height()*.27f)
                 }
@@ -802,7 +805,7 @@ class PublicFullscreenScrubDeviceTest {
                     } } catch(e:AssertionError) {
                         trace("pip-unsettled-no-pip-tap",classroomTrace(classroom,task,lesson,engine)+" "+focusAfterFailure()+" samples="+samples.joinToString(" | "));throw e
                     }
-                    trace("pip-before-one-paused-tap",classroomTrace(classroom,task,lesson,engine)+" samples="+samples.joinToString(" | "))
+                    trace("pip-no-reveal-before-one-paused-tap",classroomTrace(classroom,task,lesson,engine)+" samples="+samples.joinToString(" | "))
                 } else if(iconBox==null) {
                     until("Provider PiP control not visible on this public lesson",4000){iconBox=icon();iconBox!=null}
                 }
