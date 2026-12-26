@@ -1,6 +1,15 @@
 package dev.mh.seerahpori
 
 import android.os.Bundle
+import android.os.SystemClock
+import android.content.Context
+import android.media.AudioManager
+import android.view.View
+import android.view.ViewGroup
+import android.view.inspector.WindowInspector
+import androidx.media3.common.util.UnstableApi
+import net.bunny.bunnystreamplayer.ui.widget.BunnyPlayerView
+import net.bunny.bunnystreamplayer.ui.BunnyStreamPlayer
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -31,9 +40,58 @@ class CampaignIntroDeviceTest {
         ui.onNodeWithTag("course-intro-native-surface").assertDoesNotExist()
         ui.onNodeWithTag("course-intro-play").performClick()
         ui.waitUntil(80000){ui.onAllNodesWithTag("course-intro-playing").fetchSemanticsNodes().isNotEmpty()}
+        verifyVolume()
         ui.onNodeWithTag("course-intro-close").performClick();await("campaign-list")
+        ui.waitUntil(5000){ui.runOnUiThread{findPlayer()==null}}
         ui.onNodeWithTag("course-intro-native-surface").assertDoesNotExist()
         back();await("public-course-detail");back();await("public-course-search")
         ui.onNodeWithTag("public-course-search").assertTextContains(query)
+    }
+
+    private fun <T:View> find(root:View, type:Class<T>):T? {
+        if(type.isInstance(root)) return type.cast(root)
+        if(root is ViewGroup) for(i in 0 until root.childCount) find(root.getChildAt(i),type)?.let{return it}
+        return null
+    }
+    private fun findPlayer():BunnyStreamPlayer?=WindowInspector.getGlobalWindowViews()
+        .firstNotNullOfOrNull{find(it,BunnyStreamPlayer::class.java)}
+
+    @androidx.annotation.OptIn(UnstableApi::class)
+    private fun verifyVolume() {
+        val ctx=InstrumentationRegistry.getInstrumentation().targetContext
+        val audio=ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val phoneVolume=audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val surface=ui.runOnUiThread{
+            requireNotNull(findPlayer()).findViewById<BunnyPlayerView>(net.bunny.player.R.id.player_view)
+        }
+        val player=ui.runOnUiThread{requireNotNull(surface.player)}
+        val sdk=ui.runOnUiThread{requireNotNull(surface.bunnyPlayer)}
+        fun read():Pair<Float,Long> = ui.runOnUiThread{
+            assertSame(player,surface.player)
+            assertEquals(sdk.getVolume(),player.volume,.001f)
+            assertEquals(phoneVolume,audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+            player.volume to player.currentPosition
+        }
+        assertTrue("Provider enables volume",ui.runOnUiThread{sdk.playerSettings?.volumeEnabled==true})
+        val before=read().second
+        fun set(percent:Float,expected:Float) {
+            ui.onNodeWithTag("intro-volume").performSemanticsAction(SemanticsActions.SetProgress){it(percent)}
+            ui.waitUntil(6000){kotlin.math.abs(read().first-expected)<.01f}
+        }
+        set(35f,.35f)
+        ui.waitUntil(7000){read().second>before+1000L}
+        set(0f,0f)
+        set(75f,.75f)
+        val mute=ui.runOnUiThread{
+            val id=ctx.resources.getIdentifier("bunny_mute","id",ctx.packageName)
+            requireNotNull(surface.findViewById<View>(id))
+        }
+        ui.runOnUiThread{assertTrue(mute.performClick())}
+        ui.waitUntil(6000){read().first==0f}
+        ui.runOnUiThread{assertTrue(mute.performClick())}
+        ui.waitUntil(6000){kotlin.math.abs(read().first-.75f)<.01f}
+        InstrumentationRegistry.getInstrumentation().sendStatus(2,Bundle().apply{
+            putString("stream","\nCampaign intro: Media3 gain 1 -> .35 -> 0 -> .75; SDK mute/unmute restored .75, phone media gain unchanged, clock advanced.\n")
+        })
     }
 }
