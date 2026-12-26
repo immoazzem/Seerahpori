@@ -59,12 +59,15 @@ private fun CampaignOfferPane(close:()->Unit,open:(String)->Unit,load:()->Campai
         TextButton(onClick={open(PublicCampaign.URL)},modifier=Modifier.align(Alignment.End).testTag("campaign-official")) {
             Label(tr("অফিসিয়াল ক্যাম্পেইন দেখুন ↗","View official campaign ↗"),13,color=Pine)
         }
-        key(revision) { Online(PublicCampaign.URL,{}, { load() }) { info -> CampaignContent(info,open,browse,selectBook,guide) } }
+        key(revision) { Online(PublicCampaign.URL,{}, { load() }) { info -> CampaignContent(info,open,browse,selectBook,guide,load) } }
     }
 }
 
 @Composable
-private fun CampaignContent(data:CampaignInfo, open:(String)->Unit,browse:()->Unit,selectBook:(CampaignBook)->Unit,guide:()->Unit) {
+private fun CampaignContent(data:CampaignInfo, open:(String)->Unit,browse:()->Unit,selectBook:(CampaignBook)->Unit,guide:()->Unit,load:()->CampaignInfo) {
+    var showing by remember(data) { mutableStateOf(false) }
+    val clip=data.heroClip
+    if(showing && clip!=null) IntroductionPlayer(PublicCampaign.URL,{ load().heroClip?.takeIf { it.library==clip.library && it.id.equals(clip.id,true) } },open,{showing=false},campaign=true)
     var now by remember(data) { mutableStateOf(data.currentTime()) }
     val view=LocalView.current
     DisposableEffect(data,view) {
@@ -91,6 +94,7 @@ private fun CampaignContent(data:CampaignInfo, open:(String)->Unit,browse:()->Un
         item { SummaryCard(data.title,data.introduction) {
             if(data.features.isNotEmpty()) Label(data.features.joinToString("  ·  "),14,color=Pine)
         } }
+        if(clip!=null) item { Action(tr("পরিচিতি ভিডিও দেখুন","View introduction video"),Modifier.fillMaxWidth().testTag("campaign-intro")) {showing=true} }
         item { SummaryCard(tr("ক্যাম্পেইনের প্রকাশিত শর্ত","Terms on this campaign")) {
             when(data.state(now)) {
                 CampaignState.LISTED -> if(price!=null) {

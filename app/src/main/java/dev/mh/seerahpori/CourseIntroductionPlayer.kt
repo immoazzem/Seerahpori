@@ -29,6 +29,12 @@ private fun Context.owner():ComponentActivity? = when(this) {
 @Composable
 internal fun CourseIntroductionPlayer(intro:PublicCourseIntroduction,
     reload:(String)->PublicCourseDetail,open:(String)->Unit,close:()->Unit) {
+    IntroductionPlayer(intro.course,{ intro.revalidated(reload(intro.course)) },open,close)
+}
+
+@Composable
+internal fun IntroductionPlayer(page:String,recheck:()->LessonVideo?,open:(String)->Unit,close:()->Unit,
+    campaign:Boolean=false) {
     val owner=LocalContext.current.owner()
     val scope=rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
@@ -56,7 +62,7 @@ internal fun CourseIntroductionPlayer(intro:PublicCourseIntroduction,
                         if(!checking) {
                             checking=true
                             scope.launch {
-                                val fresh=try { withContext(Dispatchers.IO) { intro.revalidated(reload(intro.course)) } }
+                                val fresh=try { withContext(Dispatchers.IO) { recheck() } }
                                 catch(e:CancellationException) { throw e } catch(_:Exception) { null }
                                 if(fresh==null || owner==null || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
                                     unavailable=true else source=fresh
@@ -65,9 +71,9 @@ internal fun CourseIntroductionPlayer(intro:PublicCourseIntroduction,
                         }
                     }
                 }
-                Action(tr("অফিসিয়াল কোর্স পাতা দেখুন ↗","Open official course page ↗"),
-                    Modifier.testTag("course-intro-official")) { close();open(intro.course) }
-                Action(tr("কোর্সে ফিরুন","Back to course"),Modifier.testTag("course-intro-close"),onClick=close)
+                Action(if(campaign) tr("অফিসিয়াল ক্যাম্পেইন দেখুন ↗","Open official campaign ↗") else tr("অফিসিয়াল কোর্স পাতা দেখুন ↗","Open official course page ↗"),
+                    Modifier.testTag("course-intro-official")) { close();open(page) }
+                Action(if(campaign) tr("ক্যাম্পেইনে ফিরুন","Back to campaign") else tr("কোর্সে ফিরুন","Back to course"),Modifier.testTag("course-intro-close"),onClick=close)
             }
         }
     }

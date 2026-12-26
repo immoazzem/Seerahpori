@@ -23,6 +23,7 @@ internal data class CampaignInfo(
     val curriculum: List<PublicModule> = emptyList(),
     val bookDetails: Map<String,CampaignBook> = emptyMap(),
     val guide: CampaignGuide = CampaignGuide(),
+    val heroClip: LessonVideo? = null,
 ) {
     fun state(now: Instant): CampaignState = when {
         deadline == null || price == null -> CampaignState.UNVERIFIED
@@ -83,6 +84,21 @@ internal object PublicCampaign {
     }
     private fun Element.optional(selector: String) = select(selector).singleOrNull()?.copyText().orEmpty()
 
+    internal fun heroClip(doc:Document):LessonVideo? {
+        if(doc.location()!=URL) return null
+        val hero=campaignMain(doc)?.select("section.lp-hero")?.singleOrNull() ?: return null
+        val frame=hero.select("iframe,video,source,embed,object").singleOrNull() ?: return null
+        if(frame.tagName()!="iframe" || !PublicCourseDetails.activeControl(frame) ||
+            listOf("srcdoc","sandbox","data-src").any(frame::hasAttr)) return null
+        val src=frame.attr("src")
+        val uri=runCatching { java.net.URI(src) }.getOrNull() ?: return null
+        if(uri.scheme!="https" || uri.rawAuthority!="iframe.mediadelivery.net" || uri.rawFragment!=null) return null
+        val flags=uri.rawQuery?.split("&").orEmpty()
+        if(flags.any { !it.matches(Regex("(autoplay|preload|responsive|loop|muted)=(true|false|0|1)")) } ||
+            flags.distinctBy { it.substringBefore('=') }.size!=flags.size) return null
+        return LessonVideo.parse(src)?.takeIf { it.token==null && it.expires==null }
+    }
+
     fun parse(doc: Document, observedAt: Instant): CampaignInfo {
         val main = requireNotNull(campaignMain(doc)) { "Campaign layout changed" }
         val hero = main.one("section.lp-hero")
@@ -113,7 +129,7 @@ internal object PublicCampaign {
         return CampaignInfo(hero.one("h1.lp-hero__title").copyText(), hero.one("p.lp-hero__highlight").copyText(),
             features.map { it.copyText() }, titles,
             knownPreview, card?.select(".enroll__coupon > .coupon__toggle")?.isNotEmpty() == true,
-            deadline, price, observedAt, curriculum = CampaignCurriculum.read(main), bookDetails = details, guide = CampaignLearningGuide.read(main))
+            deadline, price, observedAt, curriculum = CampaignCurriculum.read(main), bookDetails = details, guide = CampaignLearningGuide.read(main), heroClip=heroClip(doc))
     }
 }
 
