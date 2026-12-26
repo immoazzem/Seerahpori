@@ -692,20 +692,45 @@ class PublicFullscreenScrubDeviceTest {
             fun same()=classroom.taskId==task && classroom.intent.getStringExtra(ClassroomActivity.URL)==lesson &&
                 find(classroom.window.decorView){it as? BunnyStreamPlayer}===engine
             fun log(s:String)=inst.sendStatus(2,Bundle().apply{putString("stream","\n"+s+"\n")})
-            fun enterByTap() {
+            fun enterByTap(settledAfterExpand:Boolean=false) {
                 assertFalse("Already in PiP before explicit tap",inPip())
-                fun icon()=main{
-                    val id=classroom.resources.getIdentifier("bunny_pip","id",classroom.packageName)
-                    if(id==0) null else bounds(classroom.findViewById<View>(id))
-                }
+                val id=classroom.resources.getIdentifier("bunny_pip","id",classroom.packageName)
+                fun button():View?=if(id==0) null else classroom.findViewById<View>(id)
+                fun icon()=main{bounds(button())}
                 var iconBox=icon()
                 if(iconBox==null) {
                     val b=main{bounds(picture(classroom))} ?: error("No visible public lesson")
                     touch(b.left+b.width()*.28f,b.top+b.height()*.27f)
+                }
+                if(settledAfterExpand) {
+                    // The focus comparison observed the SDK icon growing from a clipped
+                    // sliver during reveal. Sample the actual on-screen target before the
+                    // single tap. No retry, programmatic click or extra PiP transition time.
+                    var prior:Rect?=null
+                    var since=0L
+                    until("No settled, focused PiP button after expansion",4000) {
+                        val next=main {
+                            val v=button() ?: return@main null
+                            if(active()!==classroom || !classroom.hasWindowFocus() || classroom.isInPictureInPictureMode ||
+                                !v.isShown || !v.isAttachedToWindow || !v.isClickable || !v.isEnabled) return@main null
+                            var alpha=1f;var parent:View?=v
+                            while(parent!=null){alpha*=parent.alpha;parent=parent.parent as? View}
+                            val box=Rect()
+                            if(alpha<.98f || !v.getLocalVisibleRect(box) || box.isEmpty) return@main null
+                            val xy=IntArray(2);v.getLocationOnScreen(xy);box.offset(xy[0],xy[1])
+                            box
+                        }
+                        val now=SystemClock.uptimeMillis()
+                        if(next==null || next!=prior){prior=next;since=now}
+                        iconBox=next
+                        next!=null && now-since>=350
+                    }
+                } else if(iconBox==null) {
                     until("Provider PiP control not visible on this public lesson",4000){iconBox=icon();iconBox!=null}
                 }
                 val b=requireNotNull(iconBox)
                 touch(b.exactCenterX(),b.exactCenterY())
+                if(settledAfterExpand) log("Single paused PiP tap on settled focused screen bounds "+b.toShortString())
                 until("Tapping the visible provider PiP button did not pin the classroom",9000){inPip()}
                 until("Pinned window must show only the same decoder, not the curriculum or transport",9000){main{
                     val decor=classroom.window.decorView
@@ -769,7 +794,7 @@ class PublicFullscreenScrubDeviceTest {
             clickTag("play-pause")
             until("Explicit pause did not settle"){!playing()}
             val paused=at()
-            enterByTap()
+            enterByTap(settledAfterExpand=true)
             repeat(8) {
                 assertFalse("PiP unpaused a deliberately paused lesson",playing())
                 assertTrue("Paused PiP moved the clock: "+paused+" to "+at(),abs(at()-paused)<=350)

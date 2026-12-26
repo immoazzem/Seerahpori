@@ -92,9 +92,21 @@ jobs:
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
             # Isolate result selection from Back: both journeys get a fresh process and activity stack.
+            function checkOutline() {
+              local method=$1 before after result=0
+              before=$(python3 tools/trace-public-preview-fixture.py --outline-signature) || return 1
+              runCheck "PublicPreviewOutlineDeviceTest#$method" || result=1
+              after=$(python3 tools/trace-public-preview-fixture.py --outline-signature) || return 1
+              if [[ "$before" != "$after" ]]; then
+                echo "::error::Public bookmarks or recent changed across $method instrumentation"
+                return 1
+              fi
+              echo "Public fixture after $method: both markers and recent match pre-process disk state"
+              return "$result"
+            }
             status=0
-            runCheck PublicPreviewOutlineDeviceTest#verifiedSiblingOpensIdleIndependentlyOfSystemBack || status=1
-            runCheck PublicPreviewOutlineDeviceTest#systemBackAndVisibleCloseReturnToTheOriginalPausedClassroom || status=1
+            checkOutline verifiedSiblingOpensIdleIndependentlyOfSystemBack || status=1
+            checkOutline systemBackAndVisibleCloseReturnToTheOriginalPausedClassroom || status=1
             test "$status" -eq 0
           fi
           if [[ "$GITHUB_REF_NAME" == "qa/native-classroom-lesson-volume" || "$GITHUB_REF_NAME" == "qa/native-preview-full-outline" ]]; then

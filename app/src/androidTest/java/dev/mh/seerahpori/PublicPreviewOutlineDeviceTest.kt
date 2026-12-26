@@ -241,17 +241,34 @@ class PublicPreviewOutlineDeviceTest {
                 assertTrue("Single hidden-IME system Back must finish the outline, with and without editing; untouched="+untouched+" edited="+edited,untouched && edited)
             }
         } finally {
+            // finish() enqueues lifecycle work; draining the current message queue did not
+            // guarantee our old classroom had finished its real onPause/onStop checkpoint.
+            var owners=emptyList<Activity>()
             ins.runOnMainSync {
-                (activity() as? PublicPreviewOutlineActivity)?.finish()
-                classroom?.takeUnless{it.isDestroyed}?.finish()
+                val top=activity()
+                owners=listOfNotNull(outline,top as? PublicPreviewOutlineActivity,
+                    classroom,top as? ClassroomActivity).distinct()
+                owners.filterNot { it.isDestroyed }.forEach { it.finish() }
             }
-            ins.waitForIdleSync()
-            // Leave both disposable public markers as found: the independent playback
-            // regression later in the same emulator is entitled to a pristine marker.
+            assertTrue("Outline destinations must be destroyed before restoring the fixture",until(8000) {
+                var destroyed=false
+                ins.runOnMainSync {
+                    destroyed=owners.all { it.isDestroyed && life.getLifecycleStageOf(it)==Stage.DESTROYED }
+                }
+                destroyed
+            })
+            // Preserve absence as well as value. CI also reads back these three exact
+            // keys from disk after instrumentation exits, without printing the recent.
             val restore=prefs.edit()
             old.forEach { (key,before)->if(before.first) restore.putInt("seconds:"+key,before.second) else restore.remove("seconds:"+key) }
             if(recent==null) restore.remove("last-public") else restore.putString("last-public",recent)
             assertTrue(restore.commit())
+            old.forEach { (key,before)->
+                assertEquals(before.first,prefs.contains("seconds:"+key))
+                if(before.first) assertEquals(before.second,prefs.getInt("seconds:"+key,-1))
+            }
+            assertEquals(recent,prefs.getString("last-public",null))
+            note("fixture: "+owners.size+" destinations destroyed, two public bookmarks and recent restored")
         }
     }
 }
