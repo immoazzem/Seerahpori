@@ -306,10 +306,35 @@ class PublicFullscreenScrubDeviceTest {
             listOf(n)+(0 until n.childCount).flatMap{i->n.getChild(i)?.let(::nodes).orEmpty()}
         fun caption(n:AccessibilityNodeInfo):String =
             listOfNotNull(n.text?.toString(),n.contentDescription?.toString()).joinToString(" ")
+        fun ids(all:List<AccessibilityNodeInfo>)=all.asSequence().filter{it.isVisibleToUser}.mapNotNull{it.viewIdResourceName?.substringAfterLast('/')}.toSet()
+        fun tip(all:List<AccessibilityNodeInfo>, controls:Set<String>):String? {
+            if("arrow" !in controls || "text" !in controls || "task" in controls || "overview_panel" in controls) return null
+            return all.singleOrNull{it.isVisibleToUser && it.viewIdResourceName==launcher+":id/text"}?.text?.toString()?.take(160)
+        }
         var seen=""
+        var beforeState=""
+        var stableSince=0L
+        var tipEver=false
+        try { until("Single Overview key needs the launcher's actual Home workspace (not its first-use tip)",14000) {
+            if(android.os.Build.VERSION.SDK_INT>=33) inst.uiAutomation.clearCache()
+            val w=inst.uiAutomation.rootInActiveWindow
+            val all=if(w?.packageName?.toString()==launcher) nodes(w) else emptyList()
+            val controls=ids(all)
+            val notice=tip(all,controls)
+            val candidate=(("workspace" in controls) || ("hotseat" in controls)) &&
+                "overview_panel" !in controls && "task" !in controls && notice==null
+            val now=SystemClock.uptimeMillis()
+            if(!candidate) stableSince=0L else if(stableSince==0L) stableSince=now
+            val state="controls="+controls.take(30)+" tip="+notice
+            if(state!=beforeState) { beforeState=state
+                if(notice!=null) {tipEver=true;trace("launcher-tip-before-switch-no-gesture",state)}
+            }
+            candidate && now-stableSince>=450
+        } } catch(e:AssertionError) { trace("launcher-before-switch-no-action",beforeState+" "+focusAfterFailure());throw e }
         try { inst.uiAutomation.waitForIdle(300,2500) } catch(_:java.util.concurrent.TimeoutException) { /* inspect the actual window below */ }
-        trace("overview-before-one-switch","resolvedLauncher="+launcher)
+        trace("overview-before-one-switch","resolvedLauncher="+launcher+" firstUseTipObserved="+tipEver+" "+beforeState)
         systemInput("input keyevent KEYCODE_APP_SWITCH")
+        var afterTip:String?=null
         try {
             until("No labelled Seerahpori task in Android Overview",9000) {
                 if(android.os.Build.VERSION.SDK_INT>=33) inst.uiAutomation.clearCache()
@@ -317,6 +342,9 @@ class PublicFullscreenScrubDeviceTest {
                 val pkg=r.packageName?.toString()
                 if(pkg!=launcher && pkg!="com.android.systemui") return@until false
                 val all=nodes(r)
+                val controls=ids(all)
+                val message=if(pkg==launcher) tip(all,controls) else null
+                if(message!=null && message!=afterTip) {afterTip=message;trace("launcher-tip-after-switch-no-extra-gesture","controls="+controls.take(30)+" text="+message)}
                 val screen=Rect().also{r.getBoundsInScreen(it)}
                 fun box(n:AccessibilityNodeInfo)=Rect().also{n.getBoundsInScreen(it)}
                 val labelled=all.filter{it.isVisibleToUser && caption(it).contains(label,true)}
@@ -324,6 +352,7 @@ class PublicFullscreenScrubDeviceTest {
                     ", visible controls="+all.filter{it.isVisibleToUser}.mapNotNull{it.viewIdResourceName?.substringAfterLast('/')}.distinct().take(25)
                 // The card, not a tiny context-menu/app icon. Restrict the destination to a
                 // genuinely labelled card or its task-thumbnail ancestor in the system overview.
+                if("overview_panel" !in controls && "snapshot" !in controls) return@until false
                 val target=labelled.asSequence().flatMap { n->
                     generateSequence(n){it.parent}.take(4)
                 }.firstOrNull { n->
