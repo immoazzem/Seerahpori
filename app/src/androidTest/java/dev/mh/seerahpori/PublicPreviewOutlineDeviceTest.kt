@@ -45,7 +45,10 @@ class PublicPreviewOutlineDeviceTest {
         return value
     }
     private fun awaitTag(t:String,ms:Long=18000) {
-        ui.waitUntil(ms){ui.onAllNodesWithTag(t).fetchSemanticsNodes().isNotEmpty()}
+        // The old Home activity may have detached its Compose root before the new
+        // classroom attaches its own. An empty poll is not success: the exact tag
+        // must still arrive before the original deadline, and other errors propagate.
+        ui.waitUntil(ms){ui.onAllNodesWithTag(t).fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
     }
     private var outline:PublicPreviewOutlineActivity?=null
     private val life get()=ActivityLifecycleMonitorRegistry.getInstance()
