@@ -272,52 +272,72 @@ class PublicFullscreenScrubDeviceTest {
         android.os.ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
     }
 
+    // Diagnostic only: package identifiers, app/view identity and public fixture state, not URLs or media.
+    private fun trace(phase:String, detail:String) {
+        val owner=inst.uiAutomation.rootInActiveWindow?.packageName?.toString() ?: "none"
+        inst.sendStatus(2,Bundle().apply{putString("stream","\nINPUT_TRACE "+phase+" at="+SystemClock.uptimeMillis()+
+            " owner="+owner+" "+detail+"\n")})
+    }
+    private fun focusAfterFailure() = android.os.ParcelFileDescriptor.AutoCloseInputStream(
+        inst.uiAutomation.executeShellCommand("dumpsys window")).bufferedReader().useLines { lines ->
+        lines.filter{it.contains("mCurrentFocus=") || it.contains("mFocusedApp=")}.take(6).joinToString(" | "){it.trim()}
+    }
+    private fun classroomTrace(classroom:Activity, expectedTask:Int, expectedLesson:String, engine:BunnyStreamPlayer):String=main {
+        val a=active()
+        val decoder=find(classroom.window.decorView){it as? BunnyStreamPlayer}
+        val p=bounds(picture(classroom))
+        val d=classroom.window.decorView
+        "resumed="+(a?.javaClass?.simpleName ?: "none")+" targetInstance="+(a===classroom)+
+            " stage="+ActivityLifecycleMonitorRegistry.getInstance().getLifecycleStageOf(classroom)+
+            " focus="+classroom.hasWindowFocus()+" task="+classroom.taskId+"/"+expectedTask+
+            " sameLesson="+(classroom.intent.getStringExtra(ClassroomActivity.URL)==expectedLesson)+
+            " sameDecoder="+(decoder===engine)+" pip="+classroom.isInPictureInPictureMode+
+            " orientation="+classroom.resources.configuration.orientation+" decor="+d.width+"x"+d.height+
+            " picture="+(p?.toShortString() ?: "none")+" playing="+engine.isPlaying()+" timeMs="+engine.getCurrentPosition()
+    }
+
     private fun returnFromOverview(label:String,launcher:String) {
         fun nodes(n:AccessibilityNodeInfo):List<AccessibilityNodeInfo> =
             listOf(n)+(0 until n.childCount).flatMap{i->n.getChild(i)?.let(::nodes).orEmpty()}
         fun caption(n:AccessibilityNodeInfo):String =
             listOfNotNull(n.text?.toString(),n.contentDescription?.toString()).joinToString(" ")
         var seen=""
-        for(attempt in 1..2) {
-            if(attempt==2) {
-                // Only repeat system navigation: never substitute an unlabelled coordinate or relaunch the activity.
-                if(inst.uiAutomation.rootInActiveWindow?.packageName?.toString()!=launcher)
-                    fail("Overview lost the launcher: "+seen)
-                systemInput("input keyevent KEYCODE_HOME")
-                inst.sendStatus(2,Bundle().apply{putString("stream","\nReopening system Overview: the labelled task was not exposed on the first pass.\n")})
+        try { inst.uiAutomation.waitForIdle(300,2500) } catch(_:java.util.concurrent.TimeoutException) { /* inspect the actual window below */ }
+        trace("overview-before-one-switch","resolvedLauncher="+launcher)
+        systemInput("input keyevent KEYCODE_APP_SWITCH")
+        try {
+            until("No labelled Seerahpori task in Android Overview",9000) {
+                if(android.os.Build.VERSION.SDK_INT>=33) inst.uiAutomation.clearCache()
+                val r=inst.uiAutomation.rootInActiveWindow ?: return@until false
+                val pkg=r.packageName?.toString()
+                if(pkg!=launcher && pkg!="com.android.systemui") return@until false
+                val all=nodes(r)
+                val screen=Rect().also{r.getBoundsInScreen(it)}
+                fun box(n:AccessibilityNodeInfo)=Rect().also{n.getBoundsInScreen(it)}
+                val labelled=all.filter{it.isVisibleToUser && caption(it).contains(label,true)}
+                seen="launcher="+pkg+", labelled="+labelled.map{(it.viewIdResourceName?:it.className).toString()+":"+box(it)}+
+                    ", visible controls="+all.filter{it.isVisibleToUser}.mapNotNull{it.viewIdResourceName?.substringAfterLast('/')}.distinct().take(25)
+                // The card, not a tiny context-menu/app icon. Restrict the destination to a
+                // genuinely labelled card or its task-thumbnail ancestor in the system overview.
+                val target=labelled.asSequence().flatMap { n->
+                    generateSequence(n){it.parent}.take(4)
+                }.firstOrNull { n->
+                    val b=box(n)
+                    n.isVisibleToUser && b.width()>screen.width()*.25f && b.height()>screen.height()*.25f &&
+                        b.width()*b.height()<screen.width()*screen.height()*.95f &&
+                        (caption(n).contains(label,true) ||
+                            n.viewIdResourceName.orEmpty().substringAfterLast('/') in setOf("task_view","snapshot") ||
+                            n.className.toString().endsWith("TaskView"))
+                } ?: return@until false
+                val b=box(target)
+                trace("overview-before-one-card-tap","target="+target.className+" id="+target.viewIdResourceName+" labelled="+caption(target).contains(label,true)+" box="+b.toShortString()+" rootBounds="+screen.toShortString()+" "+seen)
+                systemInput("input tap "+b.centerX()+" "+b.centerY())
+                true
             }
-            try { inst.uiAutomation.waitForIdle(300,2500) } catch(_:java.util.concurrent.TimeoutException) { /* inspect the actual window below */ }
-            systemInput("input keyevent KEYCODE_APP_SWITCH")
-            try {
-                until("No labelled Seerahpori task in Android Overview",9000) {
-                    if(android.os.Build.VERSION.SDK_INT>=33) inst.uiAutomation.clearCache()
-                    val r=inst.uiAutomation.rootInActiveWindow ?: return@until false
-                    val pkg=r.packageName?.toString()
-                    if(pkg!=launcher && pkg!="com.android.systemui") return@until false
-                    val all=nodes(r)
-                    val screen=Rect().also{r.getBoundsInScreen(it)}
-                    fun box(n:AccessibilityNodeInfo)=Rect().also{n.getBoundsInScreen(it)}
-                    val labelled=all.filter{it.isVisibleToUser && caption(it).contains(label,true)}
-                    seen="launcher="+pkg+", labelled="+labelled.map{(it.viewIdResourceName?:it.className).toString()+":"+box(it)}+
-                        ", visible controls="+all.filter{it.isVisibleToUser}.mapNotNull{it.viewIdResourceName?.substringAfterLast('/')}.distinct().take(25)
-                    // The card, not a tiny context-menu/app icon. Restrict the destination to a
-                    // genuinely labelled card or its task-thumbnail ancestor in the system overview.
-                    val target=labelled.asSequence().flatMap { n->
-                        generateSequence(n){it.parent}.take(4)
-                    }.firstOrNull { n->
-                        val b=box(n)
-                        n.isVisibleToUser && b.width()>screen.width()*.25f && b.height()>screen.height()*.25f &&
-                            b.width()*b.height()<screen.width()*screen.height()*.95f &&
-                            (caption(n).contains(label,true) ||
-                                n.viewIdResourceName.orEmpty().substringAfterLast('/') in setOf("task_view","snapshot") ||
-                                n.className.toString().endsWith("TaskView"))
-                    } ?: return@until false
-                    val b=box(target)
-                    systemInput("input tap "+b.centerX()+" "+b.centerY())
-                    true
-                }
-                return
-            } catch(e:AssertionError) { if(attempt==2) throw AssertionError("Overview: "+seen,e) }
+            return
+        } catch(e:AssertionError) {
+            trace("overview-no-target-no-card-tap",seen+" "+focusAfterFailure())
+            throw AssertionError("Overview: "+seen,e)
         }
     }
 
@@ -380,6 +400,7 @@ class PublicFullscreenScrubDeviceTest {
                 if(wasPlaying) until("Video stalled before Home"){playing() && at()>entering+750}
                 else still("Paused before Home",entering)
                 val before=at()
+                trace("overview-before-home",classroomTrace(classroom,task,lesson,engine))
                 systemInput("input keyevent KEYCODE_HOME")
                 until("Home must actually stop the classroom and give focus to the launcher",9000) {
                     stage()==Stage.STOPPED && inst.uiAutomation.rootInActiveWindow?.packageName?.toString()==launcher
@@ -391,8 +412,16 @@ class PublicFullscreenScrubDeviceTest {
                 still("Hidden at Home",stopped)
                 val saved=store.position(lesson)
                 assertTrue("Bookmark after Home is "+saved+"s, decoder is "+stopped+"ms",abs(saved-stopped/1000)<=1)
-                returnFromOverview(label,launcher!!)
-                until("Overview must return the existing classroom, same lesson, task, decoder and landscape surface"){fullscreen()}
+                trace("overview-stopped-before-navigation",classroomTrace(classroom,task,lesson,engine))
+                try { returnFromOverview(label,launcher!!) } catch(e:AssertionError) {
+                    trace("overview-navigation-failed",classroomTrace(classroom,task,lesson,engine));throw e
+                }
+                try {
+                    until("Overview must return the existing classroom, same lesson, task, decoder and landscape surface"){fullscreen()}
+                } catch(e:AssertionError) {
+                    trace("overview-return-failed",classroomTrace(classroom,task,lesson,engine)+" "+focusAfterFailure());throw e
+                }
+                trace("overview-returned",classroomTrace(classroom,task,lesson,engine))
                 waitForFullscreenInput()
                 val foreground=at()
                 still("Re-entered fullscreen without a Play tap",stopped)
@@ -718,7 +747,15 @@ class PublicFullscreenScrubDeviceTest {
                 val id=classroom.resources.getIdentifier("bunny_pip","id",classroom.packageName)
                 fun button():View?=if(id==0) null else classroom.findViewById<View>(id)
                 fun icon()=main{bounds(button())}
+                fun buttonTrace():String = main {
+                    val v=button();val b=Rect();val global=bounds(v);val xy=IntArray(2);v?.getLocationOnScreen(xy)
+                    var a=1f;var parent:View?=v;while(parent!=null){a*=parent.alpha;parent=parent.parent as? View}
+                    "shown="+v?.isShown+" attached="+v?.isAttachedToWindow+" enabled="+v?.isEnabled+" clickable="+v?.isClickable+
+                        " alpha="+a+" local="+(if(v?.getLocalVisibleRect(b)==true)b.toShortString() else "none")+
+                        " global="+global?.toShortString()+" xy="+xy.joinToString(",")+" size="+v?.width+"x"+v?.height
+                }
                 var iconBox=icon()
+                if(settledAfterExpand) trace("pip-before-reveal-decision",classroomTrace(classroom,task,lesson,engine)+" "+buttonTrace()+" initialRect="+iconBox?.toShortString())
                 if(iconBox==null) {
                     val b=main{bounds(picture(classroom))} ?: error("No visible public lesson")
                     touch(b.left+b.width()*.28f,b.top+b.height()*.27f)
@@ -729,7 +766,9 @@ class PublicFullscreenScrubDeviceTest {
                     // single tap. No retry, programmatic click or extra PiP transition time.
                     var prior:Rect?=null
                     var since=0L
-                    until("No settled, focused PiP button after expansion",4000) {
+                    val samples=mutableListOf<String>()
+                    var last=""
+                    try { until("No settled, focused PiP button after expansion",4000) {
                         val next=main {
                             val v=button() ?: return@main null
                             if(active()!==classroom || !classroom.hasWindowFocus() || classroom.isInPictureInPictureMode ||
@@ -744,8 +783,14 @@ class PublicFullscreenScrubDeviceTest {
                         val now=SystemClock.uptimeMillis()
                         if(next==null || next!=prior){prior=next;since=now}
                         iconBox=next
+                        val sample=main{"focused="+classroom.hasWindowFocus()+" active="+(active()===classroom)+" pip="+classroom.isInPictureInPictureMode}+" "+buttonTrace()
+                        if(sample!=last && samples.size<18) samples.add(now.toString()+":"+sample)
+                        last=sample
                         next!=null && now-since>=350
+                    } } catch(e:AssertionError) {
+                        trace("pip-unsettled-no-pip-tap",classroomTrace(classroom,task,lesson,engine)+" "+focusAfterFailure()+" samples="+samples.joinToString(" | "));throw e
                     }
+                    trace("pip-before-one-paused-tap",classroomTrace(classroom,task,lesson,engine)+" samples="+samples.joinToString(" | "))
                 } else if(iconBox==null) {
                     until("Provider PiP control not visible on this public lesson",4000){iconBox=icon();iconBox!=null}
                 }
