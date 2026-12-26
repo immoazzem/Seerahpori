@@ -31,11 +31,13 @@ internal object PublicGiftCards {
     private fun dest(raw:String)=relative(raw).takeIf(route::matches)?.let {Site.ROOT+it}
     private data class Target(val choice:PublicGiftChoice,val url:String)
     private fun candidate(card:Element):Target?=runCatching {
-        val foot=card.one(".gift-offer__foot")
-        require(card.one(".gift-tag").plain()=="কোর্স")
-        val title=card.one(".gift-offer__title").plain()
+        val body=card.one(".gift-offer__body")
+        val foot=body.one(".gift-offer__foot")
+        require(body.one(".gift-tag").plain()=="কোর্স")
+        val title=body.one(".gift-offer__title").plain()
         val more=foot.one("a.gift-offer__more[href]")
-        val cta=foot.one("a.gift-offer__cta[href]")
+        val cta=body.one("a.gift-offer__cta[href]")
+        require(foot.parent()==body && cta.parent()==body)
         require(more.text()=="বিস্তারিত দেখুন" && cta.text()=="এখনই উপহার দিন" &&
             !more.attr("aria-disabled").equals("true",true) && !cta.attr("aria-disabled").equals("true",true))
         val path=relative(more.attr("href"));require(path.startsWith("/courses/"))
@@ -98,11 +100,23 @@ internal object PublicGiftCards {
     }
 
     /** HTML textarea limits use UTF-16 units. Normalize pasted line endings; never cut an emoji in half. */
-    fun limit(value:String,max:Int):String {
+    fun limit(value:String,max:Int,previous:String=""):String {
         require(max in 1..300)
         val s=value.replace("\r\n","\n").replace('\r','\n')
         if(s.length<=max) return s
-        val end=if(s[max-1].isHighSurrogate() && s[max].isLowSurrogate()) max-1 else max
-        return s.substring(0,end)
+        // Accept only the fitting part of the changed run, not a prefix of the whole
+        // field: typing near its start must never remove an unchanged ending.
+        val old=previous.takeIf { it.length<=max }.orEmpty()
+        fun insidePair(text:String,at:Int)=at in 1 until text.length &&
+            text[at-1].isHighSurrogate() && text[at].isLowSurrogate()
+        var prefix=s.commonPrefixWith(old).length
+        if(insidePair(s,prefix) || insidePair(old,prefix)) prefix--
+        var suffix=0
+        while(suffix<old.length-prefix && suffix<s.length-prefix &&
+            old[old.lastIndex-suffix]==s[s.lastIndex-suffix]) suffix++
+        if(insidePair(s,s.length-suffix) || insidePair(old,old.length-suffix)) suffix--
+        var cut=max-suffix
+        if(insidePair(s,cut)) cut--
+        return s.substring(0,cut)+s.takeLast(suffix)
     }
 }

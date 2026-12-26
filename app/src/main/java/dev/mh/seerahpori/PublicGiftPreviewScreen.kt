@@ -43,7 +43,7 @@ private fun GreetingCardEditor(page:GiftCardTemplate) {
                 "Preview on this phone only. Your greeting isn’t sent or saved."),14,color=Muted)
         }
         item {
-            OutlinedTextField(message,{message=PublicGiftCards.limit(it,page.limit)},
+            OutlinedTextField(message,{message=PublicGiftCards.limit(it,page.limit,message)},
                 label={Label(tr("শুভেচ্ছা বার্তা (ঐচ্ছিক)","Greeting (optional)"))},
                 modifier=Modifier.fillMaxWidth().testTag("gift-preview-editor"),minLines=2,maxLines=4)
             Label(localNumber(message.length,en)+"/"+localNumber(page.limit,en),13,color=Muted,

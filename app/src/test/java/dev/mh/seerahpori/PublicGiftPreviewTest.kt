@@ -10,10 +10,10 @@ class PublicGiftPreviewTest {
     private val second="/gift/checkout?offer=00000000-0000-4000-8000-000000000002"
     private val choice=PublicGiftChoice("sample","Synthetic course","৳৫০","৳৭০")
     private fun row(slug:String="sample",dst:String=target,title:String="Synthetic course",price:String="৳৫০")="""
-        <article class="gift-offer"><span class="gift-tag">কোর্স</span>
+        <article class="gift-offer"><div class="gift-offer__body"><span class="gift-tag">কোর্স</span>
         <h3 class="gift-offer__title">$title</h3><div class="gift-offer__foot">
         <span class="gift-price__now">$price</span><del class="gift-price__was">৳৭০</del>
-        <a class="gift-offer__more" href="/courses/$slug">বিস্তারিত দেখুন</a>
+        <a class="gift-offer__more" href="/courses/$slug">বিস্তারিত দেখুন</a></div>
         <a class="gift-offer__cta" href="$dst">এখনই উপহার দিন</a></div></article>"""
     private fun shelf(rows:String,where:String=Site.GIFT)=Jsoup.parse("<main>$rows</main>",where)
     private fun detail(url:String=Site.ROOT+target)=Jsoup.parse("""
@@ -47,19 +47,25 @@ class PublicGiftPreviewTest {
     }
     @Test fun differentResponseIdentityPriceOrUnexpectedOrPersonalizedCardIsNotPreviewed() {
         val edits=listOf<(Document)->Unit>(
-            {it.select("strong").text("A different gift")},{it.select("dd").text("৳৫৫")},
-            {it.select("del").text("৳৭৫")},{it.select("small").text("A book")},
-            {it.select(".gift-preview__to").text("Personalized")},{it.select(".gift-preview__from").text("Personalized")},
-            {it.select("textarea").attr("disabled","")},{it.select("textarea").text("prior note")},
+            {it.select("strong").single().text("A different gift")},{it.select("dd").single().text("৳৫৫")},
+            {it.select("del").single().text("৳৭৫")},{it.select("small").single().text("A book")},
+            {it.select(".gift-preview__to").single().text("Personalized")},{it.select(".gift-preview__from").single().text("Personalized")},
+            {it.select("textarea").attr("disabled","")},{it.select("textarea").single().text("prior note")},
             {it.select("textarea").attr("maxlength","9000")},{it.select("textarea").attr("id","other")},
             {it.select(".gift-preview__note").removeClass("is-empty")},{it.select("aside").attr("hidden","")},
             {it.select(".checkout__back").attr("href","/dashboard")},
-            {it.select(".checkout-field__hint").text("১৫/৩০০")})
+            {it.select(".checkout-field__hint").single().text("১৫/৩০০")})
         for(edit in edits) {
             val doc=detail();edit(doc)
             assertTrue(runCatching{PublicGiftCards.load(choice,{shelf(row())}){doc}}.isFailure)
         }
         assertTrue(runCatching {PublicGiftCards.load(choice,{shelf(row())}) { detail(Site.ROOT+second) }}.isFailure)
+    }
+    @Test fun insertingAtTheLimitNeverDeletesTheUneditedEndOfTheGreeting() {
+        assertEquals("abcd",PublicGiftCards.limit("abXcd",4,"abcd"))
+        assertEquals("abXcd",PublicGiftCards.limit("abXYZcd",5,"abcd"))
+        assertEquals("ab📚cd",PublicGiftCards.limit("ab📚Xcd",6,"abcd"))
+        assertEquals("abcd",PublicGiftCards.limit("ab📚cd",5,"abcd"))
     }
     @Test fun maximumUsesUtf16UnitsAndDoesNotLeaveHalfOfAnAstralCharacter() {
         assertEquals("শুভ 📚",PublicGiftCards.limit("শুভ 📚",7))

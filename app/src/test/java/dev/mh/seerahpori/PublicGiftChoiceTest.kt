@@ -8,10 +8,10 @@ class PublicGiftChoiceTest {
     private val target="/gift/checkout?offer=00000000-0000-4000-8000-000000000001"
     private fun card(cta:String,details:String="/courses/sample")=Jsoup.parse("""
         <main><section class="gift-hero"><h1 class="courses-hero__title">Gifts</h1>
-        <p class="courses-hero__lead">Pick a gift</p></section><article class="gift-offer">
+        <p class="courses-hero__lead">Pick a gift</p></section><article class="gift-offer"><div class="gift-offer__body">
         <span class="gift-tag">কোর্স</span><h3 class="gift-offer__title">Synthetic course</h3>
         <div class="gift-offer__foot"><div class="gift-price"><span class="gift-price__now">৳৫০</span><del class="gift-price__was">৳৭০</del></div>
-        <a class="gift-offer__more" href="$details">বিস্তারিত দেখুন</a>$cta</div></article></main>""", Site.GIFT)
+        <a class="gift-offer__more" href="$details">বিস্তারিত দেখুন</a></div>$cta</div></article></main>""", Site.GIFT)
     private fun action(url:String)="""<a class="btn gift-offer__cta" href="$url">এখনই উপহার দিন</a>"""
     private fun parsed(cta:String,details:String="/courses/sample")=PublicDiscovery.parse(Site.GIFT,card(cta,details)).cards.single()
     @Test fun verifiedPublicGiftIsSelectableButListingKeepsNoCheckoutIdentifier() {

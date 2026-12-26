@@ -40,12 +40,14 @@ class PublicGiftCardDeviceTest {
             field("gift-preview-count").assertTextEquals("0/300")
             field("gift-preview-message").assertTextEquals("আপনার শুভেচ্ছা বার্তা এখানে দেখা যাবে।")
             if(index==0) {
-                field("gift-preview-editor").performTextReplacement(previewMessage)
+                field("gift-preview-editor").performTextReplacement("  "+previewMessage+"  ")
                 field("gift-preview-message").assertTextEquals(previewMessage)
-                field("gift-preview-count").assertTextEquals(previewMessage.length.toString()+"/300")
+                field("gift-preview-count").assertTextEquals((previewMessage.length+4).toString()+"/300")
                 val edge="ক".repeat(298)+"📚"
                 field("gift-preview-editor").performTextReplacement(edge+"X")
                 field("gift-preview-count").assertTextEquals("300/300");field("gift-preview-message").assertTextEquals(edge)
+                field("gift-preview-editor").performTextReplacement("X"+edge)
+                field("gift-preview-message").assertTextEquals(edge)
                 field("gift-preview-editor").performTextClearance()
                 field("gift-preview-message").assertTextEquals("আপনার শুভেচ্ছা বার্তা এখানে দেখা যাবে।")
                 field("gift-preview-editor").performTextReplacement(previewMessage)
