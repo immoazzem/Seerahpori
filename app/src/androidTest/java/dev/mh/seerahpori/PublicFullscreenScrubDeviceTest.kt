@@ -655,4 +655,150 @@ class PublicFullscreenScrubDeviceTest {
             }
         }
     }
+
+    /** Capability evidence for one advertised free preview. Read Media3 state only: all quality
+     * changes go through the SDK's visible learner menu, never a track selector or an SDK setter. */
+    @Test fun chooseManualQualityAndRestoreAutoOnThePlayingPublicLesson() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("publicPreview")=="yes")
+        val ctx=inst.targetContext
+        val prefs=ctx.getSharedPreferences("shelf",Context.MODE_PRIVATE)
+        assertTrue(prefs.getBoolean("upgradeTest",false))
+        val store=StudyStore(ctx)
+        val course=courses.first()
+        val lesson=course.preview(course.samples[1])
+        val neighbour=course.preview(course.samples.first())
+        val neighbourBefore=store.position(neighbour)
+        val hadMarker=prefs.contains("seconds:$lesson")
+        val priorMarker=store.position(lesson)
+        val scenario=ActivityScenario.launch<ClassroomActivity>(Intent(ctx,ClassroomActivity::class.java).putExtra(ClassroomActivity.URL,lesson))
+        try {
+            val classroom=main{active() as ClassroomActivity}
+            val task=main{classroom.taskId}
+            clickTag("start-android-video")
+            var player:BunnyStreamPlayer?=null
+            until("Public preview did not start",60000){main{
+                player=find(classroom.window.decorView){it as? BunnyStreamPlayer}
+                player?.let{it.isPlaying() && it.getCurrentPosition()>2000 && it.getDuration()>30000}==true
+            }}
+            val engine=requireNotNull(player)
+            val surface=main{picture(classroom) as androidx.media3.ui.PlayerView}
+            val decoder=main{requireNotNull(surface.player)}
+            data class Sample(val w:Int,val h:Int,val maxW:Int,val maxH:Int,val position:Long,val playing:Boolean)
+            fun sample()=main{
+                assertSame("Player view no longer attached to this lesson",engine,find(classroom.window.decorView){it as? BunnyStreamPlayer})
+                assertSame("SDK switched away from the original decoder",decoder,surface.player)
+                val size=decoder.videoSize
+                val cap=decoder.trackSelectionParameters
+                Sample(size.width,size.height,cap.maxVideoWidth,cap.maxVideoHeight,decoder.currentPosition,decoder.isPlaying)
+            }
+            fun log(s:String)=inst.sendStatus(2,Bundle().apply{putString("stream","\nPublic quality: "+s+"\n")})
+            fun icon()=main {
+                val id=classroom.resources.getIdentifier("bunny_settings","id",classroom.packageName)
+                if(id==0) null else bounds(classroom.findViewById<View>(id))
+            }
+            fun popupText():List<Pair<String,Rect>> {
+                if(android.os.Build.VERSION.SDK_INT>=33) inst.uiAutomation.clearCache()
+                val r=inst.uiAutomation.rootInActiveWindow ?: return emptyList()
+                if(r.packageName?.toString()!=ctx.packageName) return emptyList()
+                fun walk(n:AccessibilityNodeInfo):List<Pair<String,Rect>> {
+                    val label=n.text?.toString()?.trim().orEmpty()
+                    val b=Rect().also{n.getBoundsInScreen(it)}
+                    val own=if(n.isVisibleToUser && n.isEnabled && label.isNotEmpty() && !b.isEmpty) listOf(label to b) else emptyList()
+                    return own+(0 until n.childCount).flatMap{i->n.getChild(i)?.let(::walk).orEmpty()}
+                }
+                return walk(r)
+            }
+            fun tapText(label:String) {
+                var box:Rect?=null
+                until("Provider menu did not expose "+label,6000){
+                    box=popupText().firstOrNull{it.first.equals(label,true)}?.second
+                    box!=null
+                }
+                val b=requireNotNull(box)
+                touch(b.exactCenterX(),b.exactCenterY())
+            }
+            val format=Regex("""(\d{2,4})\s*[x×]\s*(\d{2,4})""")
+            fun openQuality():List<String> {
+                var box=icon()
+                if(box==null) {
+                    val b=main{bounds(surface)} ?: error("No visible video surface")
+                    touch(b.left+b.width()*.28f,b.top+b.height()*.27f)
+                    until("No Settings button on this public lesson",4000){box=icon();box!=null}
+                }
+                val b=requireNotNull(box)
+                touch(b.exactCenterX(),b.exactCenterY())
+                tapText("Quality")
+                var choices=emptyList<String>()
+                until("Provider quality submenu missing Auto or its resolution rows",6000){
+                    choices=popupText().map{it.first}.filter{it.equals("Auto",true) || format.matches(it)}.distinct()
+                    choices.any{it.equals("Auto",true)} && choices.count(format::matches)>=2
+                }
+                return choices
+            }
+            fun keepClock(start:Sample,now:Sample,wall:Long) {
+                assertTrue("Quality action sought from "+start.position+" to "+now.position+" in "+wall+"ms",
+                    now.position>=start.position-250 && now.position<=start.position+wall+1800)
+            }
+            until("Need a real above-240p frame before the lower-quality comparison",40000){
+                val v=sample();v.playing && v.w>0 && v.h>240
+            }
+            val initial=sample()
+            val wall=SystemClock.elapsedRealtime()
+            assertEquals("Initial public quality must be adaptive",Int.MAX_VALUE,initial.maxH)
+            val choices=openQuality()
+            log("offered="+choices+"; initial="+initial)
+            val low=choices.singleOrNull{format.matchEntire(it)?.groupValues?.get(2)=="240"}
+                ?: error("Public lesson missing its advertised 240p row: "+choices)
+            val width=format.matchEntire(low)!!.groupValues[1].toInt()
+            tapText(low)
+            var manual=sample()
+            try {
+                until("A 240p menu choice did not reach Media3 output",50000){
+                    manual=sample()
+                    manual.playing && manual.maxW==width && manual.maxH==240 && manual.w==width && manual.h==240
+                }
+            } catch(e:AssertionError){throw AssertionError("After tapping "+low+": "+manual,e)}
+            keepClock(initial,manual,SystemClock.elapsedRealtime()-wall)
+            val manualFirst=manual
+            until("Manual output failed to remain active with an advancing clock",9000){
+                manual=sample()
+                manual.playing && manual.w==width && manual.h==240 && manual.position>=manualFirst.position+1300
+            }
+            log("manual="+manualFirst+" then "+manual)
+            assertTrue("Auto row disappeared on reopen",openQuality().any{it.equals("Auto",true)})
+            val wallAuto=SystemClock.elapsedRealtime()
+            val beforeAuto=sample()
+            tapText("Auto")
+            var resumed=sample()
+            try {
+                until("Auto did not remove the manual cap and continue playback",12000){
+                    resumed=sample()
+                    resumed.playing && resumed.maxW==Int.MAX_VALUE && resumed.maxH==Int.MAX_VALUE &&
+                        resumed.w>0 && resumed.h>0 && resumed.position>=beforeAuto.position+1100
+                }
+            } catch(e:AssertionError){throw AssertionError("After tapping Auto: "+resumed,e)}
+            // ABR (not the test) decides the post-Auto resolution. Observe a bounded interval;
+            // continued low output is possible on a slow network and is not a forced-upshift defect.
+            val observeUntil=SystemClock.elapsedRealtime()+30000L
+            while(resumed.h<=240 && SystemClock.elapsedRealtime()<observeUntil) {
+                SystemClock.sleep(200)
+                resumed=sample()
+            }
+            until("Post-Auto decoder stopped",9000){
+                resumed=sample()
+                resumed.playing && resumed.w>0 && resumed.h>0 && resumed.maxH==Int.MAX_VALUE &&
+                    resumed.position>beforeAuto.position+1400
+            }
+            keepClock(beforeAuto,resumed,SystemClock.elapsedRealtime()-wallAuto)
+            log("before Auto="+beforeAuto+"; Auto="+resumed)
+            assertTrue("Changed lesson or task during quality selection",main{
+                active()===classroom && classroom.taskId==task && classroom.intent.getStringExtra(ClassroomActivity.URL)==lesson
+            })
+            assertEquals("Quality selection touched another lesson's bookmark",neighbourBefore,store.position(neighbour))
+        } finally {
+            try{scenario.close()} finally {
+                if(hadMarker) store.savePosition(lesson,priorMarker) else prefs.edit().remove("seconds:$lesson").commit()
+            }
+        }
+    }
 }
