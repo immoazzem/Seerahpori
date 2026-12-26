@@ -508,6 +508,132 @@ class PublicFullscreenScrubDeviceTest {
         }
     }
 
+    /** Touch the actual inline control. No setting a view-model, SDK volume or Android stream from the test. */
+    private fun touchVolume(a:Activity,fraction:Float) {
+        var geometry:FloatArray?=null
+        until("Playing public preview has no adjustable lesson-volume slider",7000){main{
+            val (v,tree)=root(a) ?: return@main false
+            val control=node(tree,"lesson-volume") ?: return@main false
+            val b=control.boundsInRoot
+            if(b.width<80f || b.height<15f) return@main false
+            val loc=IntArray(2);v.getLocationOnScreen(loc)
+            geometry=floatArrayOf(loc[0]+b.left,loc[1]+b.center.y,b.width)
+            true
+        }}
+        val (left,y,width)=requireNotNull(geometry)
+        touch(left+width*fraction,y)
+    }
+
+    private fun sdkSurface(a:Activity)=picture(a) as net.bunny.bunnystreamplayer.ui.widget.BunnyPlayerView
+
+    private fun tapSdkMute(a:Activity) {
+        fun icon()=main{
+            val id=a.resources.getIdentifier("bunny_mute","id",a.packageName)
+            if(id==0) null else bounds(a.findViewById<View>(id))
+        }
+        var box=icon()
+        if(box==null) {
+            val area=main{requireNotNull(bounds(picture(a)))}
+            touch(area.left+area.width()*.28f,area.top+area.height()*.27f)
+            until("Provider mute button was not visible on this public lesson",4000){box=icon();box!=null}
+        }
+        val b=requireNotNull(box)
+        touch(b.exactCenterX(),b.exactCenterY())
+    }
+
+    @Test fun inlineVolumeChangesOnlyTheCurrentLessonAndTheSdkMuteButtonRestoresIt() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("publicPreview")=="yes")
+        val ctx=inst.targetContext
+        val prefs=ctx.getSharedPreferences("shelf",Context.MODE_PRIVATE)
+        assertTrue(prefs.getBoolean("upgradeTest",false))
+        val book=courses.first()
+        val lesson=book.preview(book.samples[1])
+        val neighbour=book.preview(book.samples.first())
+        val store=StudyStore(ctx)
+        val old=listOf(lesson,neighbour).associateWith{prefs.contains("seconds:"+it) to store.position(it)}
+        val audio=ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+        val systemVolume=audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+        val scenario=ActivityScenario.launch<ClassroomActivity>(Intent(ctx,ClassroomActivity::class.java).putExtra(ClassroomActivity.URL,lesson))
+        try {
+            val a=main{active() as ClassroomActivity}
+            clickTag("start-android-video")
+            var sdkView:BunnyStreamPlayer?=null
+            until("Public lesson did not play before checking volume",60000){main{
+                sdkView=find(a.window.decorView){it as? BunnyStreamPlayer}
+                sdkView?.let{it.isPlaying() && it.getCurrentPosition()>2500L && it.getDuration()>30000L}==true
+            }}
+            val surface=main{sdkSurface(a)}
+            val sdk=main{requireNotNull(surface.bunnyPlayer)}
+            val player=main{requireNotNull(surface.player)}
+            assertTrue("Provider did not enable Volume on this guest lesson",main{sdk.playerSettings?.volumeEnabled==true})
+            val speed=main{player.playbackParameters.speed}
+            fun observe():Pair<Float,Long> =main{
+                assertSame("Lesson volume switched the SDK player",player,surface.player)
+                assertSame("Lesson volume switched the lesson view",sdkView,find(a.window.decorView){it as? BunnyStreamPlayer})
+                assertEquals("Volume setting disagrees with Media3",sdk.getVolume(),player.volume,.001f)
+                assertEquals("Changing volume changed speed",speed,player.playbackParameters.speed,.001f)
+                assertEquals("Changing lesson volume changed the phone media volume",systemVolume,
+                    audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC))
+                player.volume to player.currentPosition
+            }
+            fun shown():Float?=main{
+                root(a)?.second?.let{node(it,"lesson-volume")}?.config
+                    ?.getOrNull(SemanticsProperties.ProgressBarRangeInfo)?.current
+            }
+            fun matchUi(expect:Float)=until("Slider did not reflect real player volume "+expect,4000){
+                shown()?.let{abs(it/100f-expect)<.012f}==true
+            }
+            fun log(s:String)=inst.sendStatus(2,Bundle().apply{putString("stream","\nPublic volume: "+s+"\n")})
+            val (initial,from)=observe()
+            val started=SystemClock.elapsedRealtime()
+            touchVolume(a,.35f)
+            until("Physical volume tap did not set an intermediate player gain"){observe().first in .25f.. .45f}
+            val low=observe().first
+            matchUi(low)
+            until("Lowering volume paused or restarted the lesson",7000){main{player.isPlaying} && observe().second>from+1100L}
+            val lowerAt=observe().second
+            assertTrue("Changing volume sought ahead",lowerAt<=from+(SystemClock.elapsedRealtime()-started)*speed+1400)
+            log("playing "+initial+" -> "+low+", clock "+from+" -> "+lowerAt+"ms; phone media="+systemVolume+", speed="+speed)
+            clickTag("play-pause")
+            until("Official preview did not pause"){!main{player.isPlaying}}
+            val paused=observe().second
+            touchVolume(a,.75f)
+            until("Paused slider did not change real gain"){observe().first in .65f.. .85f}
+            val high=observe().first
+            assertTrue("Two volume positions gave the same gain",high-low>.20f)
+            matchUi(high)
+            tapSdkMute(a)
+            until("Provider Mute did not silence the same player"){observe().first==0f && main{sdk.isMuted()}}
+            matchUi(0f)
+            tapSdkMute(a)
+            until("Provider Unmute did not restore the learner's previous level"){abs(observe().first-high)<.001f && !main{sdk.isMuted()}}
+            matchUi(high)
+            touchVolume(a,.001f)
+            until("The slider's zero end did not mute the SDK"){observe().first==0f && main{sdk.isMuted()}}
+            tapSdkMute(a)
+            until("SDK Unmute after slider zero did not restore prior gain"){abs(observe().first-high)<.001f}
+            matchUi(high)
+            assertFalse("Adjusting paused volume started the lesson",main{player.isPlaying})
+            assertTrue("Adjusting paused volume moved the lesson",abs(observe().second-paused)<=250L)
+            log("paused "+low+" -> "+high+" -> SDK mute 0 -> "+high+" -> slider zero -> "+high+" at "+paused+"ms")
+            assertEquals("Changing volume touched the neighbouring bookmark",old.getValue(neighbour).second,store.position(neighbour))
+            // Navigate using the classroom's actual Previous button to a second known free preview.
+            clickTag("previous")
+            clickTag("start-android-video")
+            until("Second public preview never played on a fresh decoder",60000){main{
+                val next=find(a.window.decorView){it as? BunnyStreamPlayer}
+                next!=null && next!==sdkView && next.isPlaying() && next.getCurrentPosition()>1100 &&
+                    sdkSurface(a).player?.let{it!==player && it.volume==initial}==true
+            }}
+            assertEquals("New lesson changed phone volume",systemVolume,audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC))
+            log("neighbouring public lesson started on new decoder at "+initial+"; phone media still "+systemVolume)
+        } finally {
+            try { scenario.close() } finally {
+                old.forEach{(url,marker)->if(marker.first) store.savePosition(url,marker.second) else prefs.edit().remove("seconds:"+url).commit()}
+            }
+        }
+    }
+
     /** Actual provider PiP tap and Android's own pinned-window actions. Do not invoke enterPiP,
      * move ActivityScenario, or set the player's position/play state from the test. */
     @Test fun explicitPictureInPictureKeepsOnlyTheSameLessonAndStopsOnClose() {
@@ -543,6 +669,9 @@ class PublicFullscreenScrubDeviceTest {
             val engine=player!!
             fun at()=main{engine.getCurrentPosition()}
             fun playing()=main{engine.isPlaying()}
+            touchVolume(classroom,.40f)
+            until("Public lesson gain did not change before PiP"){main{sdkSurface(classroom).player?.volume?.let{it in .30f.. .50f}==true}}
+            val gain=main{requireNotNull(sdkSurface(classroom).player).volume}
             fun inPip()=main{classroom.isInPictureInPictureMode}
             fun same()=classroom.taskId==task && classroom.intent.getStringExtra(ClassroomActivity.URL)==lesson &&
                 find(classroom.window.decorView){it as? BunnyStreamPlayer}===engine
@@ -566,7 +695,8 @@ class PublicFullscreenScrubDeviceTest {
                     val decor=classroom.window.decorView
                     val pic=picture(classroom)
                     val tree=root(classroom)?.second
-                    same() && tree!=null && node(tree,"next")==null && node(tree,"seek")==null &&
+                    same() && tree!=null && node(tree,"next")==null && node(tree,"seek")==null && node(tree,"lesson-volume")==null &&
+                        sdkSurface(classroom).player?.volume==gain &&
                         pic!=null && pic.width>=decor.width*.94 && pic.height>=decor.height*.94
                 }}
             }
@@ -609,7 +739,8 @@ class PublicFullscreenScrubDeviceTest {
                 systemPip(AccessibilityNodeInfo.ACTION_EXPAND,"expand_button")
                 until("Expanding PiP must return to the existing inline lesson",10000){main{
                     !classroom.isInPictureInPictureMode && active()===classroom && same() &&
-                        root(classroom)?.second?.let{node(it,"seek")!=null && node(it,"next")!=null}==true
+                        sdkSurface(classroom).player?.volume==gain &&
+                        root(classroom)?.second?.let{node(it,"seek")!=null && node(it,"next")!=null && node(it,"lesson-volume")!=null}==true
                 }}
             }
             val before=at()
