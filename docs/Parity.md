@@ -44,7 +44,7 @@ The native Home now opens four exact public routes: workshops, gifts, and schola
 | --- | --- | --- | --- |
 | BASE-01 | Install over the current app | Native | Same application ID. Verify the previous signature and a higher version code before sharing each APK. |
 | BASE-02 | Home, Saved and Settings | Native | Home, Saved and Settings remain available with or without a course. |
-| BASE-03 | Curriculum search and navigation | Native | Search by name or class number, switch modules and move between classes. |
+| BASE-03 | Curriculum search and navigation | Native | Search by name or class number, switch modules and move between classes. The [guest full-outline QA candidate](Native-Public-Preview-Outline-QA.md) reads the full live curriculum; system Back after text entry and an on-device sibling switch are not accepted. |
 | BASE-04 | On-device bookmarks and notes | Native | Device notes stay on the phone. Never reuse their text as a draft for an account note. |
 | BASE-05 | Recent lesson and resume seconds | Partial | Public preview offsets stay on the phone; private local recent/offset lasts for the current verified app session only. Legacy unscoped history remains preserved but hidden; use provider-backed Continue after reauthentication. [Account-isolation QA](Native-Account-Isolation-QA.md). [Guest native resume, background and reopen](Native-Public-Playback-Resume-QA.md). |
 | BASE-06 | বাংলা and English interface | Native | Switch interface language. The site controls the language of course content. |
@@ -71,7 +71,7 @@ The native Home now opens four exact public routes: workshops, gifts, and schola
 | ID | User task | Status | Current behavior or next check |
 | --- | --- | --- | --- |
 | CLS-01 | Continue and lesson context | Native | Continue the selected course at its server-provided lesson and show the current module. |
-| CLS-02 | Curriculum, statuses and badges | Native | Read modules, completed classes and homework markers. Check additional badge types. |
+| CLS-02 | Curriculum, statuses and badges | Native | Read modules, completed classes and homework markers. The [guest full-outline candidate](Native-Public-Preview-Outline-QA.md) displayed reference-only classes without exposing a Play action. Its navigation remains under QA, and additional badge types remain unverified. |
 | CLS-03 | Lesson-specific tools | Trial | Use only controls advertised for this class. Compare a lesson with a quiz to one without it. |
 | CLS-04 | Playback controls | Native | Play, pause, skip ten seconds, change rate or resume from the saved position. |
 | CLS-05 | Remaining video controls | Partial | Public previews support scrubbing, fullscreen, [explicit Android PiP](Native-Classroom-Picture-in-Picture-QA.md) and [per-lesson volume with mute/restore](Native-Classroom-Lesson-Volume-QA.md). The phone’s media volume is unchanged. [Quality input/output mismatch](https://github.com/immoazzem/Seerahpori/blob/316f26ac9ed72226564f140678d1f89764035e86/docs/Native-Classroom-Quality-Selection-QA.md), physical-phone behavior and account playback remain open. |
