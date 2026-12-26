@@ -17,10 +17,12 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import java.util.Locale
+import kotlin.math.roundToInt
 
 fun clock(seconds:Int):String=String.format(Locale.ROOT,"%d:%02d",seconds/60,seconds%60)
 
@@ -92,7 +94,7 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
                  resources:List<StudyDocument> = emptyList(), signIn:()->Unit={},
                  tools:List<LessonTool> = emptyList(),openQuiz:Boolean=false,consume:()->Unit={},
                  refresh:(()->Unit)?=null,updating:Boolean=false,seek:((Int)->Unit)?=null,
-                 nativeFullscreen:Boolean=false) {
+                 nativeFullscreen:Boolean=false,setLessonVolume:((Int)->Unit)?=null) {
     val english=Lang.current
     val pos=book?.at(link) ?: -1
     val active=book?.all?.getOrNull(pos)
@@ -170,6 +172,23 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
                                     valueRange=0f..p.duration.toFloat(),
                                     modifier=Modifier.fillMaxWidth().testTag("seek").semantics { contentDescription=seekLabel },
                                     onValueChangeFinished={drag?.let { seek(it.toInt()) };drag=null})
+                            }
+                            val level=p.lessonVolume
+                            if(panel==Panel.NativeReady && level!=null && setLessonVolume!=null) {
+                                val name=tr("ক্লাসের ভলিউম","Lesson volume")
+                                val percent=tr(level.bangla()+"%",level.toString()+"%")
+                                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+                                    horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                    Label(tr("ভলিউম","Volume"),13,FontWeight.Medium,Muted)
+                                    // Same 5% increments as the official public player. The SDK,
+                                    // not a remembered UI preference, owns the displayed value.
+                                    Slider(level.toFloat(),{ setLessonVolume((it/5f).roundToInt()*5) },
+                                        valueRange=0f..100f,steps=19,
+                                        modifier=Modifier.weight(1f).testTag("lesson-volume").semantics {
+                                            contentDescription=name;stateDescription=percent
+                                        })
+                                    Label(percent,13,FontWeight.Medium,Muted,modifier=Modifier.widthIn(min=36.dp))
+                                }
                             }
                         }
                         Row(Modifier.fillMaxWidth().padding(top=7.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)) {

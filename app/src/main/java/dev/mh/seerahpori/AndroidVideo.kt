@@ -2,13 +2,18 @@ package dev.mh.seerahpori
 
 import android.app.Activity
 import android.view.View
+import androidx.media3.common.DeviceInfo
+import androidx.media3.common.Player
+import net.bunny.bunnystreamplayer.common.BunnyPlayer
+import kotlin.math.roundToInt
 import net.bunny.api.BunnyStreamApi
 import net.bunny.bunnystreamplayer.ui.BunnyStreamPlayer
 import net.bunny.bunnystreamplayer.ui.widget.BunnyPlayerView
 
 /** One playback-only SDK instance per lesson. The SDK manages its own media requests. */
 internal class AndroidVideo(
-    activity:Activity, private val source:LessonVideo, startAt:Int, private val failure:(VideoProblem)->Unit
+    activity:Activity, private val source:LessonVideo, startAt:Int, private val publicLessonVolume:Boolean=false,
+    private val failure:(VideoProblem)->Unit
 ) {
     val view=BunnyStreamPlayer(activity)
     private val api=BunnyStreamApi.create(activity,source.library)
@@ -16,6 +21,8 @@ internal class AndroidVideo(
     private var closed=false
     private var hasPicture=false
     private var inAd=false
+    private var lastAudible=1f
+    private var wasMuted=false
     init {
         view.bunny=api
         view.isSaveEnabled=false
@@ -26,9 +33,52 @@ internal class AndroidVideo(
         }
         view.onVideoSizeChanged={ w,h -> if(w>0 && h>0) hasPicture=true }
         view.onAdPlayingChanged={ inAd=it }
+        if(publicLessonVolume) view.onMutedChanged={ muted ->
+            // The stock SDK icon unmutes to 1.0. Restore this lesson's last audible gain
+            // only on a genuine unmute, not on a setting/view refresh or on a cast device.
+            val sdk=volumePlayer()
+            if(sdk!=null && !muted && wasMuted && sdk.getVolume()!=lastAudible) sdk.setVolume(lastAudible)
+            wasMuted=sdk!=null && muted
+        }
     }
 
     private val controller:BunnyPlayerView? get()=view.findViewById(net.bunny.player.R.id.player_view)
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun volumePlayer():BunnyPlayer? {
+        if(!publicLessonVolume || closed || inAd) return null
+        val surface=controller ?: return null
+        val sdk=surface.bunnyPlayer ?: return null
+        val player=surface.player ?: return null
+        return sdk.takeIf {
+            it.currentPlayer===player && it.playerSettings?.volumeEnabled==true &&
+                player.deviceInfo.playbackType==DeviceInfo.PLAYBACK_TYPE_LOCAL &&
+                player.isCommandAvailable(Player.COMMAND_GET_VOLUME) && player.isCommandAvailable(Player.COMMAND_SET_VOLUME)
+        }
+    }
+
+    private fun volumePercent():Int? {
+        val gain=volumePlayer()?.getVolume()?.takeIf { it.isFinite() && it in 0f..1f } ?: return null
+        if(gain>0f) lastAudible=gain
+        return (gain*100f).roundToInt()
+    }
+
+    /** Only changes the active lesson's player. Mute/unmute also updates the SDK's icon. */
+    fun setLessonVolume(percent:Int):Int? {
+        val sdk=volumePlayer() ?: return null
+        val gain=percent.coerceIn(0,100)/100f
+        if(gain==0f) {
+            if(!sdk.isMuted()) {
+                lastAudible=sdk.getVolume()
+                sdk.mute()
+            }
+        } else {
+            lastAudible=gain
+            if(sdk.isMuted()) sdk.unmute()
+            if(sdk.getVolume()!=gain) sdk.setVolume(gain)
+        }
+        return volumePercent()
+    }
+
     /** Use the SDK's real fullscreen button; retain captions, speed, quality and ad controls. */
     fun handleClassroomFullscreen(toggle:()->Unit) {
         controller?.fullscreenListener=object:BunnyPlayerView.FullscreenListener {
@@ -52,7 +102,8 @@ internal class AndroidVideo(
             seconds=(view.getCurrentPosition()/1000L).coerceIn(0L,86400L).toInt(),
             duration=duration, rate=view.playbackSpeed, playing=view.isPlaying(), ended=view.isEnded(),
             connected=!inAd && duration>0 && pendingSeek==0,
-            visible=(inAd || hasPicture) && view.isAttachedToWindow && view.visibility==View.VISIBLE
+            visible=(inAd || hasPicture) && view.isAttachedToWindow && view.visibility==View.VISIBLE,
+            lessonVolume=volumePercent()
         )
     }
 
@@ -96,6 +147,7 @@ internal class AndroidVideo(
         view.onPlaybackError=null
         view.onVideoSizeChanged=null
         view.onAdPlayingChanged=null
+        if(publicLessonVolume) view.onMutedChanged=null
         view.pause()
         api.release()
     }

@@ -32,7 +32,8 @@ enum class VideoProblem {
 data class Playback(
     val seconds:Int=0, val duration:Int=0, val rate:Float=1f, val connected:Boolean=false,
     val ended:Boolean=false, val done:Boolean=false, val playing:Boolean=false,
-    val visible:Boolean=false, val failed:Boolean=false, val problem:VideoProblem?=null
+    val visible:Boolean=false, val failed:Boolean=false, val problem:VideoProblem?=null,
+    val lessonVolume:Int?=null
 ) {
     companion object {
         fun read(raw:String?):Playback? = runCatching {

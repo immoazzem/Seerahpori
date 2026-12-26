@@ -88,7 +88,7 @@ class ClassroomActivity : ComponentActivity() {
                     if(remove) store.remove(item.link) else store.save(item)
                     saved=store.all().find { it.link==selected }
                 },resources,::requestSignIn,lessonTools,
-                quizTarget==selected,{quizTarget=null},::refreshProgress,updating,::seek,nativeFullscreen || floatingVideo)
+                quizTarget==selected,{quizTarget=null},::refreshProgress,updating,::seek,nativeFullscreen || floatingVideo,::changeLessonVolume)
         } } }
     }
     override fun onSaveInstanceState(outState:Bundle) {
@@ -211,6 +211,12 @@ class ClassroomActivity : ComponentActivity() {
         player?.evaluateJavascript("window.__studyPanel?.send('setCurrentTime',"+seconds+")",null)
     }
 
+    private fun changeLessonVolume(percent:Int) {
+        if(panel!=Panel.NativeReady || !playback.connected) return
+        val engine=androidVideo ?: return
+        playback=playback.copy(lessonVolume=engine.setLessonVolume(percent))
+    }
+
     private fun launchNative(at:Int) {
         val source=nativeSource ?: return
         if(panel!=Panel.NativeIdle || androidVideo!=null) return
@@ -231,7 +237,7 @@ class ClassroomActivity : ComponentActivity() {
             panel=Panel.NativeError
         }
         try {
-            val engine=AndroidVideo(this,source,at,::reject)
+            val engine=AndroidVideo(this,source,at,Student.preview(selected)!=null,::reject)
             androidVideo=engine
             // The bundled fullscreen Activity hands off the process-wide decoder. Keep this
             // classroom view attached and let the public player control toggle our viewport.
