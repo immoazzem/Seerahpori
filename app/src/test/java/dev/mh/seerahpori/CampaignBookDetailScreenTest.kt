@@ -1,5 +1,7 @@
 package dev.mh.seerahpori
 
+import android.os.Looper
+import org.robolectric.annotation.LooperMode
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -39,18 +41,12 @@ class CampaignBookDetailScreenTest {
         ui.runOnIdle { assertTrue(calls.isEmpty()) }
     }
 
-    @Test fun refreshWithdrawsAnAlreadyOpenBookInsteadOfShowingItsPreviousDescription() {
-        val n=AtomicInteger();val urls=mutableListOf<String>()
-        ui.setContent { StudyTheme(true) { PublicCampaignPage({},{urls.add(it)}) {
-            if(n.getAndIncrement()<2) f.info() else f.info(f.doc(scripts=""))
-        } } }
-        clickRow();await("campaign-book-detail")
-        ui.onNodeWithTag("campaign-book-detail").performScrollToNode(hasText("Public description"))
-        ui.onNodeWithText("Public description").assertIsDisplayed()
-        ui.onNodeWithContentDescription("Refresh").performClick();await("campaign-book-unavailable")
-        ui.onNodeWithText("Public description").assertDoesNotExist()
-        ui.onNodeWithTag("campaign-book-detail").assertDoesNotExist()
-        ui.runOnIdle { assertTrue(urls.isEmpty()) }
+    @Test @LooperMode(LooperMode.Mode.INSTRUMENTATION_TEST)
+    fun refreshWithdrawsAnAlreadyOpenBookInsteadOfShowingItsPreviousDescription() {
+        // AndroidX UI operations run on the UI looper; the test driver is on its own thread,
+        // matching Android instrumentation rather than Robolectric's default main-thread driver.
+        assertNotSame(Looper.getMainLooper().thread,Thread.currentThread())
+        checkCampaignBookRefresh(ui)
     }
 
     @Test fun withdrawnControlAndReusedTitleNeverOpenOrKeepOldMetadata() {

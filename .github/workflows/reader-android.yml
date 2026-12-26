@@ -96,6 +96,7 @@ jobs:
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
             runCheck CampaignBookDeviceTest
+            runCheck CampaignBookRefreshDeviceTest
           fi
           if [[ "$GITHUB_REF_NAME" == "qa/native-campaign-curriculum" || "$GITHUB_REF_NAME" == "qa/native-campaign-book-details" ]]; then
             adb shell input keyevent KEYCODE_WAKEUP
@@ -267,6 +268,20 @@ jobs:
               assert len(measurements)==1, "Expected one fixed public disclosure geometry measurement"
               print(measurements[0], flush=True)
           PY
+      - name: Report failure frames for the synthetic book-refresh UI check
+        if: failure() && github.ref_name == 'qa/native-campaign-book-details'
+        shell: bash
+        run: |
+          python3 - <<'PYBOOK'
+          from pathlib import Path
+          from xml.etree.ElementTree import parse
+          for path in Path("app/build/test-results/testDebugUnitTest").glob("TEST-*CampaignBookDetailScreenTest.xml"):
+              for test in parse(path).getroot().findall("testcase"):
+                  for failure in test.findall("failure"):
+                      print(test.get("name"), failure.get("type"))
+                      frames=[s.strip() for s in (failure.text or "").splitlines() if s.lstrip().startswith("at ")]
+                      print("\n".join(frames[:40]))
+          PYBOOK
       - name: Verify JavaScript player and lesson-tool regressions
         shell: bash
         run: node --test tools/media-panel.test.cjs tools/lesson-tools.test.cjs
