@@ -2,7 +2,7 @@ package dev.mh.seerahpori
 
 import org.jsoup.nodes.Element
 
-internal data class GuideRow(val text:String,val label:String="")
+internal data class GuideRow(val text:String,val label:String="",val instructor:CampaignInstructorKey?=null)
 internal data class GuideSection(val title:String,val rows:List<GuideRow>)
 internal data class CampaignQuestion(val question:String,val answer:String,val initiallyOpen:Boolean)
 internal data class CampaignGuide(val sections:List<GuideSection> = emptyList(),val faqHeading:String="",val questions:List<CampaignQuestion> = emptyList()) {
@@ -10,7 +10,7 @@ internal data class CampaignGuide(val sections:List<GuideSection> = emptyList(),
 }
 
 /** Read the named, anonymous learning sections only. No script, alternate structured data,
- * links, ebook, action, account state or hidden "more" text is used as a fallback. */
+ * links, ebook, action or account state is used as a fallback; an instructor control carries only its visible identity. */
 internal object CampaignLearningGuide {
     private val concealed=setOf("hidden","visually-hidden","sr-only","screen-reader-only","d-none","invisible")
     private fun Element.actionAttrs()=attributes().any {
@@ -56,6 +56,32 @@ internal object CampaignLearningGuide {
         return items.filter { it.`is`(row) && it.visible() }
     }
 
+    private data class Teacher(val body:Element,val name:String,val role:String,val teasers:List<String>,val lastTeaser:Element?) {
+        val key get()=CampaignInstructorKey(name,role,teasers)
+        fun panel():Element? = lastTeaser?.let { anchor->CampaignInstructorPanel.resolve(body)?.takeIf {
+            it.parent()?.previousElementSibling()===anchor
+        } }
+    }
+
+    private fun teachers(box:Element):List<Teacher> = box.list("ul.lp-teachers","li.lp-teacher").mapNotNull { card->
+        val body=card.one("div.lp-teacher__body") ?: return@mapNotNull null
+        val name=plain(body.one("h3.lp-teacher__name"),240)
+        if(name.isBlank()) return@mapNotNull null
+        val role=plain(body.one("p.lp-teacher__role"),300)
+        val bios=body.children().filter { it.`is`("p.lp-teacher__bio") && it.visible() }
+        val values=bios.takeIf { it.size<=8 }.orEmpty().map { plain(it,4000) }
+        val anchor=bios.lastOrNull()?.takeIf { values.isNotEmpty() && values.none(String::isBlank) }
+        Teacher(body,name,role,values.filter(String::isNotBlank),anchor)
+    }
+
+    fun instructor(main:Element,key:CampaignInstructorKey):List<String>? {
+        val box=main.named("lp-instructor") ?: return null
+        if(plain(box.one("h2#lp-instructor.lp-title"),200).isBlank()) return null
+        val teacher=teachers(box).singleOrNull {it.name==key.name} ?: return null
+        if(key.role.isBlank() || key.teasers.isEmpty() || teacher.key!=key) return null
+        return teacher.panel()?.let(CampaignInstructorPanel::paragraphs)
+    }
+
     fun read(main:Element):CampaignGuide {
         val sections=mutableListOf<GuideSection>()
         fun group(heading:String,rows:List<GuideRow>) { if(heading.isNotBlank() && rows.isNotEmpty()) sections.add(GuideSection(heading,rows)) }
@@ -83,13 +109,14 @@ internal object CampaignLearningGuide {
         }
         points("lp-learn","ul.lp-checks:not(.lp-checks--cards)")
         main.named("lp-instructor")?.let { box->
-            val names=box.list("ul.lp-teachers","li.lp-teacher").flatMap { card->
-                val body=card.one("div.lp-teacher__body") ?: return@flatMap emptyList()
-                val name=plain(body.one("h3.lp-teacher__name"),240)
-                if(name.isBlank()) return@flatMap emptyList()
-                val role=plain(body.one("p.lp-teacher__role"),300)
-                val bios=body.children().filter { it.`is`("p.lp-teacher__bio") && it.visible() }
-                listOf(GuideRow(role,name))+bios.takeIf { it.size<=8 }.orEmpty().map { plain(it,4000) }.filter(String::isNotBlank).map(::GuideRow)
+            val people=teachers(box)
+            val uses=people.groupingBy { it.name }.eachCount()
+            val names=people.flatMap { teacher->
+                val verified=teacher.role.isNotBlank() && teacher.teasers.isNotEmpty() && uses[teacher.name]==1 &&
+                    teacher.panel()!=null
+                listOf(GuideRow(teacher.role,teacher.name))+teacher.teasers.mapIndexed { index,text->
+                    GuideRow(text,instructor=teacher.key.takeIf { verified && index==teacher.teasers.lastIndex })
+                }
             }
             group(plain(box.one("h2#lp-instructor.lp-title"),200),names)
         }

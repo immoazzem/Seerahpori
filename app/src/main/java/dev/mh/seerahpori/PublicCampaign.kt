@@ -45,7 +45,7 @@ internal object PublicCampaign {
         URL.takeIf { parent == BUNDLE && (raw == PATH || raw == URL) }
 
     /** One exact anonymous first-party GET. No response text, form fields, tokens, accounts or cookies are logged. */
-    fun fetch(): CampaignInfo {
+    private fun source(): Pair<Document,Instant> {
         val reply = Jsoup.connect(URL).userAgent("Seerahpori Study Android (public reader)")
             .header("Accept", "text/html").header("Cache-Control", "no-cache")
             .followRedirects(false).timeout(18000).maxBodySize(2 * 1024 * 1024).execute()
@@ -53,7 +53,24 @@ internal object PublicCampaign {
         require(reply.contentType()?.startsWith("text/html", ignoreCase = true) == true)
         val server = reply.header("Date")?.let { runCatching { ZonedDateTime.parse(it, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant() }.getOrNull() }
         val age = reply.header("Age")?.toLongOrNull()?.coerceIn(0L, 366L * 86400L) ?: 0L
-        return parse(reply.parse(), maxOf(Instant.now(), server?.plusSeconds(age) ?: Instant.MIN))
+        return reply.parse() to maxOf(Instant.now(), server?.plusSeconds(age) ?: Instant.MIN)
+    }
+
+    fun fetch():CampaignInfo = source().let { (doc,observed)->parse(doc,observed) }
+
+    // Opening the guide never reads an expanded biography. A tap checks a fresh anonymous
+    // copy of the same canonical campaign, using visible teacher identity, not an old DOM ID.
+    fun fetchInstructor(key:CampaignInstructorKey):List<String>? = readInstructor(source().first,key)
+
+    fun readInstructor(doc:Document,key:CampaignInstructorKey):List<String>? {
+        val main=campaignMain(doc) ?: return null
+        return CampaignLearningGuide.instructor(main,key)
+    }
+
+    private fun campaignMain(doc:Document):Element? {
+        val canonical=doc.select("head link[rel=canonical][href]").singleOrNull()?.attr("href")
+        if(canonical!=PATH && canonical!=URL) return null
+        return doc.select("main").singleOrNull()
     }
 
     private fun Element.one(selector: String): Element =
@@ -67,9 +84,7 @@ internal object PublicCampaign {
     private fun Element.optional(selector: String) = select(selector).singleOrNull()?.copyText().orEmpty()
 
     fun parse(doc: Document, observedAt: Instant): CampaignInfo {
-        val canonical = doc.one("head link[rel=canonical][href]").attr("href")
-        require(canonical == PATH || canonical == URL)
-        val main = doc.one("main")
+        val main = requireNotNull(campaignMain(doc)) { "Campaign layout changed" }
         val hero = main.one("section.lp-hero")
         val card = main.select("section#price.lp-price .lp-price__card").singleOrNull()
         val timers = main.select(".offer-timer time")

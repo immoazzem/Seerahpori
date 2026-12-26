@@ -96,6 +96,7 @@ jobs:
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
             runCheck CampaignInstructorDeviceTest
+            runCheck CampaignInstructorRefreshDeviceTest
           fi
           if [[ "$GITHUB_REF_NAME" == "qa/native-campaign-learning-guide" || "$GITHUB_REF_NAME" == "qa/native-campaign-instructor-disclosure" ]]; then
             adb shell input keyevent KEYCODE_WAKEUP
