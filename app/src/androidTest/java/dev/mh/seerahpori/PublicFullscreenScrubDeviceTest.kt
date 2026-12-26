@@ -747,10 +747,30 @@ class PublicFullscreenScrubDeviceTest {
                 assertTrue("Quality action sought from "+start.position+" to "+now.position+" in "+wall+"ms",
                     now.position>=start.position-250 && now.position<=start.position+wall+1800)
             }
-            until("Need a real above-240p frame before the lower-quality comparison",40000){
-                val v=sample();v.playing && v.w>0 && v.h>240
+            var initial=sample()
+            try {
+                until("The public player did not produce a rendered video frame",30000){
+                    initial=sample()
+                    initial.playing && initial.w>0 && initial.h>0 && initial.frames>0
+                }
+            } catch(e:AssertionError){throw AssertionError("Before any quality action: "+initial,e)}
+            // Auto is free to start at the lowest rendition. Capture it, but do not mistake small
+            // initial output for a broken selector or require this network to upshift on demand.
+            log("first rendered="+initial)
+            val initialObserve=SystemClock.elapsedRealtime()+8000L
+            while(initial.h<=240 && SystemClock.elapsedRealtime()<initialObserve){
+                SystemClock.sleep(180)
+                initial=sample()
             }
-            val initial=sample()
+            val offeredTracks=main{
+                decoder.currentTracks.groups.filter{it.type==androidx.media3.common.C.TRACK_TYPE_VIDEO}.flatMap{g->
+                    (0 until g.length).map{i->val f=g.getTrackFormat(i)
+                        f.width.toString()+"x"+f.height+"@"+f.frameRate+"/"+f.sampleMimeType+"/role="+f.roleFlags+
+                            "/support="+g.isTrackSupported(i)
+                    }
+                }
+            }
+            log("provider track dimensions/rates="+offeredTracks)
             val wall=SystemClock.elapsedRealtime()
             assertEquals("Initial public quality must be adaptive",Int.MAX_VALUE,initial.maxH)
             val choices=openQuality()
