@@ -14,7 +14,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PublicCardSummaryDeviceTest {
     @get:Rule val ui=createAndroidComposeRule<MainActivity>()
-    private data class Published(val slug:String,val title:String,val description:String,val price:String,val bundle:Boolean,val category:String?)
+    private data class Published(val slug:String,val title:String,val description:String,val price:String,val original:String,val offer:String,val bundle:Boolean,val category:String?)
     @Test fun guestReadsPublisherSummariesBeforeOpeningDetailsAndReturnsToTheSameSearch() {
         val catalog=PublicCourses.fetch(Site.CATALOG)
         val published=catalog.select("main section.courses article.course-card").map { row ->
@@ -22,10 +22,14 @@ class PublicCardSummaryDeviceTest {
             val link=row.select(if(isBundle) "a.course-card__link" else ".course-card__title a").single().absUrl("href")
             Published(link.substringAfterLast("/"),row.select(".course-card__title").single().text(),
                 row.select(".course-card__body > p.course-card__desc").single().text(),
-                row.select(".course-card__final").single().text(),isBundle,
+                row.select(".course-card__final").single().text(),
+                row.selectFirst(".course-card__original")?.text().orEmpty(),
+                row.selectFirst(if(isBundle) ".bundle-card__save" else ".course-card__badge")?.text().orEmpty(),isBundle,
                 row.selectFirst(".course-card__category[href]")?.absUrl("href"))
         }
-        assertTrue("No ordinary card to qualify",published.any { !it.bundle })
+        // A changed publisher inventory is a new live fixture, not a passing proof for fewer cards.
+        assertTrue("Expected to qualify at least three public ordinary cards",published.count { !it.bundle }>=3)
+        assertTrue("No separately identified bundle to qualify",published.any { it.bundle })
         assertTrue(published.all { it.description.isNotBlank() && it.price.isNotBlank() })
         fun await(t:String)=ui.waitUntil(35000){ui.onAllNodesWithTag(t).fetchSemanticsNodes().isNotEmpty()}
         fun list()=ui.onNodeWithTag("public-course-list")
@@ -50,7 +54,10 @@ class PublicCardSummaryDeviceTest {
                 toggle.performScrollTo().assertHasClickAction().performClick()
                 ui.onNode(which).assertTextEquals(short)
             } else toggle.assertDoesNotExist()
-            list.performScrollToNode(hasText(row.price)); ui.onNodeWithText(row.price).assertExists()
+            val commercial=listOfNotNull(row.price,
+                row.original.takeIf { it.isNotEmpty() }?.let { "Previous price · "+it },
+                row.offer.takeIf { it.isNotEmpty() })
+            commercial.forEach { label -> list.performScrollToNode(hasText(label)); ui.onNodeWithText(label).assertExists() }
         }
         ui.onNodeWithTag("home-list").performScrollToNode(hasText("All courses"))
         ui.onNodeWithText("All courses").performClick(); await("public-course-search")
@@ -74,7 +81,7 @@ class PublicCardSummaryDeviceTest {
         search(sample.title); read(sample)
         InstrumentationRegistry.getInstrumentation().sendStatus(2,android.os.Bundle().apply {
             putString("stream","Live catalog summaries: "+published.count { !it.bundle }+" ordinary / "+published.count { it.bundle }+
-                " bundle(s), exact expanded text, compact prefix, prices, detail Back and published category checked.\n")
+                " bundle(s), exact expanded text, compact prefix, current/previous prices and offers, detail Back and published category checked.\n")
         })
     }
 }

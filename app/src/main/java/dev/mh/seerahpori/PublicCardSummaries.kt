@@ -7,7 +7,9 @@ import java.text.Normalizer
 internal object PublicCardSummaries {
     private val spaces=Regex("[\\s\\p{Z}]+")
     private fun equivalent(text:String)=Normalizer.normalize(text.trim().replace(spaces," "),Normalizer.Form.NFC)
-    private fun Element.hidden()=hasAttr("hidden") || attr("aria-hidden").equals("true",ignoreCase=true)
+    private val inlineHidden=Regex("""(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse)|content-visibility\s*:\s*hidden)\s*(?:!\s*important\s*)?(?:;|$)""",RegexOption.IGNORE_CASE)
+    private fun Element.hidden()=hasAttr("hidden") || attr("aria-hidden").trim().equals("true",ignoreCase=true) ||
+        (hasAttr("style") && inlineHidden.containsMatchIn(attr("style")))
     private fun Element.direct(cssClass:String)=children().filter { it.hasClass(cssClass) }
 
     // Break only between complete, space-separated words. In particular do not cut a Bengali
@@ -21,7 +23,7 @@ internal object PublicCardSummaries {
     fun compact(text:String):String=bounded(text,120)
 
     fun read(article:Element,course:PublicCourse):String {
-        if(article.hidden()) return ""
+        if(article.hidden() || article.parents().any { it.hidden() }) return ""
         val wrapper=if(!course.bundle) article else article.direct("course-card__link").singleOrNull()
             ?.takeIf { !it.hidden() && it.normalName()=="a" && PublicCourseRoutes.detail(it.attr("href"))==course.url }
             ?: return ""
@@ -32,7 +34,8 @@ internal object PublicCardSummaries {
         val paragraphs=body.direct("course-card__desc").filter { it.normalName()=="p" && !it.hidden() }
         val copies=paragraphs.mapNotNull { paragraph ->
             val copy=paragraph.clone()
-            copy.select("[hidden], [aria-hidden=true], script, style, template, noscript").remove()
+            copy.select("script, style, template, noscript").remove()
+            copy.select("[hidden], [aria-hidden], [style]").filter { it.hidden() }.forEach { it.remove() }
             // If the publisher replaces prose with a control, do not mislabel its caption as a description.
             if(copy.select("a, button, input, select, textarea, form, iframe, img, svg, audio, video").isNotEmpty()) return ""
             copy.text().trim().replace(spaces," ").takeIf { it.isNotEmpty() }

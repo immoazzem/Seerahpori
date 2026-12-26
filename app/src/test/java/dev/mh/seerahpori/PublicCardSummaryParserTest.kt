@@ -48,4 +48,29 @@ class PublicCardSummaryParserTest {
         assertEquals("",PublicCardSummaries.compact("x".repeat(130))) // no unsafe cut; native disclosure still opens the whole word
         assertEquals("সহজ পাঠ",PublicCardSummaries.compact("সহজ পাঠ"))
     }
+
+    @Test fun explicitHiddenStylesAndHiddenCardAncestorsNeverBecomeReaderCopy() {
+        fun desc(s:String)=parsed("<p class='course-card__desc'>$s</p>").summary
+        assertEquals("Published text",desc("Published <b style='color:red; DISPLAY : none !important'>hidden draft</b>text"))
+        assertEquals("",parsed("<p class='course-card__desc' style='visibility: hidden;'>Hidden paragraph</p>").summary)
+        assertEquals("Visible",desc("<span style='display:inline'>Visible</span>"))
+        val listing="""<main><section class="courses"><div hidden><article class="course-card"><div class="course-card__body">
+            <h2 class="course-card__title"><a href="/courses/sample">A course</a></h2>
+            <p class="course-card__desc">Not presented</p></div></article></div></section></main>"""
+        assertEquals("",PublicCourses.list(Jsoup.parse(listing,Site.CATALOG)).single().summary)
+    }
+
+    @Test fun duplicateUrlArticlesCannotEnterTheNativeIndexEvenIfOneHasNoDescription() {
+        fun card(description:String)="""<article class="course-card"><div class="course-card__body">
+            <h2 class="course-card__title"><a href="/courses/sample">A course</a></h2>
+            $description</div></article>"""
+        val menu="""<nav class="course-filters"><a class="course-filter is-active" aria-current="page" href="/courses">
+          All<span class="course-filter__count">1</span></a></nav>"""
+        val first=card("<p class='course-card__desc'>First copy</p>")
+        for(other in listOf("", "<p class='course-card__desc'>Conflicting copy</p>")) {
+            val doc=Jsoup.parse("<main><section class='courses'>"+menu+first+card(other)+"</section></main>",Site.CATALOG)
+            val failure=assertThrows(IllegalStateException::class.java) { PublicCourseCategories.parse(Site.CATALOG,doc) }
+            assertEquals("A listed course could not be read",failure.message)
+        }
+    }
 }
