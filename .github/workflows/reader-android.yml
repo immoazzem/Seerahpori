@@ -75,6 +75,9 @@ jobs:
           function runCheck() {
             local className=$1
             shift
+            if [[ "$GITHUB_REF_NAME" == "qa/native-preview-full-outline" && "$className" != "UpgradeDeviceTest" ]]; then
+              python3 tools/trace-public-preview-fixture.py "$className"
+            fi
             adb shell am instrument -w -r -e class "$package.$className" "$@" \
               "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee "$RUNNER_TEMP/android-result.log"
             grep -q 'INSTRUMENTATION_STATUS_CODE: 0' "$RUNNER_TEMP/android-result.log"
