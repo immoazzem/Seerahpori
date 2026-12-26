@@ -1,9 +1,11 @@
 package dev.mh.seerahpori
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -16,6 +18,17 @@ internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)-
     var refresh by remember(route) { mutableIntStateOf(0) }
     if(!PublicDiscovery.allowed(route)) return
     val scholarship=route==Site.SCHOLARSHIP || route==Site.SCHOLARSHIP_APPLY
+    val shelfScroll=key(route) { rememberLazyListState() }
+    // Save public identity, not a publisher page or a quote. Re-open/recreation must revalidate.
+    var chosenUrl by rememberSaveable(route) { mutableStateOf("") }
+    var chosenTitle by rememberSaveable(route) { mutableStateOf("") }
+    var chosenUnit by rememberSaveable(route) { mutableLongStateOf(0L) }
+    if(route==Site.SCHOLARSHIP && chosenUrl.isNotEmpty()) {
+        val returnToList:()->Unit={ chosenUrl="";chosenTitle="";chosenUnit=0L }
+        BackHandler(onBack=returnToList)
+        ScholarshipEstimatePage(ScholarshipOffer(chosenUrl,chosenTitle,chosenUnit),returnToList)
+        return
+    }
     Column(Modifier.fillMaxSize().testTag("public-discovery")) {
         Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
             IconAction(Glyph.BACK,tr("ফিরুন","Back"),onClick=close)
@@ -39,7 +52,7 @@ internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)-
         key(route,refresh) {
             Online(route,{},load) { result ->
                 if(result.route==route) LazyColumn(Modifier.fillMaxSize().testTag("public-discovery-list"),
-                    contentPadding=PaddingValues(18.dp,12.dp,18.dp,24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    state=shelfScroll,contentPadding=PaddingValues(18.dp,12.dp,18.dp,24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     item {
                         SummaryCard(result.title) {
                             Label(result.lead,15)
@@ -55,6 +68,12 @@ internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)-
                             if(card.summary.isNotBlank()) Label(card.summary,15)
                             if(card.price.isNotBlank()) Label(tr("প্রকাশিত মূল্য · ","Published price · ")+card.price,17,FontWeight.Bold,Pine)
                             if(card.previousPrice.isNotBlank()) Label(tr("আগের মূল্য · ","Previous price · ")+card.previousPrice,13,color=Muted)
+                            card.planner?.takeIf { route==Site.SCHOLARSHIP }?.let { offer ->
+                                Action(tr("স্কলারশিপের হিসাব দেখুন","Estimate a scholarship"),
+                                    Modifier.fillMaxWidth().testTag("sch-estimate-open-"+offer.url.substringAfterLast('/'))) {
+                                    chosenTitle=offer.title;chosenUnit=offer.unit;chosenUrl=offer.url
+                                }
+                            }
                         }
                     }
                 }

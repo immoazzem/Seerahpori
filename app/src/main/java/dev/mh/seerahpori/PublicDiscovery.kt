@@ -3,7 +3,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
-data class DiscoveryCard(val title:String,val summary:String,val price:String="",val previousPrice:String="")
+data class DiscoveryCard(val title:String,val summary:String,val price:String="",val previousPrice:String="",val planner:ScholarshipOffer?=null)
 data class DiscoveryInfo(val route:String,val title:String,val lead:String,val cards:List<DiscoveryCard>,val notices:List<String>)
 
 /** Read-only public discovery. No checkout, application, personal data or account state is inferred. */
@@ -57,10 +57,13 @@ object PublicDiscovery {
                 val receive=url==Site.SCHOLARSHIP_APPLY
                 require(selected.attr("href")==if(receive) "/scholarship?tab=apply" else "/scholarship")
                 val products=required(main,".sch-products")
-                val cards=products.select("li.sch-card").map {
-                    DiscoveryCard(value(it,".gift-card__title"),value(it,if(receive) ".sch-seats" else ".sch-share"),
-                        value(it,".sch-card__price"))
+                val rows=products.select("li.sch-card").map {
+                    val title=value(it,".gift-card__title")
+                    DiscoveryCard(title,value(it,if(receive) ".sch-seats" else ".sch-share"),
+                        value(it,".sch-card__price"),planner=if(receive) null else ScholarshipEstimator.offer(it,title))
                 }
+                val count=rows.mapNotNull { it.planner?.url }.groupingBy { it }.eachCount()
+                val cards=rows.map { row -> if(row.planner==null || count[row.planner.url]==1) row else row.copy(planner=null) }
                 require(cards.size in 1..100)
                 DiscoveryInfo(url,value(hero,".sch-hero__title"),value(hero,".sch-hero__lead"),cards,
                     listOfNotNull(optional(products,".sch-selection").takeIf { it.isNotBlank() }))

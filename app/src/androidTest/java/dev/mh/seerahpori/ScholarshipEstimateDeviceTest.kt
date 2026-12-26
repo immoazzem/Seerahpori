@@ -62,6 +62,7 @@ class ScholarshipEstimateDeviceTest {
             tap("sch-estimate-mode-amount"); input((offer.unit*2+50).toString())
             quote(2,2*offer.unit,50)
             input((offer.unit-1).toString()); quote(0,0,offer.unit-1)
+            if(i==0) { input((offer.unit*501).toString()); quote(500,500*offer.unit,offer.unit) }
             tap("sch-estimate-mode-count")
             // No PII controls or submit buttons, and numeric edits are local to this offer.
             ui.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().also { assertTrue(it.size<=1) }
@@ -74,7 +75,11 @@ class ScholarshipEstimateDeviceTest {
             })
         }
         ui.onNodeWithText("Receive").performClick(); await("public-discovery-list")
-        ui.onNodeWithTag("public-discovery-list").performScrollToIndex(0)
-        ui.onAllNodes(hasTestTag("sch-estimate-open-"+offers[0].slug)).assertCountEquals(0)
+        val receive=PublicDiscovery.fetch(Site.SCHOLARSHIP_APPLY).select("main .sch-products li.sch-card .gift-card__title").map { it.text() }
+        assertTrue(receive.isNotEmpty())
+        for(title in receive) {
+            ui.onNodeWithTag("public-discovery-list").performScrollToNode(hasText(title))
+            ui.onAllNodesWithText("Estimate a scholarship").assertCountEquals(0)
+        }
     }
 }
