@@ -27,9 +27,14 @@ internal fun PublicCampaignPage(
     load:()->CampaignInfo = PublicCampaign::fetch,
 ) {
     var outline by rememberSaveable { mutableStateOf(false) }
+    var guide by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val panes=rememberSaveableStateHolder()
-    BackHandler(outline || selected!=null) { if(selected!=null) selected=null else outline=false }
+    BackHandler(outline || guide || selected!=null) { if(selected!=null) selected=null else if(guide) guide=false else outline=false }
+    if(guide) {
+        CampaignGuideScreen(load) { guide=false }
+        return
+    }
     val identity=selected
     if(identity!=null) {
         CampaignBookScreen(identity,load) { selected=null }
@@ -39,11 +44,11 @@ internal fun PublicCampaignPage(
         CampaignCurriculumScreen(load,{url->PublicCourseDetails.parse(url,PublicCourseDetails.fetch(url))},open,{outline=false})
         return
     }
-    panes.SaveableStateProvider("campaign") { CampaignOfferPane(close,open,load,{outline=true},{ selected=it.identity }) }
+    panes.SaveableStateProvider("campaign") { CampaignOfferPane(close,open,load,{outline=true},{ selected=it.identity },{guide=true}) }
 }
 
 @Composable
-private fun CampaignOfferPane(close:()->Unit,open:(String)->Unit,load:()->CampaignInfo,browse:()->Unit,selectBook:(CampaignBook)->Unit) {
+private fun CampaignOfferPane(close:()->Unit,open:(String)->Unit,load:()->CampaignInfo,browse:()->Unit,selectBook:(CampaignBook)->Unit,guide:()->Unit) {
     var revision by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize().testTag("campaign-page")) {
         Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -54,12 +59,12 @@ private fun CampaignOfferPane(close:()->Unit,open:(String)->Unit,load:()->Campai
         TextButton(onClick={open(PublicCampaign.URL)},modifier=Modifier.align(Alignment.End).testTag("campaign-official")) {
             Label(tr("অফিসিয়াল ক্যাম্পেইন দেখুন ↗","View official campaign ↗"),13,color=Pine)
         }
-        key(revision) { Online(PublicCampaign.URL,{}, { load() }) { info -> CampaignContent(info,open,browse,selectBook) } }
+        key(revision) { Online(PublicCampaign.URL,{}, { load() }) { info -> CampaignContent(info,open,browse,selectBook,guide) } }
     }
 }
 
 @Composable
-private fun CampaignContent(data:CampaignInfo, open:(String)->Unit,browse:()->Unit,selectBook:(CampaignBook)->Unit) {
+private fun CampaignContent(data:CampaignInfo, open:(String)->Unit,browse:()->Unit,selectBook:(CampaignBook)->Unit,guide:()->Unit) {
     var now by remember(data) { mutableStateOf(data.currentTime()) }
     val view=LocalView.current
     DisposableEffect(data,view) {
@@ -104,6 +109,10 @@ private fun CampaignContent(data:CampaignInfo, open:(String)->Unit,browse:()->Un
             if(data.couponControl && price!=null) Label(tr("কুপন শুধু অফিসিয়াল পৃষ্ঠায় যাচাই করা যায়।",
                 "Coupon codes can only be checked on the official page."),14)
         } }
+        if(!data.guide.empty) item {
+            Action(tr("কোর্স পরিচিতি ও প্রশ্নোত্তর","Course guide and FAQs"),
+                Modifier.fillMaxWidth().testTag("campaign-guide-open"),onClick=guide)
+        }
         if(data.curriculum.isNotEmpty()) item {
             Action(tr("কোর্সের পাঠ্যসূচি দেখুন","Browse course curriculum"),
                 Modifier.fillMaxWidth().testTag("campaign-curriculum-open"),onClick=browse)

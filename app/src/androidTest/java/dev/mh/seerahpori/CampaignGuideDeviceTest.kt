@@ -1,6 +1,7 @@
 package dev.mh.seerahpori
 
 import android.os.Bundle
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -26,7 +27,8 @@ class CampaignGuideDeviceTest {
         val faculty=rows("section[aria-labelledby=lp-instructor] .lp-teacher__body > h3, section[aria-labelledby=lp-instructor] .lp-teacher__body > p")
         val entries=page.select("section[aria-labelledby=lp-faq] div.faq > details")
         val faq=entries.map { it.select("summary > span:not([aria-hidden])").single().text() to it.select("p.faq__answer").single().text() }
-        assertTrue(faq.size>=2);assertEquals(0,entries.count { it.hasAttr("open") })
+        assertEquals(5,outcomes.size);assertEquals(6,audience.size);assertEquals(11,faq.size)
+        assertEquals(0,entries.count { it.hasAttr("open") })
         fun await(tag:String)=ui.waitUntil(35000) { ui.onAllNodesWithTag(tag).fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty() }
         fun jump(list:String,matcher:SemanticsMatcher)=ui.onNodeWithTag(list).performScrollToNode(matcher)
         fun back()=ui.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
@@ -48,12 +50,13 @@ class CampaignGuideDeviceTest {
         (intro+features+outcomes+faculty+audience).forEach(::checkGuideText)
         val (firstQ,firstA)=faq.first()
         for((q,a) in faq) {
-            question(q,"Collapsed").performClick()
+            if(q==firstQ) question(q,"Collapsed").performSemanticsAction(SemanticsActions.Expand)
+            else question(q,"Collapsed").performClick()
             question(q,"Expanded");checkGuideText(a)
             if(q!=firstQ) { question(q,"Expanded").performClick();question(q,"Collapsed");ui.onNodeWithText(a).assertDoesNotExist() }
         }
         question(firstQ,"Expanded");checkGuideText(firstA)
-        question(firstQ,"Expanded").performClick();question(firstQ,"Collapsed");ui.onNodeWithText(firstA).assertDoesNotExist()
+        question(firstQ,"Expanded").performSemanticsAction(SemanticsActions.Collapse);question(firstQ,"Collapsed");ui.onNodeWithText(firstA).assertDoesNotExist()
         back();await("campaign-list");ui.onNodeWithTag("campaign-guide-open").assertIsDisplayed()
         enter();ui.onNodeWithContentDescription("Back to campaign").performClick();await("campaign-list")
         back();await("public-course-detail");back();await("public-course-search");ui.onNodeWithTag("public-course-search").assertTextContains(query)

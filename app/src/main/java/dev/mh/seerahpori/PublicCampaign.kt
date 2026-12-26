@@ -22,6 +22,7 @@ internal data class CampaignInfo(
     private val observedTick: Long = System.nanoTime(),
     val curriculum: List<PublicModule> = emptyList(),
     val bookDetails: Map<String,CampaignBook> = emptyMap(),
+    val guide: CampaignGuide = CampaignGuide(),
 ) {
     fun state(now: Instant): CampaignState = when {
         deadline == null || price == null -> CampaignState.UNVERIFIED
@@ -97,7 +98,7 @@ internal object PublicCampaign {
         return CampaignInfo(hero.one("h1.lp-hero__title").copyText(), hero.one("p.lp-hero__highlight").copyText(),
             features.map { it.copyText() }, titles,
             knownPreview, card?.select(".enroll__coupon > .coupon__toggle")?.isNotEmpty() == true,
-            deadline, price, observedAt, curriculum = CampaignCurriculum.read(main), bookDetails = details)
+            deadline, price, observedAt, curriculum = CampaignCurriculum.read(main), bookDetails = details, guide = CampaignLearningGuide.read(main))
     }
 }
 

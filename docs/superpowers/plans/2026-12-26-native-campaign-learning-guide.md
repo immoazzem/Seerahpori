@@ -1,0 +1,8 @@
+# Native campaign learning guide
+
+Entry: a guest selects the Quran bundle from All courses, opens its campaign, then chooses **Course guide and FAQs**. Keep this in the existing campaign navigation, with public terms, books and curriculum unchanged. Both system and visible Back should return to the guide's entry, then the originating bundle/search. Do not expand the already long offer and ebook list inline.
+
+1. Reproduce the gap from the public catalog on API 35 and in the existing Kotlin campaign reader. Independently observe disclosure behavior on the public website, including simultaneous expansion.
+2. Add a bounded plain-text reader for only the five named direct sections and their visible named fields. Keep exact publisher order, heading, and question/answer pair. No secondary URLs, markup execution, unrelated schema, hidden biography, checkout or account state. Duplicates, malformed controls, superseded responses and withdrawn sections must not yield stale information. One bad section must not disable other campaign functions.
+3. Add a native reading pane: course overview, what is included, outcomes, the visible instructor card, audience, and independent accessible questions. Fresh anonymous response on entry, refresh and recreation; reset disclosures when the response changes.
+4. Run unit tests for shape, isolation and bounds. Compare the guest Android guide against an independent current public document, check all disclosures and both ways back, and change/withdraw the anonymous response on a real refresh tap. Preserve the entire existing free public CI matrix and parity counts. Report source, run/jobs, tests and limits separately from the source commit.
