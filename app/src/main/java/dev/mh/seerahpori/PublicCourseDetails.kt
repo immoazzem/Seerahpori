@@ -206,7 +206,9 @@ object PublicCourseDetails {
             }.mapNotNull lesson@{ item ->
                 val label=outlineText(item,".curriculum__lesson-title",240).ifBlank { return@lesson null }
                 val free=item.hasClass("is-free")
-                val watch=if(free) item.select("a.curriculum__watch").singleOrNull()?.takeIf(::activeControl) else null
+                val watch=if(free) item.select("a.curriculum__watch").singleOrNull()?.takeIf {
+                    activeControl(it) && !it.hasAttr("download") && !it.hasAttr("onclick")
+                } else null
                 val preview=watch?.let { knownPreview(it.attr("href"),url) }
                 PublicLesson(label,outlineText(item,".curriculum__lesson-no",80),free,preview)
             }

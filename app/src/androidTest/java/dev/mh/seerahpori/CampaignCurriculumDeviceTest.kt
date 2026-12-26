@@ -27,16 +27,20 @@ class CampaignCurriculumDeviceTest {
         val course=requireNotNull(Student.preview(hero))
         val official=PublicCourseDetails.fetch(course.url)
         data class SampleRow(val number:String,val title:String,val url:String)
+        fun moduleTitle(row:org.jsoup.nodes.Element):String = row.closest("details.curriculum__module")!!.select("summary .curriculum__title").single().text()
         val verified=free.mapNotNull { row ->
             val title=row.select(".curriculum__lesson-title").single().text()
             val number=row.select(".curriculum__lesson-no").single().text()
             val detail=official.select("main li.curriculum__lesson.is-free").singleOrNull {
-                it.select(".curriculum__lesson-no").single().text()==number && it.select(".curriculum__lesson-title").single().text()==title
+                moduleTitle(it)==moduleTitle(row) && it.select(".curriculum__lesson-no").single().text()==number && it.select(".curriculum__lesson-title").single().text()==title
             } ?: return@mapNotNull null
-            val url=detail.select("a.curriculum__watch[href]").singleOrNull()?.absUrl("href") ?: return@mapNotNull null
+            val watch=detail.select("a.curriculum__watch[href]").singleOrNull() ?: return@mapNotNull null
+            if(watch.hasAttr("download") || watch.hasAttr("onclick")) return@mapNotNull null
+            val url=watch.absUrl("href")
             SampleRow(number,title,url).takeIf { Student.preview(it.url)==course }
         }
         assertTrue(mods.size>1 && rows.size>free.size && verified.size>1)
+        assertEquals("Oracle lesson destinations must be unambiguous",verified.size,verified.map { it.url }.distinct().size)
         val selected=verified.first { it.url!=hero }
         val locked=rows.first { !it.hasClass("is-free") }
         val lockedNo=locked.select(".curriculum__lesson-no").single().text()
@@ -70,6 +74,17 @@ class CampaignCurriculumDeviceTest {
             search.performTextReplacement(lockedNo.substringAfterLast(" "))
             ui.onNodeWithText(locked.select(".curriculum__lesson-title").single().text()).assertExists()
             ui.onAllNodesWithText("Open free lesson").assertCountEquals(0)
+            // Visit every advertised free row. Confirm the action carries the exact separately
+            // published ordinary-course URL (or that none was inferred); only one is actually opened.
+            for(row in free) {
+                val number=row.select(".curriculum__lesson-no").single().text()
+                val title=row.select(".curriculum__lesson-title").single().text()
+                val expected=verified.singleOrNull { it.number==number && it.title==title }
+                search.performTextReplacement(number.substringAfterLast(" "))
+                ui.onNodeWithText(title).assertExists()
+                ui.onAllNodesWithText("Open free lesson").assertCountEquals(if(expected==null) 0 else 1)
+                if(expected!=null) ui.onNodeWithTag("campaign-curriculum-play:"+expected.url).assertIsEnabled()
+            }
             search.performTextReplacement(selected.number.substringAfterLast(" "))
             ui.onNodeWithText(selected.title).assertExists()
             ui.onNodeWithTag("campaign-curriculum-play:"+selected.url).performClick()
@@ -83,7 +98,7 @@ class CampaignCurriculumDeviceTest {
             ui.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() };await("public-course-detail")
             ui.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() };await("public-course-search")
             ui.onNodeWithTag("public-course-search").assertTextContains(query)
-            ins.sendStatus(2,Bundle().apply{putString("stream","Published campaign curriculum: ${mods.size} modules, ${rows.size} classes, ${free.size} marked free, ${verified.size} matched public course links. Opened non-first ${selected.number}, locked row inert, returned to same search and bundle.\n")})
+            ins.sendStatus(2,Bundle().apply{putString("stream","Published campaign curriculum: ${mods.size} modules, ${rows.size} classes, ${free.size} marked free, ${verified.size} individually verified native action targets. Opened non-first ${selected.number}, locked row inert, returned to same search and bundle.\n")})
         } finally {
             if(classroom!=null) closeClass()
             ins.waitForIdleSync()
