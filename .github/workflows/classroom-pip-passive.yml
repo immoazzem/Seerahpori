@@ -1,0 +1,94 @@
+name: Matched paused picture-in-picture input comparison
+on:
+  push:
+    branches: [qa/classroom-input-identity-probe]
+    paths: ['.github/workflows/classroom-pip-passive.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    name: ${{ matrix.product.label }} / ${{ matrix.journey.label }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        product:
+          - {label: previous-green, sha: c4f2a0911f79ca2741e5b07741f90043c1c698bb}
+          - {label: held-intro, sha: 0a0840c3e687e59671fb31ee640f5dc89e3dadf9}
+        journey:
+          - {label: pip, method: explicitPictureInPictureKeepsOnlyTheSameLessonAndStopsOnClose}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ matrix.product.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: d6432a88617efadeaf200348db0d2fd065ff127b
+          path: .diagnostic
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: e527a9a48853f41463f9150d9ce30b03aa72623a
+          path: .baseline
+          persist-credentials: false
+      - name: Build exact subject plus the same diagnostic-only instrumentation
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '${{ matrix.product.sha }}'
+          target=app/src/androidTest/java/dev/mh/seerahpori/PublicFullscreenScrubDeviceTest.kt
+          test "$(git hash-object "$target")" = 3a124caa77ef89e03334644424f9ab0c3a022f82
+          cp ".diagnostic/$target" "$target"
+          test "$(git hash-object "$target")" = f6f871fdde1a36a306fba9c21f5830089e6c7fb7
+          git diff --quiet -- app/src/main
+          printf 'Production %s; original test %s; shared diagnostic %s\n' "$(git rev-parse HEAD)" 3a124caa77ef89e03334644424f9ab0c3a022f82 f6f871fdde1a36a306fba9c21f5830089e6c7fb7
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "platforms;android-36" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+          (cd .baseline && ./gradlew :app:assembleDebug)
+      - name: Fresh API 35 / real upgrade / one isolated public playback journey
+        shell: bash
+        env:
+          METHOD: ${{ matrix.journey.method }}
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --name reader --device pixel_6 --force \
+            --path "$ANDROID_AVD_HOME/reader.avd" --package "system-images;android-35;google_apis;x86_64" <<<no
+          test -s "$ANDROID_AVD_HOME/reader.avd/config.ini"
+          if [[ ! -s "$ANDROID_AVD_HOME/reader.ini" ]]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/reader.avd" > "$ANDROID_AVD_HOME/reader.ini"
+          fi
+          emulator -list-avds | grep -x reader
+          if [[ ! -w /dev/kvm ]]; then sudo chgrp "$(id -gn)" /dev/kvm; sudo chmod g+rw /dev/kvm; fi
+          adb start-server
+          emulator -avd reader -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -cores 2 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator_pid=$!
+          trap 'adb emu kill || true' EXIT
+          for attempt in {1..120}; do
+            if ! kill -0 "$emulator_pid" 2>/dev/null || [[ "$attempt" == 120 ]]; then tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; fi
+            if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then break; fi
+            sleep 2
+          done
+          function check() {
+            local selector=$1; shift
+            adb shell am instrument -w -r -e class "dev.mh.seerahpori.$selector" "$@" \
+              dev.mh.seerahpori.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/result.log"
+            grep -q 'INSTRUMENTATION_STATUS_CODE: 0' "$RUNNER_TEMP/result.log"
+            grep -Eq 'OK \(1 tests?\)' "$RUNNER_TEMP/result.log"
+          }
+          adb install -t .baseline/app/build/outputs/apk/debug/app-debug.apk
+          adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          check UpgradeDeviceTest -e upgradePhase seed
+          adb install -r -t app/build/outputs/apk/debug/app-debug.apk
+          check UpgradeDeviceTest -e upgradePhase verify
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          check "PublicFullscreenScrubDeviceTest#$METHOD" -e publicPreview yes
