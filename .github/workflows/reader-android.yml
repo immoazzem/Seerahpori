@@ -268,14 +268,14 @@ jobs:
               assert len(measurements)==1, "Expected one fixed public disclosure geometry measurement"
               print(measurements[0], flush=True)
           PY
-      - name: Report failure frames for the synthetic book-refresh UI check
+      - name: Report failure frames for the campaign book host checks
         if: failure() && github.ref_name == 'qa/native-campaign-book-details'
         shell: bash
         run: |
           python3 - <<'PYBOOK'
           from pathlib import Path
           from xml.etree.ElementTree import parse
-          for path in Path("app/build/test-results/testDebugUnitTest").glob("TEST-*CampaignBookDetailScreenTest.xml"):
+          for path in Path("app/build/test-results/testDebugUnitTest").glob("TEST-*CampaignBook*Test.xml"):
               for test in parse(path).getroot().findall("testcase"):
                   for failure in test.findall("failure"):
                       print(test.get("name"), failure.get("type"))

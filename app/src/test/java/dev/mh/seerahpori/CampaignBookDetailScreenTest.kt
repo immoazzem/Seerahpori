@@ -1,7 +1,5 @@
 package dev.mh.seerahpori
 
-import android.os.Looper
-import org.robolectric.annotation.LooperMode
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -39,14 +37,6 @@ class CampaignBookDetailScreenTest {
         ui.runOnIdle { ui.activity.onBackPressedDispatcher.onBackPressed() }
         await("campaign-list");ui.onNodeWithTag("campaign-book:"+f.title).assertIsDisplayed()
         ui.runOnIdle { assertTrue(calls.isEmpty()) }
-    }
-
-    @Test @LooperMode(LooperMode.Mode.INSTRUMENTATION_TEST)
-    fun refreshWithdrawsAnAlreadyOpenBookInsteadOfShowingItsPreviousDescription() {
-        // AndroidX UI operations run on the UI looper; the test driver is on its own thread,
-        // matching Android instrumentation rather than Robolectric's default main-thread driver.
-        assertNotSame(Looper.getMainLooper().thread,Thread.currentThread())
-        checkCampaignBookRefresh(ui)
     }
 
     @Test fun withdrawnControlAndReusedTitleNeverOpenOrKeepOldMetadata() {

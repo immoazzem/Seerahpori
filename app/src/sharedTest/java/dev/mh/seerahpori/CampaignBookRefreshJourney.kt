@@ -6,7 +6,7 @@ import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.*
 
-/** Same tap, refresh and stale-content assertions on both Robolectric and the platform.
+/** Run the full tap and stale-content assertions on the platform, not a simulated UI thread.
  * Only the anonymous response is controlled; the readers and production UI are not mocked. */
 internal fun checkCampaignBookRefresh(ui:AndroidComposeTestRule<*,ComponentActivity>) {
     val f=CampaignBookFixture

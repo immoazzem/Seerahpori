@@ -16,6 +16,10 @@ internal data class CampaignBook(
     val identity:String get()=listOf(id,title,coverKey).joinToString("\n")
 }
 
+/** Resolve against this response only, never against an old pane or a title-only match. */
+internal fun CampaignInfo.confirmedBook(identity:String):CampaignBook? =
+    bookDetails.values.singleOrNull { it.identity==identity }
+
 internal object CampaignBooks {
     private val uuid=Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
     // A comparison key, never a fetch destination. Never read a PDF, cover or any other asset here.

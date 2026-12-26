@@ -24,7 +24,7 @@ internal fun CampaignBookScreen(identity:String,load:()->CampaignInfo,close:()->
             // Re-read the campaign at open/refresh/recreation. Never substitute a similarly named
             // bookstore item or continue to display the previous dialog after its control disappears.
             Online(PublicCampaign.URL,{}, { load() }) { current ->
-                val book=current.bookDetails.values.singleOrNull { it.identity==identity }
+                val book=current.confirmedBook(identity)
                 if(book==null) SummaryCard(tr("এই বইয়ের বিস্তারিত এখন যাচাই করা যায়নি।","This book’s details could not be verified."),
                     modifier=Modifier.padding(16.dp).testTag("campaign-book-unavailable"))
                 else BookEditorial(book)

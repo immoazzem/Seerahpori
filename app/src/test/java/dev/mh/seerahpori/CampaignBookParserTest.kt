@@ -76,6 +76,15 @@ class CampaignBookParserTest {
     @Test fun nestedPointerActionCannotMasqueradeAsAnInformationalDialog() {
         assertTrue(details(f.card().replace("class=\"lp-ebook__title\"","class=\"lp-ebook__title\" onpointerdown=\"pay()\"")).isEmpty())
     }
+    @Test fun aSelectedBookIsResolvedOnlyAgainstTheNewResponseOnRefresh() {
+        val original=f.info()
+        val identity=original.bookDetails.getValue(f.title).identity
+        assertEquals("Public description",original.confirmedBook(identity)?.description)
+        fun fresh(o:org.json.JSONObject)=f.info(f.doc(scripts=f.script(f.frame(JSONArray().put(o)))))
+        assertEquals("New public description",fresh(f.obj().put("description","New public description")).confirmedBook(identity)?.description)
+        assertNull(f.info(f.doc(scripts="")).confirmedBook(identity))
+        assertNull(fresh(f.obj().put("id","00000000-0000-4000-8000-000000000088")).confirmedBook(identity))
+    }
     @Test fun absentOptionalMetadataIsNotInventedMalformedOrOffSiteDataIsNotShown() {
         val b=f.obj().also { it.remove("pageCount");it.remove("subtitle");it.remove("contents") }
         val got=details(stream=f.script(f.frame(JSONArray().put(b)))).getValue(f.title)

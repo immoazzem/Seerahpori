@@ -42,7 +42,9 @@ class PublicCoursePrimaryPreviewDeviceTest {
             };found!=null}
             assertEquals(published,found!!.intent.getStringExtra(ClassroomActivity.URL))
         } finally { ins.runOnMainSync { found?.onBackPressedDispatcher?.onBackPressed() } }
-        ui.waitUntil(15000){ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()}
+        // ClassroomActivity is closing. No Compose root yet means "keep waiting", not a
+        // passing assertion (or an exception before the course can become visible).
+        ui.waitUntil(15000){ui.onAllNodesWithTag(tag).fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
         ui.onNodeWithTag(tag).assertIsDisplayed()
         ui.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         ui.onNodeWithTag("public-course-search").assertTextContains("উম্মুল")
