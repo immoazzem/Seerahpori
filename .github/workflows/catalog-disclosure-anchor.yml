@@ -1,0 +1,34 @@
+name: Public catalog disclosure anchor diagnostic
+on:
+  push:
+    branches: [qa/catalog-disclosure-anchor-diagnostic]
+permissions:
+  contents: read
+jobs:
+  anchor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Measure the actual disclosure offset with the unchanged product
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+          bash tools/prepare-host-robolectric.sh
+          result=0
+          ./gradlew --init-script "$RUNNER_TEMP/seerah-robolectric.init.gradle" :app:testDebugUnitTest --tests 'dev.mh.seerahpori.PublicCardSummaryAnchorTest' || result=$?
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree.ElementTree import parse
+          p=next(Path('app/build/test-results/testDebugUnitTest').glob('TEST-*PublicCardSummaryAnchorTest.xml'))
+          r=parse(p).getroot()
+          print(r.findtext('system-out','').strip())
+          for failure in r.findall('.//failure'):
+              print(failure.get('message',''))
+          PY
+          exit "$result"
