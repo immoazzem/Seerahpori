@@ -779,8 +779,33 @@ class PublicFullscreenScrubDeviceTest {
             assertFalse("Expanding a paused PiP restarted the lesson",playing())
             assertTrue("Expanded paused window lost position",abs(at()-paused)<=350)
             log("Paused PiP round trip: "+paused+"ms → "+at()+"ms")
-            clickTag("play-pause")
-            until("Explicit play not resumed"){playing()}
+            // Capture what the existing visible transport would do in the very same main-thread
+            // turn as its click. Do not wait for the polling tick or issue a second click.
+            val marker="expanded-paused-Play"
+            val captured=main {
+                val control=node(requireNotNull(root(classroom)).second,"play-pause") ?: error("Transport missing after PiP")
+                fun words(n:SemanticsNode):List<String> = n.config.getOrNull(SemanticsProperties.Text).orEmpty().map{it.text.trim()}+
+                    n.children.flatMap(::words)
+                val labels=words(control)
+                val visible=when { "Play" in labels -> "Play"; "Pause" in labels -> "Pause"; else -> "unknown" }
+                val p=sdkSurface(classroom).player!!
+                val state="visible="+visible+" sdkPlaying="+engine.isPlaying()+" playWhenReady="+p.playWhenReady+
+                    " mediaState="+p.playbackState+" suppression="+p.playbackSuppressionReason+" windowFocus="+classroom.hasWindowFocus()
+                android.util.Log.i("PipControlQA",marker)
+                assertTrue("Explicit post-expansion control did not accept click",
+                    control.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()==true)
+                state
+            }
+            try { until("Explicit play not resumed"){playing()} } finally {
+                val lines=android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                    automation.executeShellCommand("logcat -d -v brief -s PipControlQA:I")
+                ).bufferedReader().use{it.readLines()}
+                val atMarker=lines.indexOfLast{it.contains(marker)}
+                val sent=if(atMarker<0) "unobserved" else lines.drop(atMarker+1).filter{it.contains("sent=")}
+                    .joinToString(" | "){it.substringAfter("sent=").take(85)}
+                log("PiP immediate Play control: "+captured+" outgoing="+sent+" afterPlaying="+playing()+
+                    " afterMs="+at()+"; no retry or direct decoder control")
+            }
             enterByTap()
             val entry=at()
             until("No sustained playback before closing PiP"){playing() && at()>entry+5200}

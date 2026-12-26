@@ -367,6 +367,11 @@ class ClassroomActivity : ComponentActivity() {
             return
         }
         androidVideo?.let {
+            if((action==MediaAction.Play || action==MediaAction.Pause) && Student.preview(selected)!=null &&
+                (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0) {
+                // Fixed transport state only; never log URLs, titles, IDs or media payloads.
+                android.util.Log.i("PipControlQA","sent="+action.name+" uiPlaying="+playback.playing+" sdkPlaying="+it.view.isPlaying())
+            }
             it.control(action,resumeAt)
             return
         }

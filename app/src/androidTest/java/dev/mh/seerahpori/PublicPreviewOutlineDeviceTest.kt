@@ -84,7 +84,7 @@ class PublicPreviewOutlineDeviceTest {
         val im=shell("dumpsys input_method")
         val kinds=listOf("PublicPreviewOutlineActivity","ClassroomActivity","MainActivity","InputMethod","SystemUI","Launcher")
         fun owner(line:String?)=if(line==null) "unavailable" else kinds.firstOrNull{line.contains(it,true)} ?: "other"
-        val hist=am.lineSequence().filter{it.contains("Hist #") && it.contains("dev.mh.seerahpori/")}.map{owner(it)}.toList()
+        val hist=am.lineSequence().filter{Regex("Hist\\s*#\\d+").containsMatchIn(it) && it.contains("dev.mh.seerahpori/")}.map{owner(it)}.toList()
         fun flag(n:String)=Regex(n+"=(true|false|0x[0-9a-fA-F]+|[0-9]+)").find(im)?.groupValues?.get(1) ?: "unavailable"
         val nodes=runCatching {ui.onAllNodesWithTag("preview-outline-search").fetchSemanticsNodes().size}.getOrDefault(-1)
         note(label+" "+front()+" composeSearch="+nodes+" osTop="+owner(am.lineSequence().firstOrNull{it.contains("topResumedActivity") || it.contains("mResumedActivity")})+
@@ -108,6 +108,7 @@ class PublicPreviewOutlineDeviceTest {
     private fun editAndSubmit(query:String) {
         ui.onNodeWithTag("preview-outline-search").performTextInput(query)
         ui.onNodeWithTag("preview-outline-search").performImeAction()
+        submittedAt=SystemClock.elapsedRealtime()
     }
     private fun closeControl(label:String) {
         assertTrue("Never tap a back control on the wrong destination",front().onOutline)
@@ -116,23 +117,12 @@ class PublicPreviewOutlineDeviceTest {
         snapshot(label)
         assertTrue("Visible Back to lesson did not return to the original classroom: "+front(),ok)
     }
-    private fun compareSystemBack(label:String):Boolean {
-        val o=outline!!
-        // Observe only; never register an alternative AndroidX/predictive Back consumer.
-        ins.runOnMainSync {
-            val previous=o.window.callback
-            o.window.callback=object:android.view.Window.Callback by previous {
-                override fun dispatchKeyEvent(e:android.view.KeyEvent):Boolean {
-                    val handled=previous.dispatchKeyEvent(e)
-                    if(e.keyCode==android.view.KeyEvent.KEYCODE_BACK)
-                        android.util.Log.i("OutlineNav","outline window BACK action="+e.action+" handled="+handled)
-                    return handled
-                }
-            }
-        }
+    private var submittedAt=0L
+    private fun compareSystemBack(label:String,rapid:Boolean=false):Boolean {
+        // No injected Window.Callback or test Back handler. The Activity logs its real entry points.
         val mark="BEGIN "+label
         android.util.Log.i("OutlineNav",mark)
-        snapshot(label+":before")
+        if(!rapid) snapshot(label+":before")
         var before=front()
         assertTrue("Wrong system Back target: "+before,before.onOutline && before.ime!=null)
         fun send()=ins.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
@@ -144,7 +134,10 @@ class PublicPreviewOutlineDeviceTest {
         }
         before=front()
         assertTrue("No app Back without known focus and hidden IME: "+before,before.onOutline && before.ime==false)
+        val since=if(submittedAt==0L) -1 else SystemClock.elapsedRealtime()-submittedAt
         val accepted=send()
+        // Delay OS dumps, Compose queries and status writes until after this Back has been sent.
+        if(rapid) note(label+":immediate accepted="+accepted+" since-IME-action-ms="+since+" before="+before)
         val returned=until(8000,::isBack)
         snapshot(label+":after accepted="+accepted+" returned="+returned)
         // Only these fixed, non-content tags from our own disposable app may enter the public log.
@@ -236,9 +229,14 @@ class PublicPreviewOutlineDeviceTest {
                 val edited=compareSystemBack("edited:ime-search")
                 if(!edited) closeControl("edited:explicit-recovery")
                 checkPaused()
-                note("controls: no-edit="+untouched+" visible-close=true edited-search="+edited+
+                openOutline()
+                editAndSubmit(lockedName)
+                val rapid=compareSystemBack("edited:no-preflight-dumps",rapid=true)
+                if(!rapid) closeControl("rapid:explicit-recovery")
+                checkPaused()
+                note("controls: no-edit="+untouched+" visible-close=true edited-search="+edited+" direct-after-IME="+rapid+
                     "; published "+modules.size+" modules/"+rows.size+" classes/"+free.size+" free links; locked row inert")
-                assertTrue("Single hidden-IME system Back must finish the outline, with and without editing; untouched="+untouched+" edited="+edited,untouched && edited)
+                assertTrue("Single hidden-IME system Back must finish the outline, with and without editing; untouched="+untouched+" edited="+edited+" rapid="+rapid,untouched && edited && rapid)
             }
         } finally {
             ins.runOnMainSync {

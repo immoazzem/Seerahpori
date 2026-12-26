@@ -20,6 +20,11 @@ class PublicPreviewOutlineActivity:ComponentActivity() {
         if((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)
             android.util.Log.i("OutlineNav",action)
     }
+    override fun dispatchKeyEvent(event:android.view.KeyEvent):Boolean {
+        val handled=super.dispatchKeyEvent(event)
+        if(event.keyCode==android.view.KeyEvent.KEYCODE_BACK) trace("outline window BACK action="+event.action+" handled="+handled)
+        return handled
+    }
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         val from=intent.getStringExtra(FROM)
