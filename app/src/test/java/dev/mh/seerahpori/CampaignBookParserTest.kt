@@ -64,6 +64,18 @@ class CampaignBookParserTest {
         for(items in listOf(JSONArray().put(o).put(o),JSONArray().put(o).put(second),JSONArray().put(o).put(f.obj().put("id","00000000-0000-4000-8000-000000000088"))))
             assertTrue(details(stream=f.script(f.frame(items))).isEmpty())
     }
+    @Test fun anUnverifiedSecondShelfCannotBorrowAVerifiedTitleAction() {
+        val doc=f.doc()
+        doc.select("main").single().appendElement("section").addClass("lp-ebooks")
+            .appendElement("ul").addClass("lp-ebooks__grid")
+            .html(f.card().replace("<button","<a href='https://outside.invalid/buy'").replace("</button>","</a>"))
+        val shown=f.info(doc)
+        assertEquals(listOf(f.title,f.title),shown.books)
+        assertTrue(shown.bookDetails.isEmpty())
+    }
+    @Test fun nestedPointerActionCannotMasqueradeAsAnInformationalDialog() {
+        assertTrue(details(f.card().replace("class=\"lp-ebook__title\"","class=\"lp-ebook__title\" onpointerdown=\"pay()\"")).isEmpty())
+    }
     @Test fun absentOptionalMetadataIsNotInventedMalformedOrOffSiteDataIsNotShown() {
         val b=f.obj().also { it.remove("pageCount");it.remove("subtitle");it.remove("contents") }
         val got=details(stream=f.script(f.frame(JSONArray().put(b)))).getValue(f.title)

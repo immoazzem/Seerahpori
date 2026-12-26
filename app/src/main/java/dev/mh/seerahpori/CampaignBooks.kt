@@ -59,7 +59,8 @@ internal object CampaignBooks {
         val b=row.only("button.lp-ebook__btn[type=button][aria-haspopup=dialog]") ?: return null
         if(row.childrenSize()!=1 || !PublicCourseDetails.activeControl(b) ||
             (sequenceOf(b)+b.parents().asSequence()).any { it.unsafe() || it.normalName() in setOf("a","form") } ||
-            b.select("a,button,form,input,iframe,script,template,[onclick],[formaction],[href],[download]").any { it!==b }) return null
+            b.getAllElements().any { node -> node!==b && (node.unsafe() ||
+                node.normalName() in setOf("a","button","form","input","textarea","select","iframe","script","template")) }) return null
         val title=b.only("span.lp-ebook__title")?.takeIf { it.childrenSize()==0 && PublicCourseDetails.activeControl(it) }?.text()?.trim().orEmpty()
         if(title.isBlank() || b.attr("aria-label")!="বিস্তারিত: "+title) return null
         val img=b.only("span.lp-ebook__cover")?.only("img[src]") ?: return null

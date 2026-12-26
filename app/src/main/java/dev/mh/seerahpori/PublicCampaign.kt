@@ -87,14 +87,17 @@ internal object PublicCampaign {
         val course = courses.single { it.slug == "quran-shikhi" }
         val knownPreview = course.samples.singleOrNull { course.preview(it) == normalized }?.let(course::preview)
         val features = hero.select(".lp-hero__badges > li").also { require(it.size <= 24) }
+        val titles=ebookRows.mapNotNull { row ->
+            row.select(".lp-ebook__title").singleOrNull()?.let { title ->
+                try { title.copyText() } catch(_:IllegalArgumentException) { null }
+            }
+        }
+        val uses=titles.groupingBy { it }.eachCount()
+        val details=CampaignBooks.read(doc).filterKeys { uses[it]==1 }
         return CampaignInfo(hero.one("h1.lp-hero__title").copyText(), hero.one("p.lp-hero__highlight").copyText(),
-            features.map { it.copyText() }, ebookRows.mapNotNull { row ->
-                row.select(".lp-ebook__title").singleOrNull()?.let { title ->
-                    try { title.copyText() } catch(_:IllegalArgumentException) { null }
-                }
-            },
+            features.map { it.copyText() }, titles,
             knownPreview, card?.select(".enroll__coupon > .coupon__toggle")?.isNotEmpty() == true,
-            deadline, price, observedAt, curriculum = CampaignCurriculum.read(main), bookDetails = CampaignBooks.read(doc))
+            deadline, price, observedAt, curriculum = CampaignCurriculum.read(main), bookDetails = details)
     }
 }
 
