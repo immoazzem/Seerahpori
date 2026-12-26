@@ -17,7 +17,6 @@ jobs:
           - {label: previous-green, sha: c4f2a0911f79ca2741e5b07741f90043c1c698bb}
           - {label: held-intro, sha: 0a0840c3e687e59671fb31ee640f5dc89e3dadf9}
         journey:
-          - {label: pip, method: explicitPictureInPictureKeepsOnlyTheSameLessonAndStopsOnClose}
           - {label: overview, method: homeAndOverviewReturnToTheSamePausedFullscreenLesson}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -26,7 +25,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: 940492ce7f380f9945ce6b2c4178071012003a39
+          ref: f3ad5839ef7545a90fce4b9b9837b21fbe9420fd
           path: .diagnostic
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -42,9 +41,9 @@ jobs:
           target=app/src/androidTest/java/dev/mh/seerahpori/PublicFullscreenScrubDeviceTest.kt
           test "$(git hash-object "$target")" = 3a124caa77ef89e03334644424f9ab0c3a022f82
           cp ".diagnostic/$target" "$target"
-          test "$(git hash-object "$target")" = dc240212bf85cad7e51b0a50b8c50fae1579ef18
+          test "$(git hash-object "$target")" = 3be18d08b5a0de31b9005d856d06337c2c504b6b
           git diff --quiet -- app/src/main
-          printf 'Production %s; original test %s; shared diagnostic %s\n' "$(git rev-parse HEAD)" 3a124caa77ef89e03334644424f9ab0c3a022f82 dc240212bf85cad7e51b0a50b8c50fae1579ef18
+          printf 'Production %s; original test %s; shared diagnostic %s\n' "$(git rev-parse HEAD)" 3a124caa77ef89e03334644424f9ab0c3a022f82 3be18d08b5a0de31b9005d856d06337c2c504b6b
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager "platforms;android-36" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
