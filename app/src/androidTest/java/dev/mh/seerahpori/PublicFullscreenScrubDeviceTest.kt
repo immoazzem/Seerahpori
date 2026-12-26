@@ -682,14 +682,22 @@ class PublicFullscreenScrubDeviceTest {
             }}
             val engine=requireNotNull(player)
             val surface=main{picture(classroom) as androidx.media3.ui.PlayerView}
-            val decoder=main{requireNotNull(surface.player)}
-            data class Sample(val w:Int,val h:Int,val maxW:Int,val maxH:Int,val position:Long,val playing:Boolean)
+            val decoder=main{requireNotNull(surface.player) as androidx.media3.exoplayer.ExoPlayer}
+            data class Sample(val w:Int,val h:Int,val maxW:Int,val maxH:Int,val position:Long,val playing:Boolean,
+                val bufferedTo:Long,val input:String,val selected:String,val frames:Int)
             fun sample()=main{
                 assertSame("Player view no longer attached to this lesson",engine,find(classroom.window.decorView){it as? BunnyStreamPlayer})
                 assertSame("SDK switched away from the original decoder",decoder,surface.player)
                 val size=decoder.videoSize
                 val cap=decoder.trackSelectionParameters
-                Sample(size.width,size.height,cap.maxVideoWidth,cap.maxVideoHeight,decoder.currentPosition,decoder.isPlaying)
+                val input=decoder.videoFormat
+                val renditions=decoder.currentTracks.groups.filter{it.type==androidx.media3.common.C.TRACK_TYPE_VIDEO}
+                    .flatMap{group->(0 until group.length).filter{group.isTrackSelected(it)}.map{group.getTrackFormat(it)}}
+                    .map{it.width.toString()+"x"+it.height}.distinct().joinToString("/")
+                val counters=decoder.videoDecoderCounters
+                counters?.ensureUpdated()
+                Sample(size.width,size.height,cap.maxVideoWidth,cap.maxVideoHeight,decoder.currentPosition,decoder.isPlaying,
+                    decoder.bufferedPosition,input?.let{it.width.toString()+"x"+it.height}.orEmpty(),renditions,counters?.renderedOutputBufferCount?:0)
             }
             fun log(s:String)=inst.sendStatus(2,Bundle().apply{putString("stream","\nPublic quality: "+s+"\n")})
             fun icon()=main {
@@ -750,19 +758,30 @@ class PublicFullscreenScrubDeviceTest {
             val low=choices.singleOrNull{format.matchEntire(it)?.groupValues?.get(2)=="240"}
                 ?: error("Public lesson missing its advertised 240p row: "+choices)
             val width=format.matchEntire(low)!!.groupValues[1].toInt()
+            val beforeManual=sample()
+            log("before lower tap="+beforeManual)
             tapText(low)
             var manual=sample()
+            var nextReport=0L
             try {
-                until("A 240p menu choice did not reach Media3 output",50000){
+                // Media3's default maximum streaming buffer is 50 seconds, plus complete media
+                // segments. Observe beyond the buffer that already existed before the visible tap.
+                until("A 240p menu choice did not reach Media3 output beyond the pre-choice buffer",110000){
                     manual=sample()
-                    manual.playing && manual.maxW==width && manual.maxH==240 && manual.w==width && manual.h==240
+                    if(manual.position>=nextReport) {
+                        log("lower pending="+manual)
+                        nextReport=manual.position+10000
+                    }
+                    manual.playing && manual.maxW==width && manual.maxH==240 && manual.w==width && manual.h==240 &&
+                        manual.input==width.toString()+"x240" && manual.frames>0
                 }
             } catch(e:AssertionError){throw AssertionError("After tapping "+low+": "+manual,e)}
             keepClock(initial,manual,SystemClock.elapsedRealtime()-wall)
             val manualFirst=manual
             until("Manual output failed to remain active with an advancing clock",9000){
                 manual=sample()
-                manual.playing && manual.w==width && manual.h==240 && manual.position>=manualFirst.position+1300
+                manual.playing && manual.w==width && manual.h==240 && manual.input==manualFirst.input &&
+                    manual.frames>manualFirst.frames && manual.position>=manualFirst.position+1300
             }
             log("manual="+manualFirst+" then "+manual)
             assertTrue("Auto row disappeared on reopen",openQuality().any{it.equals("Auto",true)})
@@ -779,7 +798,7 @@ class PublicFullscreenScrubDeviceTest {
             } catch(e:AssertionError){throw AssertionError("After tapping Auto: "+resumed,e)}
             // ABR (not the test) decides the post-Auto resolution. Observe a bounded interval;
             // continued low output is possible on a slow network and is not a forced-upshift defect.
-            val observeUntil=SystemClock.elapsedRealtime()+30000L
+            val observeUntil=SystemClock.elapsedRealtime()+(beforeAuto.bufferedTo-beforeAuto.position+18000L).coerceIn(25000L,85000L)
             while(resumed.h<=240 && SystemClock.elapsedRealtime()<observeUntil) {
                 SystemClock.sleep(200)
                 resumed=sample()
