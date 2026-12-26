@@ -139,8 +139,8 @@ The native Home now opens four exact public routes: workshops, gifts, and schola
 | BUY-04 | Apply a coupon | Planned | Check invalid and expired codes, removal and server-confirmed totals. |
 | BUY-05 | Hosted payment and return | Planned | Use the authorized payment provider and verify order status on return. |
 | BUY-06 | Pending, failed and duplicate transactions | Planned | Reconcile pending, cancelled and failed payments before offering another attempt. |
-| BUY-07 | Public gift selection | Partial | Native read-only public gift offer titles, available descriptions and published prices; no recipient data, entitlement inference or checkout. |
-| BUY-08 | Gift checkout | Planned | Preview the message, recipient, price and delivery details before purchase. |
+| BUY-07 | Public gift selection | Partial | Native public gift titles, descriptions and displayed prices; all three current course offers lead to their own [recipient-facing card preview](Native-Public-Gift-Card-QA.md). No recipient data, entitlement inference or transaction. |
+| BUY-08 | Gift checkout | Partial | [Native course gift-card preview](Native-Public-Gift-Card-QA.md): edit an optional local greeting, inspect the selected course and posted gift price, and return to Gifts. No recipient or sender identifiers, final checkout quote, order, payment or delivery. |
 | BUY-09 | Signed-in gift composer | Partial | Native signed-in course choices and displayed current/previous prices. Selection is a local preview only; recipient, message, delivery and checkout stages are unverified. [Signed-in gift QA](Native-Signed-In-Gift-QA.md). |
 | BUY-10 | Delivery and recipient access | Planned | Verify receipt, access, an already-owned product and failure recovery. |
 
@@ -173,4 +173,9 @@ The ordinary course fee card's [publisher payment-methods notice](Native-Course-
 
 ## Public sponsorship estimates (26 December 2026, isolated QA)
 
-SVC-02 moves from Planned to Partial after the native Give → estimate → Back journey. Current register: **83 tasks = 20 Native, 35 Partial, 17 Planned, 10 Trial, 1 Web**. Estimates are read-only. Sponsorship completion, real-account workflows and physical-phone behavior remain unverified; see [the qualification and its limits](Native-Scholarship-Estimate-QA.md).
+SVC-02 moves from Planned to Partial after the native Give → estimate → Back journey. Register at that checkpoint: **83 tasks = 20 Native, 35 Partial, 17 Planned, 10 Trial, 1 Web**. Estimates are read-only. Sponsorship completion, real-account workflows and physical-phone behavior remain unverified; see [the qualification and its limits](Native-Scholarship-Estimate-QA.md).
+
+
+## Public course gift cards (26 December 2026, isolated QA)
+
+BUY-08 moves from Planned to Partial after the native Home → Gifts → compose a recipient-facing card → Back journey for current public courses. Updated register: **83 tasks = 20 Native, 36 Partial, 16 Planned, 10 Trial, 1 Web**. This does not send or buy a gift. See [the three actual offers, cumulative tests and remaining limits](Native-Public-Gift-Card-QA.md).

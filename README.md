@@ -43,6 +43,7 @@ Switch between **EN** and **বাংলা** on Home. The language switch chang
 | Find an owned book | Search **Library** by title, author or course. The website controls which books appear. The public catalog and free-book claims are separate. |
 | Read a PDF | Swipe between pages, tap the page number to jump, or pinch or double-tap to zoom. Tap a fullscreen page to show the controls again. Save to a location you choose when available. Printing requires a print action from the book provider. |
 | Review quiz progress | **Home → Quizzes** lists course quizzes and the reported scores. Choose a lesson to open its quiz when available. Choose **Leaderboard** to compare periods. |
+| Preview a course gift card | **Home → Gifts → Preview gift card**. Try a greeting and see how it looks with the chosen course and published gift price. The app does not save or send the greeting. [Verification and limits](docs/Native-Public-Gift-Card-QA.md). |
 | Estimate a scholarship | **Home → Scholarships → Give → Estimate a scholarship** on a supported public offer. Enter learners or a taka budget to see the whole shares and unused amount. No personal details or payment are sent. [Verification and limits](docs/Native-Scholarship-Estimate-QA.md). |
 | Check a leaderboard | When enrolled, open **Home → Leaderboard**, or open it from a course in **Quizzes**. Select one of the periods offered by the website. If **Open quiz overview** is available, it returns to your native quiz list without starting an attempt. |
 
@@ -69,7 +70,7 @@ Drafts are held in memory. Leaving a tool or restarting the app can discard them
 
 ### What still requires Seerahpori
 
-Use the website for account edits, Google sign-in, server sign-out, public practice, book claims, orders, checkout, gifts, paying for or applying for a scholarship, affiliates and booking. If a classroom form has changed or a confirmation is missing, verify the outcome there. Clearing the app session removes cookies on this phone and leaves other sessions alone.
+Use the website for account edits, Google sign-in, server sign-out, public practice, book claims, orders, checkout, sending gifts, paying for or applying for a scholarship, affiliates and booking. If a classroom form has changed or a confirmation is missing, verify the outcome there. Clearing the app session removes cookies on this phone and leaves other sessions alone.
 
 ## Playback and progress
 
