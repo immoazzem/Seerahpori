@@ -63,6 +63,16 @@ class PublicFullscreenScrubDeviceTest {
         }
         fail(message)
     }
+    /** For two known first-use system surfaces only. No time is credited to an app transition or
+     * unknown window; the caller bounds the separately identified system interval. */
+    private fun untilAfterKnownSystemUi(message:String,ordinaryBudget:Long,confirmedSystemTime:()->Long,condition:()->Boolean) {
+        val start=SystemClock.elapsedRealtime()
+        while(SystemClock.elapsedRealtime()-start-confirmedSystemTime()<ordinaryBudget) {
+            if(condition()) return
+            SystemClock.sleep(120)
+        }
+        fail(message)
+    }
     private fun touch(x0:Float,y:Float,x1:Float=x0) {
         val start=SystemClock.uptimeMillis()
         fun event(type:Int,x:Float) {
@@ -101,12 +111,14 @@ class PublicFullscreenScrubDeviceTest {
         var since = 0L
         var settledFor = 0L
         var coachAttempted = false
-        until("Fullscreen must own input after the first-use Android tutorial",7000) {
+        val started=SystemClock.elapsedRealtime()
+        var acknowledgedCoachMs=0L
+        untilAfterKnownSystemUi("Fullscreen must own input after the first-use Android tutorial",7000,{acknowledgedCoachMs}) {
             val appFocused = main {
                 val a = active()
                 a != null && a.hasWindowFocus() && (backTarget == null || a === backTarget)
             }
-            if (appFocused && backTarget == null) return@until true
+            if (appFocused && backTarget == null) return@untilAfterKnownSystemUi true
             val window = inst.uiAutomation.rootInActiveWindow
             val pkg = window?.packageName?.toString()
             val now = SystemClock.elapsedRealtime()
@@ -115,7 +127,7 @@ class PublicFullscreenScrubDeviceTest {
                 settledFor = now - since
                 // A fresh immersive window briefly reported app focus before Android took it.
                 // Back is a global key: wait for both the actual input owner and the Activity.
-                return@until settledFor >= 450L
+                return@untilAfterKnownSystemUi settledFor >= 450L
             }
             since = 0L
             if(window!=null && (pkg=="android" || pkg=="com.android.systemui")) {
@@ -131,7 +143,9 @@ class PublicFullscreenScrubDeviceTest {
                     if(button.isClickable && button.isVisibleToUser) {
                         coachAttempted=true
                         val accepted=button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                        inst.sendStatus(2,Bundle().apply{putString("stream","\nINPUT_TRACE fullscreen-tutorial: owner="+pkg+" recognized text + visible Got it id="+button.viewIdResourceName+" accepted="+accepted+" once\n")})
+                        // The ordinary owner window starts after one confirmed tutorial acknowledgement.
+                        if(accepted) acknowledgedCoachMs=(SystemClock.elapsedRealtime()-started).coerceIn(0L,7000L)
+                        inst.sendStatus(2,Bundle().apply{putString("stream","\nINPUT_TRACE fullscreen-tutorial: owner="+pkg+" recognized text + visible Got it id="+button.viewIdResourceName+" accepted="+accepted+" once; one-off system precondition="+acknowledgedCoachMs+"ms\n")})
                     }
                 }
             }
@@ -335,16 +349,34 @@ class PublicFullscreenScrubDeviceTest {
         trace("overview-before-one-switch","resolvedLauncher="+launcher+" firstUseTipObserved="+tipEver+" "+beforeState)
         systemInput("input keyevent KEYCODE_APP_SWITCH")
         var afterTip:String?=null
+        var tipStart=0L
+        var elapsedTip=0L
+        var tipFinished=false
+        fun excludedTipMs()=if(tipStart==0L) elapsedTip else (SystemClock.elapsedRealtime()-tipStart).coerceIn(0L,12000L)
         try {
-            until("No labelled Seerahpori task in Android Overview",9000) {
+            untilAfterKnownSystemUi("No labelled Seerahpori task in Android Overview",9000,::excludedTipMs) {
                 if(android.os.Build.VERSION.SDK_INT>=33) inst.uiAutomation.clearCache()
-                val r=inst.uiAutomation.rootInActiveWindow ?: return@until false
-                val pkg=r.packageName?.toString()
-                if(pkg!=launcher && pkg!="com.android.systemui") return@until false
-                val all=nodes(r)
+                val r=inst.uiAutomation.rootInActiveWindow
+                val pkg=r?.packageName?.toString()
+                val all=if(r!=null && (pkg==launcher || pkg=="com.android.systemui")) nodes(r) else emptyList()
                 val controls=ids(all)
                 val message=if(pkg==launcher) tip(all,controls) else null
                 if(message!=null && message!=afterTip) {afterTip=message;trace("launcher-tip-after-switch-no-extra-gesture","controls="+controls.take(30)+" text="+message)}
+                // A fresh Pixel launcher can make this education layer the entire accessible
+                // window. Wait for its natural dismissal; no tap or second Overview key.
+                val recognized=message=="Select text and images to copy, share, and more" &&
+                    controls==setOf("content","launcher","drag_layer","text","arrow")
+                if(recognized) {
+                    if(tipFinished) fail("First-use launcher education unexpectedly returned")
+                    if(tipStart==0L) tipStart=SystemClock.elapsedRealtime()
+                    if(SystemClock.elapsedRealtime()-tipStart>=12000L) fail("Verified launcher tip did not dismiss by itself")
+                    return@untilAfterKnownSystemUi false
+                }
+                if(tipStart!=0L) {
+                    elapsedTip=excludedTipMs();tipStart=0L;tipFinished=true
+                    trace("launcher-education-ended-without-input","observed="+elapsedTip+"ms, normal card-search budget remains 9000ms")
+                }
+                if(r==null || (pkg!=launcher && pkg!="com.android.systemui")) return@untilAfterKnownSystemUi false
                 val screen=Rect().also{r.getBoundsInScreen(it)}
                 fun box(n:AccessibilityNodeInfo)=Rect().also{n.getBoundsInScreen(it)}
                 val labelled=all.filter{it.isVisibleToUser && caption(it).contains(label,true)}
@@ -352,7 +384,7 @@ class PublicFullscreenScrubDeviceTest {
                     ", visible controls="+all.filter{it.isVisibleToUser}.mapNotNull{it.viewIdResourceName?.substringAfterLast('/')}.distinct().take(25)
                 // The card, not a tiny context-menu/app icon. Restrict the destination to a
                 // genuinely labelled card or its task-thumbnail ancestor in the system overview.
-                if("overview_panel" !in controls && "snapshot" !in controls) return@until false
+                if("overview_panel" !in controls && "snapshot" !in controls) return@untilAfterKnownSystemUi false
                 val target=labelled.asSequence().flatMap { n->
                     generateSequence(n){it.parent}.take(4)
                 }.firstOrNull { n->
@@ -362,7 +394,7 @@ class PublicFullscreenScrubDeviceTest {
                         (caption(n).contains(label,true) ||
                             n.viewIdResourceName.orEmpty().substringAfterLast('/') in setOf("task_view","snapshot") ||
                             n.className.toString().endsWith("TaskView"))
-                } ?: return@until false
+                } ?: return@untilAfterKnownSystemUi false
                 val b=box(target)
                 trace("overview-before-one-card-tap","target="+target.className+" id="+target.viewIdResourceName+" labelled="+caption(target).contains(label,true)+" box="+b.toShortString()+" rootBounds="+screen.toShortString()+" "+seen)
                 systemInput("input tap "+b.centerX()+" "+b.centerY())
