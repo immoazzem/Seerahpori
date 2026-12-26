@@ -17,13 +17,14 @@ internal fun PublicCardSummary(course:PublicCourse,expanded:Boolean,onToggle:()-
     val short=remember(course.summary) { PublicCardSummaries.compact(course.summary) }
     val text=if(expanded) course.summary else short
     val key=course.url.substringAfterLast('/')
-    if(text.isNotEmpty()) Label(text,14,color=Ink,modifier=Modifier.testTag("card-summary-"+key))
+    // Keep the disclosure above the changing text: a second tap stays on the same control.
     if(short!=course.summary) {
-        val label=if(expanded) tr("সংক্ষিপ্ত করুন","Show less") else if(short.isEmpty()) tr("বর্ণনা দেখুন","Show description") else tr("আরও পড়ুন","Read more")
+        val label=if(expanded) tr("সংক্ষিপ্ত করুন","Collapse description") else if(short.isEmpty()) tr("বর্ণনা দেখুন","Show description") else tr("বর্ণনা খুলুন","Expand description")
         val state=if(expanded) tr("বিস্তৃত","Expanded") else tr("সংক্ষিপ্ত","Collapsed")
         TextButton(onClick=onToggle,modifier=Modifier.heightIn(min=48.dp).testTag("card-summary-toggle-"+key)
             .semantics { contentDescription=label+": "+course.title; stateDescription=state }) {
             Label(label,14,color=Pine)
         }
     }
+    if(text.isNotEmpty()) Label(text,14,color=Ink,modifier=Modifier.testTag("card-summary-"+key))
 }
