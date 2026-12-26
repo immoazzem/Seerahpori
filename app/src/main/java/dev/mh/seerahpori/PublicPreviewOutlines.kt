@@ -33,19 +33,23 @@ internal class PreviewCourseOutline(val courseTitle:String,val modules:List<Publ
     private val current:String,private val available:Set<String>) {
     val total=modules.sumOf{it.lessons.size}
     fun canOpen(link:String)=link!=current && link in available
-    fun search(raw:String):List<PublicModule> {
-        val query=raw.western().trim()
-        if(query.isEmpty()) return modules
-        val exact=classNumber.matches(query)
-        return modules.mapNotNull { module ->
-            if(!exact && module.title.western().contains(query,true)) module else {
-                val rows=module.lessons.filter {
-                    if(exact) classNumber.findAll(it.number.western()).any{num->num.value==query}
-                    else it.title.western().contains(query,true) || it.number.western().contains(query,true)
-                }
-                if(rows.isEmpty()) null else module.copy(lessons=rows)
+    fun search(raw:String):List<PublicModule> = modules.searchPublicLessons(raw)
+}
+
+private val classNumber=Regex("""[0-9]+(?:\.[0-9]+)?""")
+
+/** An exact numerical query is a whole class number, in either digit script. */
+internal fun List<PublicModule>.searchPublicLessons(raw:String):List<PublicModule> {
+    val query=raw.western().trim()
+    if(query.isEmpty()) return this
+    val exact=classNumber.matches(query)
+    return mapNotNull { module ->
+        if(!exact && module.title.western().contains(query,true)) module else {
+            val rows=module.lessons.filter {
+                if(exact) classNumber.findAll(it.number.western()).any{num->num.value==query}
+                else it.title.western().contains(query,true) || it.number.western().contains(query,true)
             }
+            if(rows.isEmpty()) null else module.copy(lessons=rows)
         }
     }
-    companion object { private val classNumber=Regex("""[0-9]+(?:\.[0-9]+)?""") }
 }

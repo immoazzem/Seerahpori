@@ -43,11 +43,17 @@ class CampaignCurriculumDeviceTest {
         fun await(tag:String)=ui.waitUntil(35000){ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()}
         val ins=InstrumentationRegistry.getInstrumentation()
         val prefs=ui.activity.getSharedPreferences("shelf",android.content.Context.MODE_PRIVATE)
+        assertTrue("This run requires the disposable upgrade fixture",prefs.getBoolean("upgradeTest",false))
         val key="seconds:"+selected.url
         val oldSecs=if(prefs.contains(key)) prefs.getInt(key,0) else null
         val recent=prefs.getString("last-public",null)
         var classroom:ClassroomActivity?=null
-        fun closeClass(){ins.runOnMainSync { classroom?.onBackPressedDispatcher?.onBackPressed() }; classroom=null}
+        fun closeClass(){
+            val closing=classroom ?: return
+            ins.runOnMainSync { closing.onBackPressedDispatcher.onBackPressed() }
+            ui.waitUntil(10000){var destroyed=false;ins.runOnMainSync {destroyed=closing.isDestroyed};destroyed}
+            classroom=null
+        }
         try {
             ui.onNodeWithTag("home-list").performScrollToNode(hasText("All courses"));ui.onNodeWithText("All courses").performClick()
             await("public-course-search")

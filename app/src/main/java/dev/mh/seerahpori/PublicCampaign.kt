@@ -20,6 +20,7 @@ internal data class CampaignInfo(
     private val price: CampaignPrice?,
     private val observedAt: Instant,
     private val observedTick: Long = System.nanoTime(),
+    val curriculum: List<PublicModule> = emptyList(),
 ) {
     fun state(now: Instant): CampaignState = when {
         deadline == null || price == null -> CampaignState.UNVERIFIED
@@ -80,7 +81,7 @@ internal object PublicCampaign {
         val ebookRows = main.select(".lp-ebooks .lp-ebooks__grid > li.lp-ebook:not(.lp-ebook--more)")
         require(ebookRows.size <= 180)
         val previews = hero.select(".lp-hero__actions > a.lp-hero__free[href]")
-        val link = previews.singleOrNull()?.attr("href").orEmpty()
+        val link = previews.singleOrNull()?.takeIf { PublicCourseDetails.activeControl(it) && !it.hasAttr("download") && !it.hasAttr("onclick") }?.attr("href").orEmpty()
         val normalized = if (link.startsWith("/") && !link.startsWith("//")) Site.ROOT + link else link
         val course = courses.single { it.slug == "quran-shikhi" }
         val knownPreview = course.samples.singleOrNull { course.preview(it) == normalized }?.let(course::preview)
@@ -88,7 +89,7 @@ internal object PublicCampaign {
         return CampaignInfo(hero.one("h1.lp-hero__title").copyText(), hero.one("p.lp-hero__highlight").copyText(),
             features.map { it.copyText() }, ebookRows.map { it.one(".lp-ebook__title").copyText() },
             knownPreview, card?.select(".enroll__coupon > .coupon__toggle")?.isNotEmpty() == true,
-            deadline, price, observedAt)
+            deadline, price, observedAt, curriculum = CampaignCurriculum.read(main))
     }
 }
 

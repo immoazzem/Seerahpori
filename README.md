@@ -14,6 +14,8 @@ An unofficial Android app for [Seerahpori](https://www.seerahpori.com) learners.
 
 Screenshots use sample data. See also [English Home](docs/English.png), [course guide](docs/Lessons.png) and [curriculum search](docs/NativeSearch.png).
 
+**Public campaign curriculum (QA branch):** From All courses, open the Quran bundle, its campaign and **Browse course curriculum**. Search by lesson name or number. A free badge alone won’t open a classroom; the [campaign and ordinary course must independently agree](docs/Native-Campaign-Curriculum-QA.md).
+
 ## Install
 
 You need an internet connection to stream lessons. Free previews work without signing in. Paid lessons require an account enrolled in the course.
