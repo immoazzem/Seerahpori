@@ -312,6 +312,7 @@ class PublicFullscreenScrubDeviceTest {
             return all.singleOrNull{it.isVisibleToUser && it.viewIdResourceName==launcher+":id/text"}?.text?.toString()?.take(160)
         }
         var seen=""
+        try { inst.uiAutomation.waitForIdle(300,2500) } catch(_:java.util.concurrent.TimeoutException) { /* inspect the actual window below */ }
         var beforeState=""
         var stableSince=0L
         var tipEver=false
@@ -331,7 +332,6 @@ class PublicFullscreenScrubDeviceTest {
             }
             candidate && now-stableSince>=450
         } } catch(e:AssertionError) { trace("launcher-before-switch-no-action",beforeState+" "+focusAfterFailure());throw e }
-        try { inst.uiAutomation.waitForIdle(300,2500) } catch(_:java.util.concurrent.TimeoutException) { /* inspect the actual window below */ }
         trace("overview-before-one-switch","resolvedLauncher="+launcher+" firstUseTipObserved="+tipEver+" "+beforeState)
         systemInput("input keyevent KEYCODE_APP_SWITCH")
         var afterTip:String?=null
