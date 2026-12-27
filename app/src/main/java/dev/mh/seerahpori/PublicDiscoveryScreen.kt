@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,8 +32,13 @@ internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)-
         val up:()->Unit={ giftCourse=arrayListOf() }
         val entry=GiftCourseLink(giftCourse[0],giftCourse[1])
         BackHandler(onBack=up)
-        PublicCourseCatalog(up,openOfficial,loadCourseIndex,loadCourseDetail,
-            fromGift=entry,loadGifts={load(Site.GIFT)})
+        // Only the gift identity above may survive Activity/process recreation. Preserve
+        // in-session Back stacks, but never restore a nested catalog, book or campaign
+        // before the source gift and ordinary course have been checked again.
+        CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
+            PublicCourseCatalog(up,openOfficial,loadCourseIndex,loadCourseDetail,
+                fromGift=entry,loadGifts={load(Site.GIFT)})
+        }
         return
     }
     var guide by rememberSaveable(route) { mutableStateOf(arrayListOf<String>()) }

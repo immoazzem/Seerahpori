@@ -96,7 +96,11 @@ jobs:
             echo 'Targeted gift to course checks, not a cumulative classroom qualification.'
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
+            runCheck GiftCourseDetailsDeviceTest
+            runCheck GiftCourseWithdrawalDeviceTest
             runCheck GiftCourseDescendantRestoreDeviceTest
+            runCheck PublicRelatedBundleJourneyDeviceTest
+            runCheck PublicCourseCategoryDeviceTest
             exit 0
           fi
           if [[ "$GITHUB_REF_NAME" == "qa/native-scholarship-application-guide" ]]; then

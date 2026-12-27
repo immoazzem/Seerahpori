@@ -13,8 +13,10 @@ object PublicDiscovery {
     fun load(url:String):DiscoveryInfo=parse(url,fetch(url))
     fun fetch(url:String):Document {
         require(allowed(url))
-        val response=Jsoup.connect(url).userAgent("Seerahpori Study Android (public reader)")
-            .followRedirects(false).timeout(15000).maxBodySize(2_000_000).execute()
+        val request=Jsoup.connect(url).userAgent("Seerahpori Study Android (public reader)")
+            .followRedirects(false).timeout(15000).maxBodySize(2_000_000)
+        if(url==Site.GIFT) request.header("Cache-Control","no-cache")
+        val response=request.execute()
         require(response.statusCode()==200 && response.url().toString()==url)
         require(response.contentType()?.startsWith("text/html",true)==true)
         return response.parse()
