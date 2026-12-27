@@ -66,6 +66,7 @@ class DuplicateEnrollmentLauncherDeviceTest {
         val refresh=local("Refresh","হালনাগাদ")
         val unknown=local("Progress unavailable","অগ্রগতির তথ্য পাওয়া যায়নি")
         val action=local("Continue learning","ক্লাস চালিয়ে যান")
+        val held=local("Next lesson unavailable. Refresh from Home to check again.","পরের ক্লাসের তথ্য পাওয়া যায়নি। হোম থেকে হালনাগাদ করুন।")
         fun count(done:Int,total:Int)=local(done.toString()+"/"+total+" lessons completed",
             done.bangla()+"/"+total.bangla()+" ক্লাস সম্পন্ন")
         fun ongoing(n:Int)=local("Ongoing · "+n,"চলমান · "+n.bangla())
@@ -111,7 +112,7 @@ class DuplicateEnrollmentLauncherDeviceTest {
                     first==expected && reversed==expected)
                 val list=ui.onNodeWithTag("course-list")
                 list.performScrollToNode(card(f.conflict))
-                ui.onNode(card(f.conflict)).assert(hasText(unknown)).assert(!hasClickAction()).assert(!hasText(action))
+                ui.onNode(card(f.conflict)).assert(hasText(unknown)).assert(!hasClickAction()).assert(!hasText(action)).assert(hasText(held))
                     .performTouchInput { click() }
                 ui.onNodeWithTag("course-list").assertExists()
                 list.performScrollToNode(card(f.shared))
@@ -128,7 +129,7 @@ class DuplicateEnrollmentLauncherDeviceTest {
                 ui.onNodeWithText(all).performClick()
                 refreshHome(scenario,2)
                 home.performScrollToNode(card(f.conflict))
-                ui.onNode(card(f.conflict)).assert(hasText(count(3,8))).assert(hasText(action)).assert(hasClickAction())
+                ui.onNode(card(f.conflict)).assert(hasText(count(3,8))).assert(hasText(action)).assert(hasClickAction()).assert(!hasText(held))
                 showCourses()
                 ui.onNodeWithText(ongoing(3)).performClick()
                 list.performScrollToNode(card(f.conflict))

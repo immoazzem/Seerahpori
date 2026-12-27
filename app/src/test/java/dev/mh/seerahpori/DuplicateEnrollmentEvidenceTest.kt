@@ -71,4 +71,46 @@ class DuplicateEnrollmentEvidenceTest {
             assertEquals(Site.ROOT+"/learn/duplicate-labels/next",item.resume)
         }
     }
+    @Test fun agreedCourseIdentityStillBoundsSyntheticReadOnlyMetadataWhenLessonTargetsDiffer() {
+        val first=f.card("Example",QuizFixture.slug,"first","4","4")
+        val other=f.card("Example",QuizFixture.slug,"other","1","4")
+        val lib=Library(LibraryState.Ready,courses(first+other))
+        val reads=mutableListOf<String>()
+        val ranks=Site.ROOT+RankFixture.path
+        assertTrue(EnrolledQuizzes.load(lib,{true}) { reads+=it; QuizFixture.doc() } is QuizOverview)
+        assertNotNull(EnrolledRanking.load(ranks,lib,{true}) { reads+=it; RankFixture.doc() })
+        assertNull(EnrolledRanking.load(ranks.replace(QuizFixture.slug,"unrelated-course"),lib,{true}) {
+            fail("A different course must not be read"); RankFixture.doc()
+        })
+        assertEquals(listOf(StudyRoutes.QUIZZES,ranks),reads)
+    }
+    @Test fun unsupportedOrHiddenOnlyRecordsDoNotBecomeConfirmedZero() {
+        val hidden=f.card("Not shown","ghost-only","old","8",attributes="hidden")
+        val routes=mutableListOf<String>()
+        val library=Student.library { route -> routes+=route; EnrollmentHomeFixture.doc(hidden,route) }
+        assertEquals(listOf(Student.MINE,Site.DASHBOARD),routes)
+        assertEquals(LibraryState.Unavailable,library.status)
+    }
+    @Test fun anAdditionalMatchingCopyCannotOutvoteOneDisagreement() {
+        val a=f.card("Example","duplicate-votes","next","1","2")
+        val b=f.card("Example","duplicate-votes","next","2","4")
+        for(html in listOf(a+b+b,b+a+b,b+b+a)) {
+            val item=courses(html).single()
+            assertFalse("Equal percentages do not establish an exact lesson count",item.hasKnownProgress)
+            assertEquals(Site.ROOT+"/learn/duplicate-votes/next",item.resume)
+        }
+    }
+    @Test fun actionAndLabelsBelongToTheirOwnVisibleCard() {
+        val real=f.card("Example actual","duplicate-scoped","current","2")
+        val hidden="<div hidden><h3 class='my-course__title'>Masked</h3>"+
+            "<a class='my-course__cta' href='/learn/hidden-example/old'>Old</a></div>"
+        val nested=f.card("Related card","unrelated-nested","other","8")
+        val withNoise=real.replace("<h3",hidden+nested+"<h3")
+        for(html in listOf(withNoise+real,real+withNoise)) {
+            val item=courses(html).single()
+            assertEquals("Example actual",item.name)
+            assertEquals(2 to 8,item.done to item.total)
+            assertEquals(Site.ROOT+"/learn/duplicate-scoped/current",item.resume)
+        }
+    }
 }
