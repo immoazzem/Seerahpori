@@ -46,6 +46,25 @@ internal fun ComposeContentTestRule.checkBookContentsWithdrawal() {
     } }
     fun waitFor(tag:String)=waitUntil(18000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
     val list=onNodeWithTag("public-book-detail")
+    fun refreshAndRequireRead(expected:Int) {
+        val header=onNode(hasContentDescription("Refresh") and hasAnyAncestor(hasTestTag("public-book-catalog")))
+        header.assertIsDisplayed().assertIsEnabled().assertHasClickAction().performClick()
+        // The host Compose clock must settle the real click/recomposition while IO updates the fixture.
+        // Poll the actual screen too, then assert exact transport counts, never a blind delay or retry.
+        try {
+            waitUntil(18000) {
+                val current=onAllNodesWithTag("public-book-detail").fetchSemanticsNodes().isNotEmpty()
+                current && reads.count {it==f.url}>=expected
+            }
+        } catch(e:ComposeTimeoutException) {
+            val uiState=listOf("public-book-search","public-book-detail","book-contents-toggle").associateWith {
+                onAllNodesWithTag(it).fetchSemanticsNodes().size
+            }
+            throw AssertionError("Public Refresh expected detail read "+expected+", saw "+reads.count{it==f.url}+
+                ", list reads "+reads.count{it==Site.BOOKS}+", observed native controls "+uiState,e)
+        }
+        runOnIdle {assertEquals("Exactly one source read per explicit Refresh",expected,reads.count {it==f.url})}
+    }
     onNodeWithTag("home-list").performScrollToNode(hasText("Books"));onNodeWithText("Books").performClick()
     waitFor("public-book-search");onNodeWithTag("public-book-search").performTextInput("practice 12")
     onNodeWithText(f.title).performClick();waitFor("public-book-detail")
@@ -54,14 +73,12 @@ internal fun ComposeContentTestRule.checkBookContentsWithdrawal() {
     toggle.assertTextContains("আরও ২টি অধ্যায় দেখুন").performClick()
     list.performScrollToNode(hasText("3. Last sample heading"));onNodeWithText("3. Last sample heading").assertHasNoClickAction()
     runOnIdle { assertEquals(listOf(Site.BOOKS,f.url),reads.toList());assertTrue(links.isEmpty());edition.set(1) }
-    onNodeWithContentDescription("Refresh").performClick()
-    waitUntil(18000) { reads.count{it==f.url}==2 };waitFor("public-book-detail")
+    refreshAndRequireRead(2)
     list.performScrollToNode(hasTestTag("book-contents-toggle"))
     toggle.assertTextContains("আরও ১টি অধ্যায় দেখুন")
     toggle.performClick();list.performScrollToNode(hasText("2. New additional chapter"))
     runOnIdle {edition.set(2)}
-    onNodeWithContentDescription("Refresh").performClick()
-    waitUntil(18000) { reads.count{it==f.url}==3 };waitFor("public-book-detail")
+    refreshAndRequireRead(3)
     list.performScrollToNode(hasText("1. Revised first chapter"))
     toggle.assertDoesNotExist();onNodeWithText("3. Last sample heading").assertDoesNotExist()
     onNodeWithContentDescription("Back").performClick();waitFor("public-book-search")

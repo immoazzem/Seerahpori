@@ -13,10 +13,15 @@ private fun Element.suppressed()=normalName() in suppressedTags || hasAttr("hidd
     hasAttr("disabled") || hasAttr("onclick") || attr("aria-hidden").equals("true",true) ||
     attr("aria-disabled").equals("true",true) || hiddenStyle.containsMatchIn(attr("style"))
 private fun Element.published()=!suppressed() && parents().none { it.suppressed() }
+private val nestedPanels=setOf("details","summary","dialog")
 private fun Element.caption():String {
     if(!published()) return ""
     val clean=clone()
-    clean.getAllElements().toList().drop(1).filter {it.suppressed()}.forEach {it.remove()}
+    // A nested disclosure is a separate control, not part of this printed title. The
+    // actual table-level <details> remains eligible as the explicitly checked parent.
+    clean.getAllElements().toList().drop(1).filter {
+        it.suppressed() || it.normalName() in nestedPanels
+    }.forEach {it.remove()}
     return clean.text().trim()
 }
 private fun digits(text:String):Int? {
