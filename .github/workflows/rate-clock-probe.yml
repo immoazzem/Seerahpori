@@ -3,7 +3,7 @@ on:
   push:
     branches: [qa/public-rate-clock-probe]
     paths:
-      - '.github/workflows/rate-clock-probe.yml'
+      # Only new test inputs start live public playback. Evidence replay never does.
       - 'qa/rate-clock/**'
 permissions:
   contents: read
@@ -117,3 +117,9 @@ jobs:
           echo "$marker"
           test "$marker" = 'Public fixture marker before PublicRateTraceDeviceTest: absent'
           check PublicRateTraceDeviceTest#observeOfferedRatesOnRealPublicLesson -e publicPreview yes
+      - name: Require a measured continuous interval and show wall time including stalls
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 probe/tools/public_rate_clock_report.py < "$RUNNER_TEMP/android-result.log"

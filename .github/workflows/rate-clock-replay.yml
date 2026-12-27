@@ -1,0 +1,42 @@
+name: Frozen public clock evidence (not playback acceptance)
+on:
+  push:
+    branches: [qa/public-rate-clock-probe]
+    paths:
+      - 'tools/public_rate_clock_report.py'
+      - 'tools/test_public_rate_clock_report.py'
+      - 'docs/qa/rate-clock/52063249540/*.trace.gz'
+      - '.github/workflows/rate-clock-replay.yml'
+permissions:
+  contents: read
+jobs:
+  evidence:
+    name: Verify recorded failures without playing media
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Regression tests for event-time, clock and completeness checks
+        run: python3 -B -m unittest discover -s tools -p 'test_public_rate_clock_report.py' -v
+      - name: All three archived Android playback traces must still be held
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import gzip, hashlib, json, pathlib, subprocess, sys
+          expected = {"last-green":[160980920663,6570,9996,33,123,0,637,"51267b5aaf36b2aef417b0c69afe968b77a4ee408fd083067f17b33007a44be5"],"intro-volume-held":[160980920502,8000,9263,22,65,0,1328,"5a1c641bf9bd52fee9f40e65c909b7e03af62bdd6646928f4c59945969752de9"],"guide-links-held":[160980920873,6337,9906,34,99,0,550,"ecbf81084571eac5de4bb92a277cf2e58b1be8af42530ffdc7a255db363408f7"]}
+          for name, (job, media, wall, buffers, underruns, disc, gap, digest) in expected.items():
+              path = pathlib.Path('docs/qa/rate-clock/52063249540') / (name + '.trace.gz')
+              trace = gzip.decompress(path.read_bytes())
+              assert hashlib.sha256(trace).hexdigest() == digest, name
+              result = subprocess.run([sys.executable, '-B', 'tools/public_rate_clock_report.py'], input=trace, capture_output=True)
+              assert result.returncode == 1, (name, result.returncode, result.stderr)
+              report = json.loads(result.stdout)
+              assert report['status'] == 'held' and report['first_continuous_window'] is None, name
+              assert [w['verdict'] for w in report['windows']] == ['interrupted']*3, name
+              assert report['play_to_end'] == dict(media_ms=media, wall_ms=wall, retained_threshold=False), name
+              assert (report['buffering_entries'],report['audio_underruns'],report['discontinuities'],report['max_signal_free_gap_ms']) == (buffers,underruns,disc,gap), name
+              print(f'{name}: Android job {job} remains HELD; {media}/{wall} ms, {buffers} buffering entries, {underruns} audio underruns; no two-second unbroken interval')
+          PY
