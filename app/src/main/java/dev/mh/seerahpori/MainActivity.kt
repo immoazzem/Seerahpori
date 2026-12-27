@@ -18,6 +18,8 @@ import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -137,6 +139,8 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                   loadLearning: () -> LearningGuide = PublicLearning::fetch) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var detail by rememberSaveable { mutableIntStateOf(-1) }
+    var guideDetails by rememberSaveable(detail) { mutableStateOf(false) }
+    val guideState=key(detail) { rememberSaveableStateHolder() }
     var edit by remember { mutableStateOf<Page?>(null) }
     val homeScroll = rememberLazyListState()
     var screen by rememberSaveable { mutableStateOf("") }
@@ -181,6 +185,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
             publicCatalog -> publicCatalog=false
             publicLearning -> publicLearning=false
             screen.isNotEmpty() -> screen=""
+            guideDetails -> guideDetails=false
             detail>=0 -> detail=-1
             else -> tab=0
         }
@@ -198,7 +203,19 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                     publicCatalog -> PublicBookCatalog(back,launch,loadPublicBookList,loadPublicBookDetail)
                     publicLearning -> PublicLearningPage(back,open,launch,position=learningPosition,visit=learningVisit,load=loadLearning)
                     screen.isNotEmpty() -> key(accountGeneration) { StudentDestination(screen,library,sync,open,back,loadStudentService,openOfficialStudentService,readQuizDocument,readProfileDocument) }
-                    detail >= 0 -> CoursePage(detail, saved, library.status, back, open) { edit = it }
+                    guideDetails && detail in courses.indices -> {
+                        // Restore only which public guide was opened, not a nested destination
+                        // that could be drawn before the catalog has checked that course again.
+                        CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
+                            PublicCourseCatalog(back,launch,loadPublicCourseList,loadPublicCourseDetail,
+                                loadBookList=loadPublicBookList,loadBookDetail=loadPublicBookDetail,fromGuide=courses[detail].url)
+                        }
+                    }
+                    detail >= 0 -> guideState.SaveableStateProvider("lesson-list") {
+                        CoursePage(detail,saved,library.status,back,{ url ->
+                            if(url==courses[detail].url) guideDetails=true else open(url)
+                        }) { edit=it }
+                    }
                     tab == 0 -> Home(homeScroll, recent, library, sync, open, toggleLanguage) { detail = it }
                     tab == 1 -> key(accountGeneration) { BookShelf(library,open,sync) }
                     tab == 2 -> SavedPage(saved, open, { edit = it }) { tab = 0 }

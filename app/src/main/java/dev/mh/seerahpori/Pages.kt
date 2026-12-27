@@ -22,9 +22,9 @@ fun CoursePage(index: Int, saved: List<Page>, accountState: LibraryState, close:
             IconAction(Glyph.BACK,tr("ফিরুন","Back"), onClick = close)
             Label(tr("কোর্স পরিচিতি","Course guide"),18,FontWeight.SemiBold,modifier = Modifier.weight(1f))
             TextButton(onClick = { open(course.url) }) {
-                Label(tr("বিস্তারিত ↗","Details ↗"),14,FontWeight.SemiBold,Pine)
+                Label(tr("বিস্তারিত","Details"),14,FontWeight.SemiBold,Pine)
                 Spacer(Modifier.width(6.dp))
-                Mark(Glyph.GO,Pine,17)
+                Mark(Glyph.NEXT,Pine,17)
             }
         }
         LazyColumn(Modifier.fillMaxSize(),contentPadding = PaddingValues(horizontal = 20.dp,vertical = 10.dp)) {
