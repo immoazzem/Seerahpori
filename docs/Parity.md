@@ -58,7 +58,7 @@ The native Home now opens four exact public routes: workshops, gifts, and schola
 | --- | --- | --- | --- |
 | ACC-01 | Phone or email sign-in | Partial | Provider-hosted sign-in is available. Check recovery, invalid codes and account switching. |
 | ACC-02 | Google sign-in | Planned | Confirm a supported Google sign-in flow and return to the intended class. |
-| ACC-03 | Student home | Partial | Home shows enrolled courses, progress and recent study. [Native Home enrollment evidence QA](Native-Home-Enrollment-Evidence-QA.md) distinguishes an inconclusive or filtered list from an explicit account-wide absence. Actual unentitled-account wording and live enrolled networking remain unverified. |
+| ACC-03 | Student home | Partial | Home shows enrolled courses, progress and recent study. [Native Home enrollment evidence QA](Native-Home-Enrollment-Evidence-QA.md) distinguishes an inconclusive or filtered list from an explicit account-wide absence. [Pending account checks](Native-Pending-Account-QA.md) show noninteractive progress on Home and avoid guest-only prompts in Settings and the free guide until sign-out is confirmed. Actual unentitled-account wording and live enrolled networking remain unverified. |
 | ACC-04 | Ten signed-in destinations | Partial | Courses, grouped account library, quizzes, rankings, profile, scholarship requests, signed-in gift choices, affiliate introduction and explicit-empty one-to-one availability have native views. Other student-service flows remain. |
 | ACC-05 | My courses · আমার কোর্স | Native | See courses with ongoing and completed filters, then continue the selected course. |
 | ACC-06 | Course WhatsApp groups | Partial | Show eligible group invitations and hand off to WhatsApp. Test expired invitations. |
