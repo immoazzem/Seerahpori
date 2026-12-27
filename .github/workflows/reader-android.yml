@@ -101,9 +101,11 @@ jobs:
             runCheck BookContentsRefreshDeviceTest || failed=1
             if (( failed )); then exit 1; fi
             runCheck PublicBookMetadataJourneyDeviceTest
-            runCheck PublicRelatedBookJourneyDeviceTest
-            runCheck PublicBookOfferJourneyDeviceTest
-            exit 0
+            # Both inherited fixtures are required. A related-shelf failure must not suppress the format result.
+            failed=0
+            runCheck PublicRelatedBookJourneyDeviceTest || failed=1
+            runCheck PublicBookOfferJourneyDeviceTest || failed=1
+            exit "$failed"
           fi
           if [[ "$GITHUB_REF_NAME" == "qa/native-parent-guide-and-intro" ]]; then
             echo 'Targeted only: native guide actions + introduction gain + guest parent reader. The separate classroom 2x clock gate remains on hold; this is not the cumulative suite.'
