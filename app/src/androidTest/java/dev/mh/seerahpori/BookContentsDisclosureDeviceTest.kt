@@ -29,7 +29,8 @@ class BookContentsDisclosureDeviceTest {
             val first=section.children().single { it.tagName()=="ol" }.select("li > span.book-toc__name").map { it.text() }
             assertTrue(first.isNotEmpty())
             val more=section.children().filter { it.tagName()=="details" }
-            val search=ui.onNodeWithTag("public-book-search");search.performTextClearance();search.performTextInput(book.title)
+            val query=book.title.substringBefore(' ');assertTrue(query.isNotBlank() && query!=book.title)
+            val search=ui.onNodeWithTag("public-book-search");search.performTextClearance();search.performTextInput(query)
             ui.onNodeWithTag("public-book-list").performScrollToNode(hasText(book.title));ui.onNodeWithText(book.title).performClick()
             wait("public-book-detail")
             detail.performScrollToNode(hasText(first.size.toString()+". "+first.last()))
@@ -53,7 +54,7 @@ class BookContentsDisclosureDeviceTest {
                 report("Actual public short table: "+first.size+" chapters, no website disclosure, no app toggle")
             }
             ui.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() };wait("public-book-search")
-            search.assertTextContains(book.title)
+            search.assertTextContains(query)
         }
     }
 }

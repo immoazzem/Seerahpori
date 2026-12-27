@@ -96,7 +96,10 @@ jobs:
             echo 'Targeted public bookstore journeys only. No account, orders, books, full classroom qualification or signed release.'
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
-            runCheck BookContentsDisclosureDeviceTest
+            failed=0
+            runCheck BookContentsDisclosureDeviceTest || failed=1
+            runCheck BookContentsRefreshDeviceTest || failed=1
+            if (( failed )); then exit 1; fi
             runCheck PublicBookMetadataJourneyDeviceTest
             runCheck PublicRelatedBookJourneyDeviceTest
             runCheck PublicBookOfferJourneyDeviceTest
@@ -346,7 +349,7 @@ jobs:
           export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager "platforms;android-36" "build-tools;35.0.0"
           bash tools/prepare-host-robolectric.sh
-          if [[ "$GITHUB_REF_NAME" == "qa/native-preview-course-details" || "$GITHUB_REF_NAME" == "qa/native-parent-guide-and-intro" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "qa/native-preview-course-details" || "$GITHUB_REF_NAME" == "qa/native-parent-guide-and-intro" || "$GITHUB_REF_NAME" == "qa/native-book-contents-disclosure" ]]; then
             # Runtime SDK downloads happen in Robolectric's test JVM, not Gradle resolution.
             cat >> "$RUNNER_TEMP/seerah-robolectric.init.gradle" <<'GRADLE'
           allprojects {
