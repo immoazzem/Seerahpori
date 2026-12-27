@@ -56,4 +56,48 @@ class PublicLearningScreenTest {
         tag("learning-source").performClick()
         ui.runOnIdle { assertEquals(listOf(PublicHelp.ROOT),external) }
     }
+
+    @Test fun bothCardsUseNativeCatalogAndKeepTheExactVisibleAnchorOnReturn() {
+        val external=mutableListOf<String>()
+        val guide=fixture().let { it.copy(method=it.method.copy(catalogLabel="See this catalog"),
+            vision=it.vision.copy(catalogLabel="Join the learning journey"),voices=List(18) { i->"Learner comment "+i }) }
+        ui.setContent { StudyTheme(true) {
+            Shell(emptyList(),null,false,Library(LibraryState.SignedOut),{},{external.add(it)},{},{_,_->},{},
+                loadPublicCourseList={ PublicCourseIndex(emptyList(),emptyList()) },loadLearning={guide})
+        } }
+        tag("home-list").performScrollToNode(hasTestTag("home-learning"));tag("home-learning").performClick();await("learning-list")
+        fun y(id:String)=tag(id).fetchSemanticsNode().boundsInRoot.top-tag("learning-list").fetchSemanticsNode().boundsInRoot.top
+        listOf("learning-method-courses" to "See this catalog","learning-vision-courses" to "Join the learning journey").forEachIndexed { index,(id,label)->
+            tag("learning-list").performScrollToNode(hasTestTag(id));tag(id).performScrollTo().assertIsDisplayed().assertTextContains(label)
+            val old=y(id)
+            tag(id).performClick();await("public-course-search")
+            if(index==0) ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() } else ui.onNodeWithContentDescription("Back").performClick()
+            await("learning-list");tag(id).assertIsDisplayed()
+            assertEquals("The guide must not reset to the hero on catalog Back",old,y(id),1f)
+        }
+        ui.onNodeWithContentDescription("Back").performClick()
+        tag("home-learning").assertIsDisplayed().performClick();await("learning-list")
+        ui.onNodeWithText("Study together").assertIsDisplayed() // a new visit starts at the beginning
+        ui.runOnIdle { assertTrue(external.isEmpty()) }
+    }
+
+    @Test fun refreshReplacesTheFirstSectionLinkAndWithdrawsTheOtherWithoutBorrowingHero() {
+        val loadCount=java.util.concurrent.atomic.AtomicInteger(0)
+        val visited=mutableListOf<String>()
+        val external=mutableListOf<String>()
+        ui.setContent { StudyTheme(true) {
+            PublicLearningPage({}, {visited.add(it)}, {external.add(it)}) {
+                val old=loadCount.getAndIncrement()==0
+                fixture().let { it.copy(method=it.method.copy(catalogLabel=if(old) "Original method" else "Revised method"),
+                    vision=it.vision.copy(catalogLabel=if(old) "Original vision" else null)) }
+            }
+        } }
+        await("learning-list");tag("learning-list").performScrollToNode(hasText("Original vision"))
+        tag("learning-vision-courses").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Refresh").performClick()
+        ui.waitUntil(10000){ loadCount.get()>=2 && ui.onAllNodesWithTag("learning-list").fetchSemanticsNodes().isNotEmpty() }
+        tag("learning-list").performScrollToNode(hasText("Revised method"));tag("learning-method-courses").assertTextContains("Revised method")
+        tag("learning-list").performScrollToNode(hasText("Steady learning"));tag("learning-vision-courses").assertDoesNotExist()
+        ui.runOnIdle { assertTrue(visited.isEmpty());assertTrue(external.isEmpty()) }
+    }
 }

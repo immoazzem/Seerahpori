@@ -67,4 +67,47 @@ class PublicLearningTest {
     @Test fun refreshedStatsComeFromTheNewPageAndNeverCachedAsConstants() {
         assertEquals("123+ students",read(html.replace("100","123")).stats.first())
     }
+
+    private fun sectionLinks(
+        method:String="<a class='intro__cta' href='/courses'>Method choice<svg aria-hidden='true'><path d='M0 0'/></svg></a>",
+        vision:String="<a class='btn btn--white vision__cta' href='https://www.seerahpori.com/courses'>Vision choice</a>",
+    )=html.replace("<h2 class=\"intro__title\">","<div class='container'><div class='intro__card'><div class='intro__text'><h2 class=\"intro__title\">")
+        .replace("<iframe src=\"https://example.invalid/private\"></iframe></section>",method+"</div></div></div></section>")
+        .replace("<h2 class=\"vision__title\">","<div class='container vision__inner'><h2 class=\"vision__title\">")
+        .replace("Together</p></section>","Together</p>"+vision+"</div></section>")
+
+    @Test fun eachSectionUsesItsOwnVisibleCatalogLabelWithoutBorrowingTheHeroLink() {
+        val page=read(sectionLinks())
+        assertEquals("Method choice",page.method.catalogLabel)
+        assertEquals("Vision choice",page.vision.catalogLabel)
+        assertEquals(listOf("Explore courses","Practice"),page.actions.map { it.first })
+        val revised=read(sectionLinks(method="",vision="<a class='btn btn--white vision__cta' href='/courses'>New invitation</a>"))
+        assertNull(revised.method.catalogLabel)
+        assertEquals("New invitation",revised.vision.catalogLabel)
+        assertNull(read(sectionLinks(vision="")).vision.catalogLabel)
+    }
+
+    @Test fun unverifiedOrAmbiguousSectionActionsStayAbsentWithoutRemovingTheGuide() {
+        val good="<a class='intro__cta' href='/courses'>Browse</a>"
+        val cases=listOf(
+            good.replace("/courses","https://elsewhere.invalid/courses"),good.replace("/courses","/courses?claimed=yes"),
+            good.replace("/courses","/courses#section"),good.replace("/courses","/dashboard"),good.replace("/courses","//www.seerahpori.com/courses"),
+            good.replace("href=","hidden href="),good.replace("href=","aria-hidden='true' href="),
+            good.replace("href=","onclick='changed()' href="),good.replace("href=","target='_blank' href="),
+            good.replace("href=","aria-label='Other destination' href="),good.replace("Browse",""),good.replace("Browse","<span>Browse</span>"),
+            good+good,"<div>"+good+"</div>","<p>"+good+"</p>",
+        )
+        for(candidate in cases) {
+            val page=read(sectionLinks(method=candidate))
+            assertNull("Unexpected catalog action: "+candidate,page.method.catalogLabel)
+            assertEquals("Vision choice",page.vision.catalogLabel)
+            assertEquals("Method",page.method.title)
+        }
+        val hidden=read(sectionLinks().replace("class='intro__text'","class='intro__text' style='display: none'"))
+        assertNull(hidden.method.catalogLabel)
+        assertNull(read(sectionLinks().replace("class='intro__card'","class='intro__card is-hidden'")).method.catalogLabel)
+        val fakeBase=sectionLinks().replace("<main>","<base href='https://elsewhere.invalid/'><main>")
+        assertNull(read(fakeBase).method.catalogLabel)
+        assertEquals("Vision choice",read(fakeBase).vision.catalogLabel)
+    }
 }
