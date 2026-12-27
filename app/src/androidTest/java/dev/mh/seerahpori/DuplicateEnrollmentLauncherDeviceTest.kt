@@ -130,7 +130,10 @@ class DuplicateEnrollmentLauncherDeviceTest {
                 refreshHome(scenario,2)
                 home.performScrollToNode(card(f.conflict))
                 ui.onNode(card(f.conflict)).assert(hasText(count(3,8))).assert(hasText(action)).assert(hasClickAction()).assert(!hasText(held))
-                showCourses()
+                home.performScrollToNode(hasText(seeAll))
+                ui.onNodeWithText(seeAll).performClick()
+                assertFalse("A mixed course-info/class CTA admitted a fifth enrollment",exists(hasText(local("All · 5","সব · ৫"))))
+                ui.onNodeWithText(all).assertExists()
                 ui.onNodeWithText(ongoing(3)).performClick()
                 list.performScrollToNode(card(f.conflict))
                 ui.onNode(card(f.conflict)).assert(hasText(count(3,8))).assert(hasClickAction())
@@ -138,7 +141,7 @@ class DuplicateEnrollmentLauncherDeviceTest {
                 assertEquals(listOf(MainActivity::class.java.name),instances.toList())
                 assertTrue("No protected/external intent is appropriate",monitors.all { it.hits==0 })
                 inst.sendStatus(2,android.os.Bundle().apply { putString("stream",
-                    "Launcher / two Refresh taps: both duplicate orders All 4, Ongoing 1, Completed 1. An inert conflict card stayed on My courses. Agreed destination survived count conflict. Unambiguous refresh restored 3/8 and Continue; Ongoing 3, Completed 1. Three invented reads; no lesson or sign-in.\n") })
+                    "Launcher / two Refresh taps: both duplicate orders All 4, Ongoing 1, Completed 1. An inert conflict card stayed on My courses. Agreed destination survived count conflict. Unambiguous refresh restored 3/8 and Continue; a mixed-action row did not add a fifth membership (Ongoing 3, Completed 1). Three invented reads; no lesson or sign-in.\n") })
             }
         } finally {
             inst.useDefaultInterceptingActivityFactory()

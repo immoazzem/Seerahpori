@@ -113,4 +113,24 @@ class DuplicateEnrollmentEvidenceTest {
             assertEquals(Site.ROOT+"/learn/duplicate-scoped/current",item.resume)
         }
     }
+    @Test fun mixedTypeActionsInTheSameVisibleSlotDoNotAdmitANewMembership() {
+        val control=f.card("Example retained","confirmed-other","existing","1","4")
+        for(knownFirst in listOf(true,false)) {
+            val items=courses(control+f.mixed(knownFirst))
+            assertEquals("Only the separate, unambiguous course belongs in All",listOf("Example retained"),items.map { it.name })
+            val lib=Library(LibraryState.Ready,items)
+            assertNull(EnrolledRanking.load(Site.ROOT+RankFixture.path,lib,{true}) {
+                fail("Mixed action types must not authorize the unrelated ranking read"); RankFixture.doc()
+            })
+        }
+    }
+    @Test fun canonicalAlternativesAgreeOnTheCourseNotTheLessonAndExistingTitleFallbackWorks() {
+        val card=f.card("Example same course","same-tier","one","2")
+        val extra="<a class='my-course__cta' href='/learn/same-tier/two'>Other class</a>"
+        val item=courses(card.replace("</article>",extra+"</article>")).single()
+        assertEquals(2 to 8,item.done to item.total); assertEquals("",item.resume)
+        val fallback=card.replace("href='/learn/same-tier/one'","href='/courses/example-preview'")
+            .replace("Example same course</h3>","<a href='/learn/same-tier/from-title'>Example same course</a></h3>")
+        assertEquals(Site.ROOT+"/learn/same-tier/from-title",courses(fallback).single().resume)
+    }
 }
