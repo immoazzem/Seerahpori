@@ -335,8 +335,22 @@ class PublicFullscreenScrubDeviceTest {
         trace("overview-before-one-switch","resolvedLauncher="+launcher+" firstUseTipObserved="+tipEver+" "+beforeState)
         systemInput("input keyevent KEYCODE_APP_SWITCH")
         var afterTip:String?=null
+        // Keep the original nine seconds for card discovery. On this fresh Pixel image, the
+        // identified Launcher education layer can outlast that entire interval. Let just that
+        // exact layer finish once without sending an input or accepting it as a task card.
+        val ordinaryMillis=9000L
+        val educationMillis=12000L
+        val searchStart=SystemClock.elapsedRealtime()
+        var observedEducation=0L
+        var educationSeen=false
+        val pixelEducationControls=setOf("content","launcher","drag_layer","text","arrow")
+        fun isPixelEducation(pkg:String?, controls:Set<String>, message:String?) =
+            launcher=="com.google.android.apps.nexuslauncher" && pkg==launcher &&
+                controls==pixelEducationControls && message=="Select text and images to copy, share, and more"
         try {
-            until("No labelled Seerahpori task in Android Overview",9000) {
+            until("No labelled Seerahpori task in Android Overview",ordinaryMillis+educationMillis) {
+                if(SystemClock.elapsedRealtime()-searchStart-observedEducation>=ordinaryMillis)
+                    fail("No labelled Seerahpori task within the original nine-second card-search budget")
                 if(android.os.Build.VERSION.SDK_INT>=33) inst.uiAutomation.clearCache()
                 val r=inst.uiAutomation.rootInActiveWindow ?: return@until false
                 val pkg=r.packageName?.toString()
@@ -345,6 +359,23 @@ class PublicFullscreenScrubDeviceTest {
                 val controls=ids(all)
                 val message=if(pkg==launcher) tip(all,controls) else null
                 if(message!=null && message!=afterTip) {afterTip=message;trace("launcher-tip-after-switch-no-extra-gesture","controls="+controls.take(30)+" text="+message)}
+                if(isPixelEducation(pkg,controls,message)) {
+                    assertFalse("First-use Pixel education reappeared; refusing another wait or action",educationSeen)
+                    educationSeen=true
+                    val appeared=SystemClock.elapsedRealtime()
+                    until("Identified Pixel education did not clear in twelve seconds; no card tapped",educationMillis) {
+                        if(android.os.Build.VERSION.SDK_INT>=33) inst.uiAutomation.clearCache()
+                        val current=inst.uiAutomation.rootInActiveWindow
+                        val currentPkg=current?.packageName?.toString()
+                        val currentNodes=if(current!=null && currentPkg==launcher) nodes(current) else emptyList()
+                        val currentControls=ids(currentNodes)
+                        !isPixelEducation(currentPkg,currentControls,tip(currentNodes,currentControls))
+                    }
+                    observedEducation=(SystemClock.elapsedRealtime()-appeared).coerceAtMost(educationMillis)
+                    trace("launcher-first-use-cleared-passively","observedMs="+observedEducation+
+                        " cardSearchBudgetMs="+ordinaryMillis+" no-extra-input=true")
+                    return@until false // re-read the foreground and the labelled card; never tap a stale node
+                }
                 val screen=Rect().also{r.getBoundsInScreen(it)}
                 fun box(n:AccessibilityNodeInfo)=Rect().also{n.getBoundsInScreen(it)}
                 val labelled=all.filter{it.isVisibleToUser && caption(it).contains(label,true)}
