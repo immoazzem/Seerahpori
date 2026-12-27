@@ -55,6 +55,6 @@ class CourseRefundEntryDeviceTest {
         report("Verified official refund link for "+witnessed+"/"+ordinary.size+" ordinary courses; Home to course to refund and back: "+y+" -> "+restored+" px, original catalog query retained. No checkout or account action.")
     }
     private fun deviceBack() {
-        androidx.test.espresso.Espresso.pressBack()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
     }
 }

@@ -68,7 +68,7 @@ class CourseRefundEntryScreenTest {
         for ((i,html) in (listOf(content.get())+cases).withIndex()) {
             if(i>0) {
                 val before=reads.get();content.set(html);ui.onNodeWithContentDescription("Refresh").performClick()
-                ui.waitUntil(15000){ reads.get()>before && ui.onAllNodesWithTag("public-course-detail").fetchSemanticsNodes().isNotEmpty() }
+                ui.waitUntil(15000){ ui.onAllNodesWithTag("public-course-detail").fetchSemanticsNodes().isNotEmpty() && reads.get()>before }
             }
             fee();ui.onNodeWithTag("course-refund-policy").assertDoesNotExist()
             ui.onNodeWithText("৳১০").assertExists()
