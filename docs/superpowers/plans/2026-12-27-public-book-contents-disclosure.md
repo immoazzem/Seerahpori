@@ -1,0 +1,7 @@
+# Native public table of contents
+
+**Boundary:** LIB-05 on the isolated bookstore QA lane. A guest should be able to read the publisher's short list, disclose its remaining chapter headings, collapse it and keep browsing related offers or return to the existing search. This is the public listing, not access to a book. Do not open a chapter, reader, claim or checkout; do not retain a book's text in test fixtures.
+
+1. Reproduce on the prior application with ordinary Home → Books → a listed title: the official long public table groups its remaining rows inside a native HTML details disclosure, whereas the app prints every matching span. Compare with a current short title lacking a disclosure. Independently assert with invented markup that hidden/unrelated text never becomes a preview row.
+2. Bind the initial list, summary, start offset and continuation only to the selected, visible contents section. Keep primary headings independent of an unknown or withdrawn continuation. Ignore unsafe controls; short tables require no toggle. Use native expandable, passive, lazy chapter rows. Keep search and ordinary navigation, source order and numbering; make changed source invalidate stale expansion.
+3. Qualify the actual public Home journey, synthetic change/withdrawal and legacy metadata, related-books and offer journeys. Run the whole Android/JVM suite, release lint and JS; report exact source and CI, separately from held classroom and signing gates.
