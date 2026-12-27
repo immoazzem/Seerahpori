@@ -41,7 +41,14 @@ class EnrollmentProgressLauncherDeviceTest {
         var cookieFree=false
         inst.runOnMainSync { cookieFree=CookieManager.getInstance().getCookie(Site.DASHBOARD).isNullOrBlank() }
         assertTrue("Use a disposable emulator without a site session",cookieFree)
-        val external=inst.addMonitor(IntentFilter(Intent.ACTION_VIEW),null,true)
+        val viewFilter=IntentFilter(Intent.ACTION_VIEW).apply {
+            addDataScheme("https"); addDataScheme("http")
+            addCategory(Intent.CATEGORY_DEFAULT); addCategory(Intent.CATEGORY_BROWSABLE)
+        }
+        assertTrue(viewFilter.match(context.contentResolver,
+            Intent(Intent.ACTION_VIEW,android.net.Uri.parse(Site.CATALOG)),false,"EnrollmentProgressMonitor")>=0)
+        val external=inst.addMonitor(viewFilter,null,true)
+        val chooser=inst.addMonitor(IntentFilter(Intent.ACTION_CHOOSER),null,true)
         inst.interceptActivityUsing(object:InterceptingActivityFactory {
             override fun shouldIntercept(cl:ClassLoader,name:String,intent:Intent):Boolean {
                 if(name.startsWith(context.packageName+".")) instances.add(name)
@@ -96,11 +103,13 @@ class EnrollmentProgressLauncherDeviceTest {
                 ui.onNode(card(f.absent)).assert(hasText(unknown))
                 assertEquals(listOf(Student.MINE),routes.toList())
                 assertEquals(listOf(MainActivity::class.java.name),instances.toList())
-                assertEquals(0,external.hits)
-                println("Normal Home / See all / Ongoing / Completed / All: 5 retained, 2 verified ongoing, 1 completed, 2 unknown. One invented enrollment read; no lesson, login or external intent.")
+                assertEquals(0,external.hits+chooser.hits)
+                inst.sendStatus(2,android.os.Bundle().apply { putString("stream",
+                    "Native Home → See all → Ongoing → Completed → All: 5 retained; 2 verified ongoing, 1 completed, 2 unknown. One invented enrollment read; no lesson, login, HTTP(S) handoff or chooser.\n") })
             }
         } finally {
             inst.useDefaultInterceptingActivityFactory()
+            inst.removeMonitor(chooser)
             inst.removeMonitor(external)
         }
     }

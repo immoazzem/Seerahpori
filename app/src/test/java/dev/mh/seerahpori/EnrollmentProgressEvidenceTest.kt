@@ -31,9 +31,14 @@ class EnrollmentProgressEvidenceTest {
     @Test fun previousHiddenOrDifferentMeasuresCannotSupplyCompletedLessonCounts() {
         val inputs=listOf(f.pair("2","4")+f.pair("4","4"),f.row("<span hidden>4/4 ক্লাস সম্পন্ন</span>"),
             f.row("4/4 ক্লাস সম্পন্ন","aria-hidden='true'"),"<div style='display: none'>"+f.pair("4","4")+"</div>",
-            f.row("4/4 quizzes completed"),f.row("2/4 ক্লাস সম্পন্ন 4/4 ক্লাস সম্পন্ন"),
+            f.row("4/4 quizzes completed"),f.row("<span>4</span><strong>/4 ক্লাস সম্পন্ন</strong>"),f.row("2/4 ক্লাস সম্পন্ন 4/4 ক্লাস সম্পন্ন"),
             f.pair("2","4","100"),f.pair("4","4","0"))
         inputs.forEachIndexed { i,body -> assertUnknown("Ambiguous evidence #"+i,body) }
+    }
+    @Test fun progressBelongsToThisCardAndToItsVisibleCurrentRow() {
+        assertUnknown("Related course", "<section class='my-course'>"+f.pair("8","8")+"</section>")
+        val usable = read("<div hidden>"+f.pair("8","8")+"</div>"+f.pair("1","4","25"))
+        assertEquals(1,usable.done); assertEquals(4,usable.total)
     }
     @Test fun zeroPartialAndCompleteAcceptBengaliAndWesternDigits() {
         val fixtures=listOf(Triple(f.pair("০","৫","০"),0,5),Triple(f.pair("২","৫০","৪"),2,50),

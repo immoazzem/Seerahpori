@@ -424,7 +424,7 @@ jobs:
               print(measurements[0], flush=True)
           PY
       - name: Show bounded test diagnostics
-        if: failure() && (github.ref_name == 'qa/native-free-guide-course-details' || github.ref_name == 'qa/native-pending-account-state' || github.ref_name == 'qa/native-enrollment-empty-evidence' || github.ref_name == 'qa/native-course-refund-reader' || github.ref_name == 'qa/native-preview-course-details' || github.ref_name == 'qa/native-book-contents-disclosure' || github.ref_name == 'qa/native-parent-guide-and-intro')
+        if: failure() && (github.ref_name == 'qa/native-course-progress-evidence' || github.ref_name == 'qa/native-free-guide-course-details' || github.ref_name == 'qa/native-pending-account-state' || github.ref_name == 'qa/native-enrollment-empty-evidence' || github.ref_name == 'qa/native-course-refund-reader' || github.ref_name == 'qa/native-preview-course-details' || github.ref_name == 'qa/native-book-contents-disclosure' || github.ref_name == 'qa/native-parent-guide-and-intro')
         shell: bash
         run: |
           python3 - <<'PY'
