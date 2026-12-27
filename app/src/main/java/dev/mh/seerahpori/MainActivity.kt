@@ -141,7 +141,14 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
     var detail by rememberSaveable { mutableIntStateOf(-1) }
     var guideDetails by rememberSaveable(detail) { mutableStateOf(false) }
     val guideState=key(detail) { rememberSaveableStateHolder() }
-    var edit by remember { mutableStateOf<Page?>(null) }
+    // Keep only which device bookmark is open. EditPage owns the bounded, uncommitted fields;
+    // the library is written only by its explicit Save or Delete action.
+    var editLink by rememberSaveable { mutableStateOf<String?>(null) }
+    val edit=editLink?.let { link ->
+        saved.firstOrNull { it.link==link } ?: Student.preview(link)?.let {
+            localizedTitle(link,Lang.current)?.let { title -> Page(link,title) }
+        }
+    }
     val homeScroll = rememberLazyListState()
     var screen by rememberSaveable { mutableStateOf("") }
     var publicCatalog by rememberSaveable { mutableStateOf(false) }
@@ -214,22 +221,22 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                     detail >= 0 -> guideState.SaveableStateProvider("lesson-list") {
                         CoursePage(detail,saved,library.status,back,{ url ->
                             if(url==courses[detail].url) guideDetails=true else open(url)
-                        }) { edit=it }
+                        }) { editLink=it.link }
                     }
                     tab == 0 -> Home(homeScroll, recent, library, sync, open, toggleLanguage) { detail = it }
                     tab == 1 -> key(accountGeneration) { BookShelf(library,open,sync) }
-                    tab == 2 -> SavedPage(saved, open, { edit = it }) { tab = 0 }
+                    tab == 2 -> SavedPage(saved, open, { editLink = it.link }) { tab = 0 }
                     else -> Settings(library.status, clearing, toggleLanguage, open, clear)
                 }
             }
             if (!publicLearning && publicService.isEmpty() && !publicHelp && !publicCourses && !publicCatalog && detail < 0 && screen.isEmpty()) BottomBar(tab) { tab = it }
         }
-        edit?.let { page ->
-            EditPage(page, saved.any { it.link == page.link }, { edit = null }) { updated, remove ->
+        edit?.let { page -> key(page.link) {
+            EditPage(page, saved.any { it.link == page.link }, { editLink = null }) { updated, remove ->
                 change(updated, remove)
-                edit = null
+                editLink = null
             }
-        }
+        } }
     }
 }
 
