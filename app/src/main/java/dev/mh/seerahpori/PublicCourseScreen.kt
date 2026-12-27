@@ -273,9 +273,10 @@ private fun PublicRelatedBundle(origin:PublicCourseDetail,target:String,loadCata
 
 @Composable
 internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->Unit,
-    openBook:(String)->Unit,openRelated:(String)->Unit,openCampaign:()->Unit,openCategory:(()->Unit)?=null,
-    reloadIntro:(String)->PublicCourseDetail={PublicCourseDetails.parse(it,PublicCourseDetails.fetch(it))}) {
-    val intro=info.introduction?.takeIf { !info.bundle && it.course==info.url }
+    openBook:((String)->Unit)?=null,openRelated:((String)->Unit)?=null,openCampaign:(()->Unit)?=null,openCategory:(()->Unit)?=null,
+    reloadIntro:(String)->PublicCourseDetail={PublicCourseDetails.parse(it,PublicCourseDetails.fetch(it))},
+    offerMedia:Boolean=true) {
+    val intro=info.introduction?.takeIf { offerMedia && !info.bundle && it.course==info.url }
     var showIntro by remember(info.url,intro) { mutableStateOf(false) }
     if(showIntro && intro!=null) CourseIntroductionPlayer(intro,reloadIntro,openPage) { showIntro=false }
     var overviewExpanded by rememberSaveable(info.url) { mutableStateOf(false) }
@@ -292,7 +293,7 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
                 if(intro!=null) Action(tr("কোর্সের পরিচিতি দেখুন","Watch course introduction"),
                     Modifier.fillMaxWidth().testTag("course-introduction")) { showIntro=true }
                 info.primaryFreePreview?.takeIf { target ->
-                    !info.bundle && Student.preview(target)?.url==info.url &&
+                    offerMedia && !info.bundle && Student.preview(target)?.url==info.url &&
                         info.modules.sumOf { mod -> mod.lessons.count { it.free && it.preview==target } }==1
                 }?.let { preview ->
                     Action(tr("ফ্রি ক্লাস দেখুন","Watch a free class"),
@@ -367,9 +368,10 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
                     if(expanded) module.lessons.forEach { lesson ->
                         Column(Modifier.fillMaxWidth().padding(vertical=5.dp)) {
                             Label(listOf(lesson.number,lesson.title).filter { it.isNotBlank() }.joinToString(" · "),14)
-                            if(lesson.preview!=null) TextButton(onClick={ lesson.preview.let(openPage) }) {
+                            if(offerMedia && lesson.preview!=null) TextButton(onClick={ lesson.preview.let(openPage) }) {
                                 Label(tr("ফ্রি ক্লাস দেখুন","Watch free lesson"),14,color=Pine)
-                            } else if(lesson.free) Label(tr("ফ্রি ক্লাস অফিসিয়াল পাতায় দেখুন","Free lesson on official page"),12,color=Muted)
+                            } else if(!offerMedia && lesson.free) Label(tr("ফ্রি ক্লাস","Free class"),12,color=Muted)
+                            else if(lesson.free) Label(tr("ফ্রি ক্লাস অফিসিয়াল পাতায় দেখুন","Free lesson on official page"),12,color=Muted)
                             else Label(tr("প্রকাশিত পাঠ্যক্রম","Outline only"),12,color=Muted)
                         }
                     }
@@ -391,11 +393,11 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
                 SummaryCard(entry.title) {
                     if(entry.meta.isNotBlank()) Label(entry.meta,13,color=Muted)
                     if(entry.price.isNotBlank()) Label(entry.price,14,color=Pine)
-                    if(entry.url==PublicCampaign.URL && info.url==PublicCampaign.BUNDLE) {
+                    if(openCampaign!=null && entry.url==PublicCampaign.URL && info.url==PublicCampaign.BUNDLE) {
                         TextButton(onClick=openCampaign,modifier=Modifier.testTag("view-campaign")) {
                             Label(tr("ক্যাম্পেইনের শর্ত দেখুন","View campaign terms"),14,color=Pine)
                         }
-                    } else if(info.bundle && info.url==PublicCampaign.BUNDLE && entry.url!=null &&
+                    } else if(openBook!=null && info.bundle && info.url==PublicCampaign.BUNDLE && entry.url!=null &&
                         PublicBookRoutes.detail(entry.url)==entry.url) {
                         TextButton(onClick={openBook(entry.url)},modifier=Modifier.testTag("included-item:"+entry.url)) {
                             Label(tr("বইয়ের তথ্য দেখুন","View book details"),14,color=Pine)
@@ -413,7 +415,7 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
             }
         }
         val related=PublicCourseRoutes.relatedBundle(info.url,info.relatedBundle)
-        if(!info.bundle && related!=null) item {
+        if(openRelated!=null && !info.bundle && related!=null) item {
             SummaryCard(tr("সম্পর্কিত বান্ডেল","Related bundle")) {
                 Action(tr("বান্ডেলের বিস্তারিত দেখুন","View bundle details"),Modifier.fillMaxWidth(),onClick={openRelated(related)})
             }

@@ -34,6 +34,12 @@ private fun publicResponse(url:String):org.jsoup.Connection.Response {
 private fun publicGet(url:String):Document=publicResponse(url).parse()
 
 object PublicCourseDetails {
+    /** Only a known public preview, on the bounded cookie-free discovery transport. */
+    internal fun previewPage(url:String):Document {
+        require(Student.preview(url)!=null)
+        return publicGet(url)
+    }
+
     fun fetch(url:String):Document {
         require(PublicCourseRoutes.detail(url)==url)
         return publicGet(url)

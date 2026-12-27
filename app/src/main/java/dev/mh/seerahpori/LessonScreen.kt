@@ -95,7 +95,7 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
                  tools:List<LessonTool> = emptyList(),openQuiz:Boolean=false,consume:()->Unit={},
                  refresh:(()->Unit)?=null,updating:Boolean=false,seek:((Int)->Unit)?=null,
                  nativeFullscreen:Boolean=false,setLessonVolume:((Int)->Unit)?=null,previewCourse:String?=null,
-                 openPreviewOutline:(()->Unit)?=null) {
+                 openPreviewOutline:(()->Unit)?=null,openPreviewDetails:(()->Unit)?=null) {
     val english=Lang.current
     val pos=book?.at(link) ?: -1
     val active=book?.all?.getOrNull(pos)
@@ -147,12 +147,23 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
             val content:@Composable ColumnScope.()->Unit = {
                 if(!searching) {
                     Column(Modifier.fillMaxWidth().background(Paper).padding(horizontal=17.dp,vertical=10.dp)) {
-                        if(active!=null) {
-                            Label(if(Student.preview(link)!=null) tr("ফ্রি ক্লাস "+active.number.bengaliDigits(),"Free lesson "+active.number.western())
-                                else tr("ক্লাস "+(pos+1).bangla()+" / "+book.all.size.bangla(),"Lesson "+(pos+1)+" of "+book.all.size),
-                                12,FontWeight.SemiBold,Pine)
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                if(active!=null) {
+                                    Label(if(Student.preview(link)!=null) tr("ফ্রি ক্লাস "+active.number.bengaliDigits(),"Free lesson "+active.number.western())
+                                        else tr("ক্লাস "+(pos+1).bangla()+" / "+book.all.size.bangla(),"Lesson "+(pos+1)+" of "+book.all.size),
+                                        12,FontWeight.SemiBold,Pine)
+                                }
+                                Label(name,18,FontWeight.Bold,modifier=Modifier.padding(top=2.dp),lines=2)
+                            }
+                            if(outlineSource!=null && openPreviewDetails!=null &&
+                                (panel==Panel.NativeIdle || panel==Panel.NativeReady || panel==Panel.Ready)) {
+                                TextButton(onClick=openPreviewDetails,modifier=Modifier.testTag("preview-course-details"),
+                                    contentPadding=PaddingValues(horizontal=5.dp,vertical=4.dp)) {
+                                    Label(tr("কোর্সের বিস্তারিত","Course details"),13,FontWeight.SemiBold,Pine)
+                                }
+                            }
                         }
-                        Label(name,18,FontWeight.Bold,modifier=Modifier.padding(top=2.dp),lines=2)
                         if(panel.showing && p.connected) {
                             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween,
                                 modifier=Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {

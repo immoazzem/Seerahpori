@@ -97,6 +97,7 @@ jobs:
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
             runCheck PublicPreviewCourseDeviceTest
+            runCheck PreviewCourseWithdrawalDeviceTest
             runCheck 'PublicPreviewOutlineDeviceTest#systemBackAndVisibleCloseReturnToTheOriginalPausedClassroom'
             runCheck PublicCourseReadingJourneyDeviceTest
             runCheck PublicPolicyNavigationDeviceTest
@@ -315,6 +316,16 @@ jobs:
           export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager "platforms;android-36" "build-tools;35.0.0"
           bash tools/prepare-host-robolectric.sh
+          if [[ "$GITHUB_REF_NAME" == "qa/native-preview-course-details" ]]; then
+            # Runtime SDK downloads happen in Robolectric's test JVM, not Gradle resolution.
+            cat >> "$RUNNER_TEMP/seerah-robolectric.init.gradle" <<'GRADLE'
+          allprojects {
+              tasks.withType(org.gradle.api.tasks.testing.Test).configureEach {
+                  systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2'
+              }
+          }
+          GRADLE
+          fi
           ./gradlew --init-script "$RUNNER_TEMP/seerah-robolectric.init.gradle" :app:testDebugUnitTest :app:lintRelease
           python3 - <<'PY'
           from pathlib import Path
@@ -330,6 +341,21 @@ jobs:
               measurements=[line for line in anchor.findtext("system-out","").splitlines() if line.startswith("Disclosure offset from heading:")]
               assert len(measurements)==1, "Expected one fixed public disclosure geometry measurement"
               print(measurements[0], flush=True)
+          PY
+      - name: Show bounded test diagnostics
+        if: failure() && github.ref_name == 'qa/native-preview-course-details'
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree.ElementTree import parse
+          for p in sorted(Path("app/build/test-results/testDebugUnitTest").glob("TEST-*.xml")):
+              for case in parse(p).getroot().findall("testcase"):
+                  f=case.find("failure")
+                  if f is None: continue
+                  text=(f.text or "").splitlines()
+                  print(case.get("name"),f.get("type"),(f.get("message") or "")[:260])
+                  print("\\n".join(line for line in text if "Caused by:" in line or "dev.mh.seerahpori." in line)[:850])
           PY
       - name: Show guest reader test assertion if the policy lane fails
         if: failure() && github.ref_name == 'qa/native-policy-reader-navigation'

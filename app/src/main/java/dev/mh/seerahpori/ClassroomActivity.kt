@@ -88,6 +88,14 @@ class ClassroomActivity : ComponentActivity() {
             .putExtra(PublicPreviewOutlineActivity.FROM,selected).putExtra(PublicPreviewOutlineActivity.COURSE,course))
     }
 
+    private fun showPreviewCourseDetails() {
+        val link=selected
+        val parent=Student.preview(link)?.url ?: return
+        if(isFinishing || previewCourse!=parent) return
+        command(MediaAction.Pause)
+        startActivity(Intent(this,PublicPreviewCourseActivity::class.java).putExtra(PublicPreviewCourseActivity.FROM,link))
+    }
+
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         val initial=savedInstanceState?.getString("lesson") ?: intent.getStringExtra(URL)
@@ -110,7 +118,7 @@ class ClassroomActivity : ComponentActivity() {
                     if(remove) store.remove(item.link) else store.save(item)
                     saved=store.all().find { it.link==selected }
                 },resources,::requestSignIn,lessonTools,
-                quizTarget==selected,{quizTarget=null},::refreshProgress,updating,::seek,nativeFullscreen || floatingVideo,::changeLessonVolume,previewCourse,::showPublicOutline)
+                quizTarget==selected,{quizTarget=null},::refreshProgress,updating,::seek,nativeFullscreen || floatingVideo,::changeLessonVolume,previewCourse,::showPublicOutline,::showPreviewCourseDetails)
         } } }
     }
     override fun onSaveInstanceState(outState:Bundle) {

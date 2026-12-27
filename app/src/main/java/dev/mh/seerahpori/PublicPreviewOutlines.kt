@@ -16,7 +16,7 @@ internal object PublicPreviewOutlines {
         plain.select("svg,script,style,template,noscript,form").remove()
         if(plain.text()!=detailsLabel) return null
         val raw=link.attr("href")
-        return parent.takeIf { raw==parent || raw==parent.removePrefix(Site.ROOT) }
+        return parent.takeIf { (raw==parent || raw==parent.removePrefix(Site.ROOT)) && link.absUrl("href")==parent }
     }
 
     fun checked(current:String,source:String,detail:PublicCourseDetail):PreviewCourseOutline? {

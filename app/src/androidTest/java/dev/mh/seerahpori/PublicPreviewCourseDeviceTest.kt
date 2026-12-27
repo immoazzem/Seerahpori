@@ -55,6 +55,7 @@ class PublicPreviewCourseDeviceTest {
         val title=doc.select(".course-head__title").single().text()
         val intro=doc.select("header.course-head > p.course-head__desc").first()!!.text()
         val teacher=doc.select(".instructor__name").first()!!.text()
+        val payment=doc.select("main > .course-layout > aside.course-aside > .price-card > .enroll > p.enroll__note").single().ownText()
         assertEquals(title,listed.title)
         assertEquals(1,doc.select("li.curriculum__lesson.is-free a.curriculum__watch[href]").count { it.absUrl("href")==preview })
         var classroom:ClassroomActivity?=null
@@ -70,18 +71,25 @@ class PublicPreviewCourseDeviceTest {
             val cls=requireNotNull(classroom)
             ui.waitUntil(55000) { main { findPlayer(cls.window.decorView)?.let { it.isPlaying() && it.getCurrentPosition()>3000 }==true } }
             val player=main { requireNotNull(findPlayer(cls.window.decorView)) }
+            val departing=main { player.getCurrentPosition() }
             note("confirmed actual guest player is advancing; checking separate course details control")
             ui.onNodeWithTag("preview-course-details").assertExists().assertIsDisplayed().performTouchInput { click() }
-            awaitTag("public-course-detail",50000)
+            ui.waitUntil(6500) { main { front()?.let { it!==cls && it.javaClass.simpleName=="PublicPreviewCourseActivity" && it.hasWindowFocus() }==true } }
             details=main { front() }
-            assertNotSame("Details must cover, not destroy, the guest classroom",cls,details)
+            val entered=main { assertFalse("Underlying SDK must already be paused",player.isPlaying());player.getCurrentPosition() }
+            assertTrue("Paused position must belong to the playing sample",entered>=departing-300 && entered>2500)
+            awaitTag("public-course-detail",50000)
+            ui.onNodeWithTag("course-introduction").assertDoesNotExist()
+            ui.onNodeWithTag("course-primary-free-preview").assertDoesNotExist()
             val page=ui.onNodeWithTag("public-course-detail")
             page.performScrollToNode(hasText(title))
             ui.onNode(hasText(title) and hasAnyAncestor(hasTestTag("public-course-detail"))).assertIsDisplayed()
             page.performScrollToNode(hasText(intro))
             page.performScrollToNode(hasText("Instructor · "+teacher))
             page.performScrollToNode(hasTestTag("course-payment-notice"))
+            ui.onNodeWithTag("course-payment-notice").assertIsDisplayed().assertTextEquals(payment)
             val before=main { assertFalse(player.isPlaying());player.getCurrentPosition() }
+            assertTrue("The underlying clock advanced while reading",abs(before-entered)<300)
             assertTrue("Details must own the next Back",main { front()===details && details!!.hasWindowFocus() })
             assertTrue(ins.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
             ui.waitUntil(10000) { main { details!!.isDestroyed && front()===cls && cls.hasWindowFocus() } }
@@ -91,7 +99,7 @@ class PublicPreviewCourseDeviceTest {
             assertTrue("Native course reading must not advance the lesson",abs(after-before)<600)
             ui.onNodeWithTag("play-pause").performClick()
             ui.waitUntil(12000) { main { player.isPlaying() && player.getCurrentPosition()>after+900 } }
-            note("published course/overview/instructor/payment notice matched; same decoder paused "+before+"→"+after+" ms; explicit Play advanced")
+            note("published course/overview/instructor/payment notice matched; same decoder at departure/entry/read/return "+departing+"/"+entered+"/"+before+"/"+after+" ms; explicit Play advanced")
         } finally {
             val owned=main {
                 listOfNotNull(details,classroom,front()?.takeUnless { it is MainActivity }).distinct()
