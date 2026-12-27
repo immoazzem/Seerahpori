@@ -65,11 +65,15 @@ internal object PolicyNavigation {
 
     /** Revalidate the complete path for every navigation, refresh or restored screen.
      * The cache lives for this single read only: even a cycle needs at most three anonymous GETs. */
-    fun read(path:List<PolicyVisit>,load:(String)->PublicPolicy):PolicyReading {
+    fun read(path:List<PolicyVisit>,load:(String)->PublicPolicy,expectedRoot:PolicyTab?=null):PolicyReading {
         if(path.isEmpty() || path.size>maxVisits || path.any { it.tab.url !in documents }) return PolicyReading(null)
         val checked=mutableMapOf<String,PublicPolicy>()
         fun get(url:String)=checked.getOrPut(url) { load(url) }.takeIf { it.url==url && !it.header.conflictingDocument }
         var current=get(path.first().tab.url) ?: return PolicyReading(null)
+        // A course-linked root needs the same identity proof as a linked tab. Settings may
+        // continue to read its explicitly chosen legacy document without a validated tab bar.
+        if(expectedRoot!=null && (expectedRoot.url!=current.url || expectedRoot.label!=current.title ||
+            current.header.tabs.singleOrNull {it.url==current.url}!=expectedRoot)) return PolicyReading(null)
         for(visit in path.drop(1)) {
             val link=visit.tab
             if(current.header.tabs.singleOrNull { it.url==link.url }!=link) return PolicyReading(null)

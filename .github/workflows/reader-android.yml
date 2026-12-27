@@ -97,6 +97,7 @@ jobs:
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
             runCheck CourseRefundEntryDeviceTest
+            runCheck CourseRefundWithdrawalDeviceTest
             runCheck PublicPolicyNavigationDeviceTest
             runCheck PublicPolicyWithdrawalDeviceTest
             runCheck PublicCoursePaymentNoticeDeviceTest

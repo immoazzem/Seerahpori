@@ -44,7 +44,8 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
     loadCampaign:()->CampaignInfo = PublicCampaign::fetch,
     loadBookList:(String)->List<PublicBook> = {PublicBooks.list(PublicBooks.fetch(it))},
     loadBookDetail:(String)->PublicBookDetail = {PublicBooks.detail(it,PublicBooks.fetch(it))},
-    fromGift:GiftCourseLink?=null,loadGifts:()->DiscoveryInfo={ PublicDiscovery.load(Site.GIFT) }) {
+    fromGift:GiftCourseLink?=null,loadGifts:()->DiscoveryInfo={ PublicDiscovery.load(Site.GIFT) },
+    loadPolicy:(String)->PublicPolicy={ PublicServices.policy(it,PublicServices.fetch(it)) }) {
     // The linked catalog is a new browsing context, not a replacement for the course
     // and search that led to it. Each depth keeps its own saveable list/detail state.
     var visits by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
@@ -58,7 +59,7 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
         CourseBrowserPane(entry,close={
             if(depth==0) close() else { panes.removeState(depth); visits=ArrayList(visits.dropLast(3)) }
         },openPage,load,loadDetail,loadCampaign,loadBookList,loadBookDetail,
-            fromGift=if(depth==0) fromGift else null,loadGifts=loadGifts,openCategory={ visit ->
+            fromGift=if(depth==0) fromGift else null,loadGifts=loadGifts,loadPolicy=loadPolicy,openCategory={ visit ->
             visits=ArrayList(visits).apply { add(visit.source);add(visit.category.url);add(visit.category.title) }
         })
     }
@@ -68,7 +69,7 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
 private fun CourseBrowserPane(entry:CourseCategoryVisit?,close:()->Unit,openPage:(String)->Unit,
     load:(String)->PublicCourseIndex,loadDetail:(String)->PublicCourseDetail,loadCampaign:()->CampaignInfo,
     loadBookList:(String)->List<PublicBook>,loadBookDetail:(String)->PublicBookDetail,
-    fromGift:GiftCourseLink?,loadGifts:()->DiscoveryInfo,openCategory:(CourseCategoryVisit)->Unit) {
+    fromGift:GiftCourseLink?,loadGifts:()->DiscoveryInfo,loadPolicy:(String)->PublicPolicy,openCategory:(CourseCategoryVisit)->Unit) {
     val initial=entry?.category?.url ?: Site.CATALOG
     var catalogUrl by rememberSaveable { mutableStateOf(initial) }
     var rootQuery by rememberSaveable { mutableStateOf("") }
@@ -87,8 +88,10 @@ private fun CourseBrowserPane(entry:CourseCategoryVisit?,close:()->Unit,openPage
     val displayedDetail=relatedBundle.ifEmpty { selected }
     var includedBook by rememberSaveable { mutableStateOf("") }
     var campaign by rememberSaveable { mutableStateOf(false) }
+    var refundLabel by rememberSaveable { mutableStateOf("") }
     val up:()->Unit={
         when {
+            refundLabel.isNotEmpty() -> refundLabel=""
             includedBook.isNotEmpty() -> includedBook=""
             campaign -> campaign=false
             relatedBundle.isNotEmpty() -> { detailStates.removeState(relatedBundle); relatedBundle="" }
@@ -98,7 +101,15 @@ private fun CourseBrowserPane(entry:CourseCategoryVisit?,close:()->Unit,openPage
             else -> close()
         }
     }
-    BackHandler(entry!=null || campaign || selected.isNotEmpty() || catalogUrl!=Site.CATALOG,onBack=up)
+    BackHandler(entry!=null || campaign || refundLabel.isNotEmpty() || selected.isNotEmpty() || catalogUrl!=Site.CATALOG,onBack=up)
+    if(refundLabel.isNotEmpty()) {
+        val source=selected;val label=refundLabel
+        PublicServicesPage(Site.REFUND,up,openPage,loadPolicy=loadPolicy,courseRefundSource={
+            if(fromGift!=null || relatedBundle.isNotEmpty() || includedBook.isNotEmpty() || campaign) null
+            else CourseRefundSource.current(source,label,load,loadDetail)
+        })
+        return
+    }
     if(displayedDetail==PublicCampaign.BUNDLE && includedBook.isNotEmpty() && PublicBookRoutes.detail(includedBook)==includedBook) {
         // The initiating bundle supplied this URL. The book catalog independently checks
         // live shelf membership before requesting any detail (including after restoration).
@@ -161,7 +172,10 @@ private fun CourseBrowserPane(entry:CourseCategoryVisit?,close:()->Unit,openPage
                                                 PublicBookRoutes.detail(url)==url && details.included.any { it.url==url }) {
                                                 includedBook=url
                                             }
-                                        },openRelated={ url ->
+                                        },openRefund=details.refundPolicy?.takeIf { link ->
+                                            fromGift==null && relatedBundle.isEmpty() && details.url==selected &&
+                                                !details.bundle && link.url==Site.REFUND
+                                        }?.let { link -> { refundLabel=link.label } },openRelated={ url ->
                                             if(!details.bundle && details.url==selected &&
                                                 PublicCourseRoutes.relatedBundle(details.url,details.relatedBundle)==url) {
                                                 relatedBundle=url
@@ -275,7 +289,7 @@ private fun PublicRelatedBundle(origin:PublicCourseDetail,target:String,loadCata
 internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->Unit,
     openBook:((String)->Unit)?=null,openRelated:((String)->Unit)?=null,openCampaign:(()->Unit)?=null,openCategory:(()->Unit)?=null,
     reloadIntro:(String)->PublicCourseDetail={PublicCourseDetails.parse(it,PublicCourseDetails.fetch(it))},
-    offerMedia:Boolean=true) {
+    offerMedia:Boolean=true,openRefund:(()->Unit)?=null) {
     val intro=info.introduction?.takeIf { offerMedia && !info.bundle && it.course==info.url }
     var showIntro by remember(info.url,intro) { mutableStateOf(false) }
     if(showIntro && intro!=null) CourseIntroductionPlayer(intro,reloadIntro,openPage) { showIntro=false }
@@ -334,6 +348,11 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
                 if(canonical && coursePage) info.paymentNotice?.let { copy ->
                     Label(tr("পেমেন্ট নিয়ে প্রকাশকের তথ্য","Payment information from the publisher"),13,FontWeight.Medium,Muted)
                     Label(copy,14,modifier=Modifier.testTag("course-payment-notice"))
+                }
+                if(canonical && coursePage && openRefund!=null && info.refundPolicy?.url==Site.REFUND) {
+                    TextButton(onClick=openRefund,modifier=Modifier.testTag("course-refund-policy")) {
+                        Label(tr("রিফান্ড নীতি পড়ুন","Read refund policy"),14,color=Pine)
+                    }
                 }
                 val coupon=canonical && info.hasPublishedCouponEntry && (bundlePage || coursePage)
                 if(coupon) {

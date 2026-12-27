@@ -23,10 +23,11 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun PublicServicesPage(route:String,close:()->Unit,openOfficial:(String)->Unit,
     loadPolicy:(String)->PublicPolicy={ PublicServices.policy(it,PublicServices.fetch(it)) },
-    loadPractice:(String)->PracticeInfo={ PublicServices.practice(PublicServices.fetch(it)) }) {
+    loadPractice:(String)->PracticeInfo={ PublicServices.practice(PublicServices.fetch(it)) },
+    courseRefundSource:(()->PolicyTab?)?=null) {
     if(!PublicServices.allowed(route)) return
     if(route!=Site.QUIZ) {
-        key(route) { LinkedPolicyReader(route,close,openOfficial,loadPolicy) }
+        key(route) { LinkedPolicyReader(route,close,openOfficial,loadPolicy,courseRefundSource) }
         return
     }
     var refresh by remember(route) { mutableIntStateOf(0) }
@@ -71,7 +72,8 @@ private fun policySaver(root:String)=listSaver<List<PolicyVisit>,Any>(
 )
 
 @Composable
-private fun LinkedPolicyReader(root:String,close:()->Unit,openOfficial:(String)->Unit,load:(String)->PublicPolicy) {
+private fun LinkedPolicyReader(root:String,close:()->Unit,openOfficial:(String)->Unit,load:(String)->PublicPolicy,
+    courseRefundSource:(()->PolicyTab?)?) {
     var visits by rememberSaveable(stateSaver=remember(root) { policySaver(root) }) {
         mutableStateOf(listOf(PolicyVisit(PolicyTab(root,""))))
     }
@@ -86,17 +88,24 @@ private fun LinkedPolicyReader(root:String,close:()->Unit,openOfficial:(String)-
         Column(Modifier.fillMaxSize().testTag("public-services")) {
             ServicesBar(tr("নীতি","Policies"),up) { refresh++ }
             // Settings explicitly selected the root. A linked official handoff appears only after validation.
-            if(!linked) OfficialPage { openOfficial(root) }
+            if(!linked && courseRefundSource==null) OfficialPage { openOfficial(root) }
             key(refresh) {
                 val path=visits
-                Online(url,{}, { PolicyNavigation.read(path,load) }) { result ->
+                Online(url,{}, {
+                    if(courseRefundSource==null) PolicyNavigation.read(path,load)
+                    else {
+                        val link=courseRefundSource()
+                        if(link==null || root!=Site.REFUND || link.url!=root) PolicyReading(null)
+                        else PolicyNavigation.read(path,load,link)
+                    }
+                }) { result ->
                     val policy=result.document
                     if(policy==null) {
                         Label(tr("নীতির লিংকটি এখন যাচাই করা যাচ্ছে না। ফিরে যান অথবা হালনাগাদ করুন।",
                             "This policy link could not be verified. Go back or refresh."),15,color=Muted,
                             modifier=Modifier.padding(18.dp).testTag("policy-link-unavailable"))
                     } else {
-                        if(linked) OfficialPage { openOfficial(policy.url) }
+                        if(linked && courseRefundSource==null) OfficialPage { openOfficial(policy.url) }
                         if(policy.header.tabs.size>1) {
                             Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=4.dp).selectableGroup(),
                                 verticalAlignment=Alignment.CenterVertically) {
