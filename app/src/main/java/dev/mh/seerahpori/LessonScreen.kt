@@ -113,10 +113,12 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
     // classroom has no verified account owner until the provider checks it again.
     val publicNote=Student.preview(link)!=null
     var publicEditor by rememberSaveable { mutableStateOf<String?>(null) }
+    var publicEditorWasNew by rememberSaveable { mutableStateOf(false) }
     var privateEditor by remember(link) { mutableStateOf(false) }
     var editorVisit by rememberSaveable { mutableIntStateOf(0) }
-    val editing=if(publicNote) publicEditor==link else privateEditor
-    if(publicEditor!=null && publicEditor!=link) SideEffect { publicEditor=null }
+    val matchesPublicEditor=publicEditor==link && publicEditorWasNew==(saved==null)
+    val editing=if(publicNote) matchesPublicEditor else privateEditor
+    if(publicEditor!=null && !matchesPublicEditor) SideEffect { publicEditor=null }
     fun closeEditor() { publicEditor=null; privateEditor=false }
     var filter by rememberSaveable(link) { mutableStateOf("") }
     var searching by rememberSaveable(link) { mutableStateOf(false) }
@@ -127,7 +129,10 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
     fun edit() {
         action(MediaAction.Pause)
         editorVisit++
-        if(publicNote) publicEditor=link else privateEditor=true
+        if(publicNote) {
+            publicEditorWasNew=saved==null
+            publicEditor=link
+        } else privateEditor=true
     }
     Box(Modifier.fillMaxSize().background(Backdrop)) {
         Column(Modifier.fillMaxSize().then(if(nativeFullscreen) Modifier else Modifier.safeDrawingPadding().imePadding())) {

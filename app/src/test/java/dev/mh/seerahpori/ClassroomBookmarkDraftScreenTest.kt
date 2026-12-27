@@ -28,6 +28,7 @@ class ClassroomBookmarkDraftScreenTest {
     // here does not recompose the old tree before the harness has saved it.
     private var route:String=firstPreview
     private var epoch=0
+    private var shownBookmark:Page?=null
     private val writes=mutableListOf<Page>()
     private val actions=mutableListOf<MediaAction>()
     private fun title()=ui.onNode(hasSetTextAction() and !hasTestTag("notes"))
@@ -37,7 +38,7 @@ class ClassroomBookmarkDraftScreenTest {
         val restore=StateRestorationTester(ui)
         restore.setContent { StudyTheme(true) { key(epoch) {
             LessonScreen(link=route,book=Student.preview(route)?.let { Student.free(it,true) },listError=false,
-                media=null,panel=Panel.NativeIdle,p=Playback(),resumeAt=0,saved=null,
+                media=null,panel=Panel.NativeIdle,p=Playback(),resumeAt=0,saved=shownBookmark,
                 close={error("No close")},select={error("No navigation")},retry={error("No network")},
                 action={actions.add(it)},save={item,remove->check(!remove);writes.add(item)})
         } } }
@@ -79,6 +80,24 @@ class ClassroomBookmarkDraftScreenTest {
         open()
         title().assertTextEquals("Lesson")
         assertEquals("",note().fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        assertTrue(writes.isEmpty())
+    }
+
+    @Test fun removedExistingPublicBookmarkDoesNotBecomeANewClassroomDraft() {
+        shownBookmark=Page(firstPreview,"Old saved public title","Old committed words")
+        val restore=begin()
+        shownBookmark=null
+        restore.emulateSavedInstanceStateRestore()
+        assertEquals("Classroom restored a removed saved public bookmark as a new draft",0,
+            ui.onAllNodesWithTag("notes").fetchSemanticsNodes().size)
+        assertTrue(writes.isEmpty())
+        val replacement=Page(firstPreview,"Independent replacement","Replacement words")
+        shownBookmark=replacement
+        restore.emulateSavedInstanceStateRestore()
+        note().assertDoesNotExist()
+        open()
+        title().assertTextEquals(replacement.title)
+        note().assertTextEquals(replacement.note)
         assertTrue(writes.isEmpty())
     }
 }
