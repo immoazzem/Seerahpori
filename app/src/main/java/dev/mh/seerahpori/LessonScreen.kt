@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
@@ -108,14 +109,26 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
         if(openQuiz && LessonTool.Quiz in tools) { consume();openTool(LessonTool.Quiz) }
     }
     val outlineSource=previewCourse?.takeIf { Student.preview(link)?.url==it }
-    var editing by remember(link) { mutableStateOf(false) }
+    // A bundled public preview has a stable identity after recreation. A private
+    // classroom has no verified account owner until the provider checks it again.
+    val publicNote=Student.preview(link)!=null
+    var publicEditor by rememberSaveable { mutableStateOf<String?>(null) }
+    var privateEditor by remember(link) { mutableStateOf(false) }
+    var editorVisit by rememberSaveable { mutableIntStateOf(0) }
+    val editing=if(publicNote) publicEditor==link else privateEditor
+    if(publicEditor!=null && publicEditor!=link) SideEffect { publicEditor=null }
+    fun closeEditor() { publicEditor=null; privateEditor=false }
     var filter by rememberSaveable(link) { mutableStateOf("") }
     var searching by rememberSaveable(link) { mutableStateOf(false) }
     val focus=LocalFocusManager.current
     val wide=LocalConfiguration.current.screenWidthDp>LocalConfiguration.current.screenHeightDp
     val showPlayer=!searching
     BackHandler(searching && !editing) { searching=false;filter="";focus.clearFocus() }
-    fun edit() { action(MediaAction.Pause);editing=true }
+    fun edit() {
+        action(MediaAction.Pause)
+        editorVisit++
+        if(publicNote) publicEditor=link else privateEditor=true
+    }
     Box(Modifier.fillMaxSize().background(Backdrop)) {
         Column(Modifier.fillMaxSize().then(if(nativeFullscreen) Modifier else Modifier.safeDrawingPadding().imePadding())) {
             if(!nativeFullscreen) Row(Modifier.fillMaxWidth().background(Paper).padding(horizontal=4.dp),
@@ -281,8 +294,15 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
             }
         }
         activeTool?.let { tool -> key(link,tool) { LessonToolDialog(link,name,tool,signIn) {activeTool=null} } }
-        if(editing) EditPage(saved ?: Page(link,name),saved!=null,{editing=false}) { item,remove ->
-            save(item,remove);editing=false
+        if(editing) key(link,editorVisit) {
+            // Do not leave an uncommitted private draft in the saved-instance bundle
+            // where opening Notes after an unverified account transition could consume it.
+            val registry=if(publicNote) LocalSaveableStateRegistry.current else null
+            CompositionLocalProvider(LocalSaveableStateRegistry provides registry) {
+                EditPage(saved ?: Page(link,name),saved!=null,::closeEditor) { item,remove ->
+                    save(item,remove);closeEditor()
+                }
+            }
         }
     }
 }

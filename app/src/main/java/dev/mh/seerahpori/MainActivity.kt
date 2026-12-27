@@ -64,6 +64,8 @@ class MainActivity internal constructor(private val readEnrollmentPage:(String)-
         enableEdgeToEdge()
         store = StudyStore(this)
         english = store.english
+        // Resolve a restored existing editor against the current on-device shelf on its first frame.
+        saved = store.all()
         setContent {
             StudyTheme(english) {
                 Shell(saved, recent, clearing, account.library, ::loadCourses, ::open, {
@@ -144,11 +146,21 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
     // Keep only which device bookmark is open. EditPage owns the bounded, uncommitted fields;
     // the library is written only by its explicit Save or Delete action.
     var editLink by rememberSaveable { mutableStateOf<String?>(null) }
-    val edit=editLink?.let { link ->
-        saved.firstOrNull { it.link==link } ?: Student.preview(link)?.let {
-            localizedTitle(link,Lang.current)?.let { title -> Page(link,title) }
-        }
+    var newPublicBookmark by rememberSaveable { mutableStateOf(false) }
+    var editorVisit by rememberSaveable { mutableIntStateOf(0) }
+    val openEditor:(Page)->Unit={ page ->
+        newPublicBookmark=saved.none { it.link==page.link }
+        editorVisit++
+        editLink=page.link
     }
+    val edit=editLink?.let { link ->
+        val existing=saved.firstOrNull { it.link==link }
+        if(!newPublicBookmark) existing
+        else if(existing==null && Student.preview(link)!=null) localizedTitle(link,Lang.current)?.let { Page(link,it) }
+        else null
+    }
+    // A removed bookmark is not a new draft. A replacement at the same URL must start a fresh visit.
+    if(editLink!=null && edit==null) SideEffect { editLink=null }
     val homeScroll = rememberLazyListState()
     var screen by rememberSaveable { mutableStateOf("") }
     var publicCatalog by rememberSaveable { mutableStateOf(false) }
@@ -221,17 +233,17 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                     detail >= 0 -> guideState.SaveableStateProvider("lesson-list") {
                         CoursePage(detail,saved,library.status,back,{ url ->
                             if(url==courses[detail].url) guideDetails=true else open(url)
-                        }) { editLink=it.link }
+                        },openEditor)
                     }
                     tab == 0 -> Home(homeScroll, recent, library, sync, open, toggleLanguage) { detail = it }
                     tab == 1 -> key(accountGeneration) { BookShelf(library,open,sync) }
-                    tab == 2 -> SavedPage(saved, open, { editLink = it.link }) { tab = 0 }
+                    tab == 2 -> SavedPage(saved, open, openEditor) { tab = 0 }
                     else -> Settings(library.status, clearing, toggleLanguage, open, clear)
                 }
             }
             if (!publicLearning && publicService.isEmpty() && !publicHelp && !publicCourses && !publicCatalog && detail < 0 && screen.isEmpty()) BottomBar(tab) { tab = it }
         }
-        edit?.let { page -> key(page.link) {
+        edit?.let { page -> key(page.link,editorVisit) {
             EditPage(page, saved.any { it.link == page.link }, { editLink = null }) { updated, remove ->
                 change(updated, remove)
                 editLink = null
