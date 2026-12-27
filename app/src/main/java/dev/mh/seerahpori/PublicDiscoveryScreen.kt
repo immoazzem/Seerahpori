@@ -24,6 +24,15 @@ internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)-
     var chosenTitle by rememberSaveable(route) { mutableStateOf("") }
     var chosenUnit by rememberSaveable(route) { mutableLongStateOf(0L) }
     var gift by rememberSaveable(route) { mutableStateOf(arrayListOf<String>()) }
+    var guide by rememberSaveable(route) { mutableStateOf(arrayListOf<String>()) }
+    if(route==Site.SCHOLARSHIP_APPLY && guide.size==3) {
+        val back:()->Unit={ guide=arrayListOf() }
+        BackHandler(onBack=back)
+        ScholarshipApplicationGuidePage(ScholarshipGuideChoice(guide[0],guide[1],guide[2]),back) {
+            ScholarshipApplications.load(it,{ load(Site.SCHOLARSHIP_APPLY) })
+        }
+        return
+    }
     if(route==Site.GIFT && gift.size==4) {
         val up:()->Unit={ gift=arrayListOf() }
         BackHandler(onBack=up)
@@ -79,6 +88,12 @@ internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)-
                                 Action(tr("উপহারের কার্ড সাজান","Preview gift card"),
                                     Modifier.fillMaxWidth().testTag("gift-preview-open-"+chosen.slug)) {
                                     gift=arrayListOf(chosen.slug,chosen.title,chosen.price,chosen.previous)
+                                }
+                            }
+                            card.application?.takeIf { route==Site.SCHOLARSHIP_APPLY }?.let { chosen ->
+                                Action(tr("আবেদনের আগে যা জানবেন","Before you apply"),
+                                    Modifier.fillMaxWidth().testTag("sch-apply-open-"+chosen.url.substringAfterLast('/'))) {
+                                    guide=arrayListOf(chosen.url,chosen.title,chosen.seats)
                                 }
                             }
                             card.planner?.takeIf { route==Site.SCHOLARSHIP }?.let { offer ->

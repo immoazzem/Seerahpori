@@ -37,7 +37,13 @@ class ScholarshipReceiveGuideDeviceTest {
             val (slug,title)=row
             ui.onNodeWithTag("public-discovery-list").performScrollToNode(hasText(title))
             go("public-discovery-list","sch-apply-open-"+slug)
-            await("sch-apply-body")
+            ui.waitUntil(35000) { ui.onAllNodesWithTag("sch-apply-body").fetchSemanticsNodes().isNotEmpty() || ui.onAllNodesWithText("Couldn’t load this page").fetchSemanticsNodes().isNotEmpty() }
+            if(ui.onAllNodesWithTag("sch-apply-body").fetchSemanticsNodes().isEmpty()) {
+                // Diagnostic only: never turn a failed real UI attempt into a pass.
+                val choice=PublicDiscovery.load(Site.SCHOLARSHIP_APPLY).cards.mapNotNull { it.application }.single { it.url.endsWith("/"+slug) }
+                ScholarshipApplications.load(choice)
+                fail("Native guide failed although a separate anonymous diagnostic read succeeded")
+            }
             see("sch-apply-course",title)
             listOf("ব্যক্তিগত তথ্য","শিক্ষাগত তথ্য","সীরাহ ও সীরাহ পড়ি","সম্মতি").forEachIndexed { n,s -> see("sch-apply-step-"+n,s) }
             listOf("পূর্ণ নাম","মোবাইল নম্বর","ইমেইল","হোয়াটসঅ্যাপ নম্বর","জেলা").forEachIndexed { n,s -> see("sch-apply-field-"+n,s) }
