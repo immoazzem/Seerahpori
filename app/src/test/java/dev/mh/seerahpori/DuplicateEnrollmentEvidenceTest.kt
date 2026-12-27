@@ -1,0 +1,74 @@
+package dev.mh.seerahpori
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class DuplicateEnrollmentEvidenceTest {
+    private val f=DuplicateEnrollmentFixture
+    private fun courses(body:String, fallback:Boolean=false):List<Enrollment> {
+        val routes=mutableListOf<String>()
+        val library=Student.library { route ->
+            routes.add(route)
+            EnrollmentHomeFixture.doc(if(fallback && route==Student.MINE) "<main>Loading</main>" else body,route)
+        }
+        assertEquals(if(fallback) listOf(Student.MINE,Site.DASHBOARD) else listOf(Student.MINE),routes)
+        assertEquals(LibraryState.Ready,library.status)
+        return library.courses
+    }
+    @Test fun bothSourceOrdersKeepOneMembershipWithoutElectingAProgressRecord() {
+        for(phase in 0..1) for(fallback in listOf(false,true)) {
+            val items=courses(f.html(phase),fallback)
+            assertEquals(listOf(f.conflict,f.identical,f.shared,f.marker(phase)),items.map { it.name })
+            assertFalse("Conflicting counts appeared as "+items[0].done+"/"+items[0].total,items[0].hasKnownProgress)
+            assertFalse("Shared destination does not settle two counts",items[2].hasKnownProgress)
+            assertEquals(4 to 4,items[1].done to items[1].total)
+            assertEquals(1 to 4,items[3].done to items[3].total)
+        }
+    }
+    @Test fun continueRequiresAnAgreedDestinationIndependentOfCountAgreement() {
+        for(phase in 0..1) {
+            val items=courses(f.html(phase))
+            assertTrue("Conflicting Continue chose "+items[0].resume,items[0].resume.isEmpty())
+            assertTrue("Matching counts do not choose a lesson",items[3].resume.isEmpty())
+            assertEquals(Site.ROOT+"/learn/duplicate-shared/common",items[2].resume)
+            assertEquals(Site.ROOT+"/learn/duplicate-identical/same",items[1].resume)
+        }
+        val restored=courses(f.html(2)).first()
+        assertEquals(3 to 8,restored.done to restored.total)
+        assertEquals(Site.ROOT+"/learn/duplicate-mixed/lesson-c",restored.resume)
+    }
+    @Test fun incompleteVisibleCopyDoesNotCorroborateKnownProgressOrReplaceItOnReordering() {
+        val known=f.card("Example partial","duplicate-partial","next","3")
+        val partial=f.card("Example partial","duplicate-partial","next",null)
+        for(html in listOf(known+partial,partial+known)) {
+            val item=courses(html).single()
+            assertFalse("An unknown copy is not confirmation",item.hasKnownProgress)
+            assertEquals(Site.ROOT+"/learn/duplicate-partial/next",item.resume)
+        }
+    }
+    @Test fun aHiddenTemplateCopyIsNotAnEnrollmentOrAnEqualVote() {
+        val visible=f.card("Example visible","duplicate-hidden","current","3")
+        val hidden=f.card("Old hidden name","duplicate-hidden","withdrawn","8",attributes="aria-hidden='true'")
+        val ghost=f.card("Hidden-only course","duplicate-ghost","old","4",attributes="hidden")
+        for(html in listOf(hidden+visible+ghost,visible+ghost+hidden)) {
+            val item=courses(html).single()
+            assertEquals("Example visible",item.name)
+            assertEquals(3 to 8,item.done to item.total)
+            assertEquals(Site.ROOT+"/learn/duplicate-hidden/current",item.resume)
+        }
+    }
+    @Test fun discrepantSupportingTextIsNotReusedAsAConfirmedNextLessonOrStudyDate() {
+        fun details(name:String,step:String,date:String)=f.card(name,"duplicate-labels","next","3")
+            .replace("<a class=", "<p class='my-course__next'>Next: "+step+"</p>"+
+                "<p class='my-course__meta'>Last: "+date+"</p><a class=")
+        val a=details("Example former title","Old topic","Earlier day")
+        val b=details("Example new title","Different topic","Later day")
+        for(body in listOf(a+b,b+a)) {
+            val item=courses(body).single()
+            assertEquals("duplicate-labels",item.name)
+            assertEquals("",item.next); assertEquals("",item.lastStudy)
+            assertEquals(3 to 8,item.done to item.total)
+            assertEquals(Site.ROOT+"/learn/duplicate-labels/next",item.resume)
+        }
+    }
+}
