@@ -47,4 +47,4 @@ jobs:
           assert totals['tests']==332 and all(totals[k]==0 for k in ('failures','errors','skipped'))
           PY
           test "$rc" = 0
-          run: node --test tools/media-panel.test.cjs tools/lesson-tools.test.cjs
+          node --test tools/media-panel.test.cjs tools/lesson-tools.test.cjs
