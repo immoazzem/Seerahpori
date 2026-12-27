@@ -98,7 +98,8 @@ internal fun ComposeContentTestRule.checkPolicyWithdrawal() {
     runOnIdle { assertEquals(beforeRefund,reads.count { it=="refund" }) }
     val rootReads=reads.count { it=="privacy" }
     onNodeWithContentDescription("Back").performClick()
-    waitUntil(18000) { reads.count { it=="privacy" }>rootReads && seen("policy-link-unavailable") }
+    // First synchronize the UI after Back, even when the new read has not started yet.
+    waitUntil(18000) { seen("policy-link-unavailable") && reads.count { it=="privacy" }>rootReads }
     onNodeWithContentDescription("Back").performClick();await("public-policy");listed("privacy")
     tab("terms").assertDoesNotExist()
     tab("refund").assertHasClickAction()

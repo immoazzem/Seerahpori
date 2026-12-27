@@ -50,7 +50,9 @@ internal fun ComposeContentTestRule.checkPublicPracticeJourney() {
     // not an index remembered from the previous document.
     onNodeWithContentDescription("Refresh").performClick()
     try {
-        waitUntil(15000) { reads.size==2 && onAllNodesWithTag("public-practice-preview").fetchSemanticsNodes().isNotEmpty() }
+        // Take the UI snapshot on every poll. In a paused JVM looper, checking the
+        // I/O counter first can short-circuit the Compose synchronization that schedules the read.
+        waitUntil(15000) { onAllNodesWithTag("public-practice-preview").fetchSemanticsNodes().isNotEmpty() && reads.size==2 }
     } catch (failure:ComposeTimeoutException) {
         throw AssertionError("Practice refreshed presentation: reads="+reads.size+
             ", service="+onAllNodesWithTag("public-services").fetchSemanticsNodes().size+
