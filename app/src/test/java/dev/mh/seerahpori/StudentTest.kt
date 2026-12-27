@@ -66,7 +66,8 @@ class StudentTest {
     @Test fun previewIsNeverPresentedAsPurchased() {
         assertEquals(5,Student.free(courses.first(),true).all.size)
         assertNull(Student.preview(fakeFirst))
-        assertEquals(0,Student.enrollments(Jsoup.parse("<main><div class='my-courses__head'></div></main>")).size)
+        // A generic heading cannot establish that an account has no courses.
+        assertTrue(runCatching { Student.enrollments(Jsoup.parse("<main><div class='my-courses__head'></div></main>")) }.isFailure)
     }
     @Test(expected=SignInNeeded::class) fun signInIsNotAnEmptyLibrary() {
         Student.enrollments(Jsoup.parse("<h2 id='login-page-title'>Login</h2>"))

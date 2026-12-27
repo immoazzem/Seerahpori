@@ -27,7 +27,10 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-class MainActivity : ComponentActivity() {
+class MainActivity internal constructor(private val readEnrollmentPage:(String)->org.jsoup.nodes.Document) : ComponentActivity() {
+    // Android's launcher uses the standard no-argument constructor and the existing account transport.
+    constructor():this(Student::fetch)
+
     private lateinit var store: StudyStore
     private var english by mutableStateOf(false)
     private var saved by mutableStateOf<List<Page>>(emptyList())
@@ -43,7 +46,7 @@ class MainActivity : ComponentActivity() {
         val generation=account.generation
         val ticket=store.historyTicket()
         job=lifecycleScope.launch {
-            val data=withContext(Dispatchers.IO) { Student.library() }
+            val data=withContext(Dispatchers.IO) { Student.library(readEnrollmentPage) }
             if(isActive && generation==account.generation) {
                 if(data.status==LibraryState.SignedOut) {
                     store.resetPrivateHistory(ticket)

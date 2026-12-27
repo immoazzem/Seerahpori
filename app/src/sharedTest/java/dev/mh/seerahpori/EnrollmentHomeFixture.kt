@@ -16,12 +16,5 @@ internal object EnrollmentHomeFixture {
         "<article class='my-course'><h3 class='my-course__title'>"+name+"</h3>"+
         "<a class='my-course__cta' href='/learn/"+slug+"/sample'>Continue</a></article>"
 
-    // Auth/transport substitute for the pre-fix control, using the production enrollment parser
-    // and the production primary->fallback/Ready/Unavailable mapping. No service is contacted.
-    fun read(page:(String)->Document):Library = try {
-        val items=try { Student.enrollments(page(Student.MINE)) } catch(e:SignInNeeded) { throw e }
-            catch(_:Exception) { Student.enrollments(page(Site.DASHBOARD)) }
-        Library(LibraryState.Ready,items)
-    } catch(e:SignInNeeded) { Library(LibraryState.SignedOut) }
-      catch(_:Exception) { Library(LibraryState.Unavailable) }
+    fun read(page:(String)->Document):Library=Student.library(page)
 }

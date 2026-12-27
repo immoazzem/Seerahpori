@@ -50,7 +50,9 @@ object Student {
     fun isMedia(link:String) = lesson(link)==link || preview(link)!=null
     private fun Element.label(selector:String)=selectFirst(selector)?.text()?.trim()?.take(180).orEmpty()
     private val count=Regex("""(\d+)\s*/\s*(\d+)""")
-    fun enrollments(doc:Document):List<Enrollment> {
+    fun enrollments(doc:Document):List<Enrollment> = enrollments(doc,allowEmpty=true)
+
+    private fun enrollments(doc:Document,allowEmpty:Boolean):List<Enrollment> {
         if(doc.selectFirst("#login-page-title-contact,#login-page-title")!=null) throw SignInNeeded()
         val cards=doc.select("article.my-course")
         val enrolled=cards.mapNotNull { item ->
@@ -62,7 +64,9 @@ object Student {
             val done=(nums?.get(1)?.toIntOrNull() ?: 0).coerceIn(0,total)
             Enrollment(name,link,item.label(".my-course__next").substringAfter(':').trim(),done,total,item.label(".my-course__meta").substringAfter(':').trim())
         }.distinctBy { slug(it.resume) }
-        check(enrolled.isNotEmpty() || (cards.isEmpty() && doc.selectFirst(".my-courses__head,.my-courses__empty,.dash__courses")!=null))
+        check(enrolled.isNotEmpty() || (allowEmpty && cards.isEmpty() && EnrollmentEmptyEvidence.confirmed(doc))) {
+            "Course list not confirmed"
+        }
         return enrolled
     }
     fun outline(doc:Document,selected:String):Syllabus {
@@ -109,9 +113,9 @@ object Student {
             return doc
         } finally { connection.disconnect() }
     }
-    fun library():Library = try {
-        val items=try { enrollments(fetch(MINE)) } catch(e:SignInNeeded) { throw e }
-            catch(_:Exception) { enrollments(fetch(Site.DASHBOARD)) }
+    fun library(read:(String)->Document=::fetch):Library = try {
+        val items=try { enrollments(read(MINE)) } catch(e:SignInNeeded) { throw e }
+            catch(_:Exception) { enrollments(read(Site.DASHBOARD),allowEmpty=false) }
         Library(LibraryState.Ready,items)
     } catch(e:SignInNeeded) { Library(LibraryState.SignedOut) }
       catch(_:Exception) { Library(LibraryState.Unavailable) }
