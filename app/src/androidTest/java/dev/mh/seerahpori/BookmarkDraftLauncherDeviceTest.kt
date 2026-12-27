@@ -1,6 +1,7 @@
 package dev.mh.seerahpori
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
@@ -33,6 +34,14 @@ class BookmarkDraftLauncherDeviceTest {
     private fun report(message:String)=inst.sendStatus(2,Bundle().apply {putString("stream",message+"\n")})
     private fun title()=ui.onNode(hasSetTextAction() and !hasTestTag("notes"))
     private fun note()=ui.onNodeWithTag("notes")
+    private fun flushCleanSeed() {
+        assertEquals("Cleanup may only flush the disposable original",listOf(original),store.all())
+        // runCheck starts a separate instrumentation process for each method. A synchronous
+        // marker, as in UpgradeDeviceTest, drains earlier SharedPreferences.apply() writes.
+        val prefs=inst.targetContext.getSharedPreferences("shelf",Context.MODE_PRIVATE)
+        assertTrue(prefs.edit().putLong("bookmarkDraftFixtureFlush",System.nanoTime()).commit())
+    }
+
 
     private fun withLauncher(body:(ActivityScenario<MainActivity>)->Unit) {
         val ctx=inst.targetContext
@@ -119,6 +128,7 @@ class BookmarkDraftLauncherDeviceTest {
         } finally {
             // Remove only our invented record, never anything else.
             if(item in store.all()) store.remove(item.link)
+            if(store.all()==listOf(original)) flushCleanSeed()
         }
     }
 
@@ -185,6 +195,7 @@ class BookmarkDraftLauncherDeviceTest {
             }
         } finally {
             if(store.all().any { it==savedPublic || it==readded }) store.remove(link)
+            if(store.all()==listOf(original)) flushCleanSeed()
         }
     }
 }

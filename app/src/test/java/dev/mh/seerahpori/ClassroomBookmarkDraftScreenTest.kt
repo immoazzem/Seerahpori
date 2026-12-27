@@ -21,12 +21,12 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ClassroomBookmarkDraftScreenTest {
     @get:Rule val ui=createAndroidComposeRule<ComponentActivity>()
-    private val course=courses.first()
-    private val first=course.preview(course.samples[0])
-    private val second=course.preview(course.samples[1])
+    private val sampleCourse:Course=dev.mh.seerahpori.courses[0]
+    private val firstPreview:String=sampleCourse.preview(sampleCourse.samples[0])
+    private val secondPreview:String=sampleCourse.preview(sampleCourse.samples[1])
     // The hosting Activity supplies a fresh route at recreation; changing this ordinary field
     // here does not recompose the old tree before the harness has saved it.
-    private var route=first
+    private var route:String=firstPreview
     private var epoch=0
     private val writes=mutableListOf<Page>()
     private val actions=mutableListOf<MediaAction>()
@@ -56,16 +56,16 @@ class ClassroomBookmarkDraftScreenTest {
         note().assertTextEquals("First line\nদ্বিতীয় লাইন")
         assertTrue(writes.isEmpty())
         ui.onNode(hasText("Save") and hasClickAction()).performClick()
-        assertEquals(listOf(Page(first,"Local classroom draft","First line\nদ্বিতীয় লাইন")),writes)
+        assertEquals(listOf(Page(firstPreview,"Local classroom draft","First line\nদ্বিতীয় লাইন")),writes)
         assertEquals(listOf(MediaAction.Pause),actions)
     }
     @Test fun changedPublicLessonDoesNotAdoptTheFirstLessonsDraftOnReopen() {
         val restore=begin()
-        route=second
+        route=secondPreview
         restore.emulateSavedInstanceStateRestore()
         note().assertDoesNotExist()
         open()
-        title().assertTextEquals(course.samples[1].en)
+        title().assertTextEquals(sampleCourse.samples[1].en)
         assertEquals("",note().fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
         assertTrue(writes.isEmpty())
     }
