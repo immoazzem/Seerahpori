@@ -66,8 +66,10 @@ class PublicBooksTest {
         </section><aside class="book-layout__side"><div class="price-card book-price-card"><p class="price-card__label">ই-বুক · মূল্য</p>
         <span class="price-card__final">৳১২০</span><del class="price-card__original">৳২০০</del><a href="/checkout">Buy</a></div>
         <div class="book-price-card"><p class="price-card__label">Printed</p><span class="price-card__final">৳৩০০</span></div>
-        </aside><section class="book-section"><span class="book-toc__name">Sample heading A</span>
-        <span class="book-toc__name">Sample heading B</span></section></div>
+        </aside><div class="book-layout__body"><section class="book-section" aria-labelledby="contents-heading">
+        <h2 class=book-section__title id=contents-heading>Contents<span class=book-section__count>২</span></h2><ol class=book-toc>
+        <li><span class=book-toc__num>০১</span><span class="book-toc__name">Sample heading A</span></li>
+        <li><span class=book-toc__num>০২</span><span class="book-toc__name">Sample heading B</span></li></ol></section></div></div>
         <section class="more-books"><span class="book-format">Other product</span></section></main></body></html>
     """.trimIndent())
 

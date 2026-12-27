@@ -39,7 +39,8 @@ data class PublicRelatedShelf(val heading:String,val books:List<PublicRelatedBoo
 data class PublicBookDetail(val url:String,val title:String,val author:String,val publisher:String,
                             val formats:List<String>,val info:List<String>,val prices:List<BookPrice>,
                             val contents:List<String>,val subtitle:String="",val sections:List<BookInfoSection> = emptyList(),
-                            val related:PublicRelatedShelf?=null,val offerNotices:List<BookOfferNotice> = emptyList())
+                            val related:PublicRelatedShelf?=null,val offerNotices:List<BookOfferNotice> = emptyList(),
+                            val contentsDisclosure:BookContentsDisclosure?=null)
 
 private fun Element.publicText(css:String,limit:Int=240)=selectFirst(css)?.text()?.trim()?.take(limit).orEmpty()
 private fun Element.publicTexts(css:String)=select(css).map { it.text().trim().take(240) }.filter { it.isNotBlank() }
@@ -179,10 +180,11 @@ object PublicBooks {
         check(title.isNotBlank())
         val names=top.publicTexts(".book-byline__name")
         val (offers,notices)=publicOffers(layout)
+        val (preview,more)=publicBookContents(layout)
         return PublicBookDetail(url,title,names.getOrElse(0){""},names.getOrElse(1){""},
             top.publicTexts(".book-format").distinct(),top.publicTexts(".book-meta li"),offers,
-            layout.publicTexts("section.book-section .book-toc__name"),
-            top.select(".book-top__info > p.book-top__subtitle").singleOrNull().editorialText(),publicInfoSections(layout),publicRelatedShelf(url,doc),notices)
+            preview,
+            top.select(".book-top__info > p.book-top__subtitle").singleOrNull().editorialText(),publicInfoSections(layout),publicRelatedShelf(url,doc),notices,more)
     }
 
     private fun searchKey(value:String)=Normalizer.normalize(value,Normalizer.Form.NFC)

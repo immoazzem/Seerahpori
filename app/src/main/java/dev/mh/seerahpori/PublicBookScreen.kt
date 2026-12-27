@@ -13,6 +13,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -126,6 +128,9 @@ internal fun PublicBookList(books:List<PublicBook>,query:String,filter:(String)-
 @Composable
 internal fun PublicBookDetails(book:PublicBookDetail,listed:(String)->Boolean={false},openRelated:((String)->Unit)?=null,
     openPage:()->Unit) {
+    val more=book.contentsDisclosure
+    // Navigation may restore this exact visit. A different book, rows or source default starts fresh.
+    var expanded by key(book.url,book.contents,more) { rememberSaveable { mutableStateOf(more?.initiallyOpen==true) } }
     LazyColumn(Modifier.fillMaxSize().testTag("public-book-detail"),
         contentPadding=catalogInsets,verticalArrangement=catalogSpacing) {
         item {
@@ -172,10 +177,19 @@ internal fun PublicBookDetails(book:PublicBookDetail,listed:(String)->Boolean={f
             }
         }
         if(book.contents.isNotEmpty()) {
-            item { Label(tr("প্রকাশিত সূচিপত্র","Published table of contents"),18,FontWeight.Bold) }
-            itemsIndexed(book.contents) { i,heading ->
-                Label(tr((i+1).bangla(),(i+1).toString())+". "+heading,14,modifier=Modifier.fillMaxWidth()
-                    .background(Paper,RoundedCornerShape(12.dp)).padding(12.dp))
+            item(key="book-contents-heading") { Label(tr("প্রকাশিত সূচিপত্র","Published table of contents"),18,FontWeight.Bold) }
+            itemsIndexed(book.contents,key={i,_->"book-contents-first:"+i}) { i,name -> PublicChapterLabel(i+1,name) }
+            if(more!=null) {
+                item(key="book-contents-toggle") {
+                    val status=if(expanded) tr("খোলা","Expanded") else tr("বন্ধ","Collapsed")
+                    TextButton(onClick={expanded=!expanded},modifier=Modifier.fillMaxWidth().testTag("book-contents-toggle")
+                        .semantics { stateDescription=status }) {
+                        Label(if(expanded) tr("বাকি অধ্যায়গুলো গুটিয়ে নিন","Hide additional chapters") else more.label,14,color=Pine)
+                    }
+                }
+                if(expanded) itemsIndexed(more.rows,key={i,_->"book-contents-more:"+i}) { i,name ->
+                    PublicChapterLabel(book.contents.size+i+1,name)
+                }
             }
         }
         // An owned-shelf offer reuses the editorial view, not the public catalog's verified navigation.
@@ -198,4 +212,10 @@ internal fun PublicBookDetails(book:PublicBookDetail,listed:(String)->Boolean={f
             }
         }
     }
+}
+
+@Composable
+private fun PublicChapterLabel(number:Int,name:String) {
+    Label(tr(number.bangla(),number.toString())+". "+name,14,modifier=Modifier.fillMaxWidth()
+        .background(Paper,RoundedCornerShape(12.dp)).padding(12.dp))
 }

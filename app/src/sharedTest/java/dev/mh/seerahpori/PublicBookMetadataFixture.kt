@@ -20,7 +20,7 @@ internal object PublicBookMetadataFixture {
         <div class=book-layout__body>
         ${section("about","About the book","<p class=book-section__text>$about <button>Buy</button><span hidden>Not visible</span></p>")}
         ${section("highlights","What's inside","<ul class=book-highlights><li><svg><title>Icon</title></svg>First topic</li><li>Second topic</li></ul>")}
-        ${section("contents","Contents","<ol class=book-toc><li><span class=book-toc__name>Original heading</span></li></ol>")}
+        ${section("contents","Contents","<ol class=book-toc><li><span class=book-toc__num>০১</span><span class=book-toc__name>Original heading</span></li></ol>")}
         ${section("author","About the author","<div class=book-author><div class=book-author__text><p class=book-author__name>Example author</p><p class=book-section__text>Example public biography.</p></div></div>")}
         ${section("specs","Book details","<dl class=book-specs><div><dt>Edition</dt><dd>Second edition</dd></div><div><dt>Orphan</dt></div><div><dd>Unpaired</dd></div></dl>")}
         ${section("other","Not public book information","<p class=book-section__text>Unrelated details</p>")}
