@@ -30,6 +30,12 @@ class PendingAccountScreenTest {
             ui.onAllNodes(hasTestTag("my-courses") and hasClickAction()).fetchSemanticsNodes().isEmpty())
         ui.onNodeWithText("Checking your courses…").assertIsDisplayed()
         ui.onNodeWithText("Sign in").assertDoesNotExist()
+        // A failed read keeps the explicit retry and secondary recovery path, not the guest card.
+        ui.runOnIdle { status=LibraryState.Unavailable }
+        ui.onNodeWithTag("my-courses").assertDoesNotExist()
+        ui.onNodeWithText("Couldn’t load your courses").assertExists()
+        ui.onNodeWithText("Check your connection and retry").assertExists()
+        ui.onNodeWithText("Sign in again").assertExists()
         ui.runOnIdle { status=LibraryState.SignedOut }
         ui.onNode(hasTestTag("my-courses") and hasClickAction()).assertIsDisplayed().performClick()
         ui.runOnIdle { assertEquals(listOf(Site.DASHBOARD),launches) }
