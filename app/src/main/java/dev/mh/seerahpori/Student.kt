@@ -91,15 +91,17 @@ object Student {
         if(doc.selectFirst("#login-page-title-contact,#login-page-title")!=null) throw SignInNeeded()
         val cards=doc.select("article.my-course")
         val records=cards.filter { visibleEnrollmentEvidence(it) && it.parents().none { p -> p.hasClass("my-course") } }
-            .mapNotNull { item ->
-                // Preserve CTA > title > media precedence. Do not choose one of multiple
-                // canonical links within that tier or use another card's action.
+            .mapNotNull row@{ item ->
+                // Preserve CTA > title > media precedence. A wholly non-lesson tier can
+                // fall through as before, but mixed visible actions do not establish a course.
                 val links=listOf("a.my-course__cta",".my-course__title a","a.my-course__media")
                     .firstNotNullOfOrNull { selector ->
-                        item.ownedEnrollmentNodes(selector).mapNotNull { lesson(it.attr("href")) }
-                            .toSet().takeIf { it.isNotEmpty() }
-                    } ?: return@mapNotNull null
-                val name=item.enrollmentLabel(".my-course__title").ifBlank { return@mapNotNull null }
+                        val seen=item.ownedEnrollmentNodes(selector).map { lesson(it.attr("href")) }
+                        val lessons=seen.filterNotNull().toSet()
+                        if(lessons.isNotEmpty() && seen.any { it==null }) return@row null
+                        lessons.takeIf { it.isNotEmpty() }
+                    } ?: return@row null
+                val name=item.enrollmentLabel(".my-course__title").ifBlank { return@row null }
                 val (done,total)=EnrollmentProgressEvidence.read(item) ?: (0 to 0)
                 Enrollment(name,links,item.enrollmentLabel(".my-course__next").substringAfter(':').trim(),
                     done,total,item.enrollmentLabel(".my-course__meta").substringAfter(':').trim())
