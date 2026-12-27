@@ -1,0 +1,7 @@
+# Ordinary course offer deadlines
+
+Goal: see whether an ordinary-course offer has a publisher-set end time, while reading its native fee card. The ordinary course is not its gift, bundle, or campaign. Two of three current ordinary courses publish a card deadline and a matching sticky duplicate, while the third has neither. This is a read-only extension of PUB-04/PUB-06: no quoted checkout, eligibility or status promotion.
+
+1. Start with the existing guest Home → All courses → search → detail → Back route. Compare native display against the source price-card time on every current ordinary course; add a controlled refresh through displayed, expired, contradictory and withdrawn timing.
+2. Only after these tests fail on the previous app, bind the selected fee card to its own canonical course and visible, unambiguous exact deadline. Do not infer it from SSR digits, unrelated campaigns or an absent control. Show Bangladesh time and time remaining. Never keep treating expired or ambiguous promotion prices as current.
+3. Exercise the boundary at expiry, compare source and monotonic clocks, and retain the no-timer ordinary price/Back behavior. Run targeted public Android API 35, the full JVM suite, release lint and JS. Do not rerun or change classroom speed tests. No release or cumulative qualification.
