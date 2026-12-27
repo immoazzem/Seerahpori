@@ -79,9 +79,7 @@ internal object EnrolledQuizzes {
     }
     fun load(library:Library,current:()->Boolean,fetch:(String)->Document=Student::fetch):EnrolledQuizPage {
         if(!current() || library.status!=LibraryState.Ready) throw SignInNeeded()
-        val allowed=library.courses.mapNotNull { row ->
-            Student.lesson(row.resume)?.takeIf { it==row.resume }?.let(Student::slug)
-        }.toSet()
+        val allowed=library.courses.mapNotNull { it.courseSlug }.toSet()
         if(allowed.isEmpty()) return UnknownQuizPage // No confirmed enrolled course; not proof of "no quizzes".
         val doc=fetch(StudyRoutes.QUIZZES)
         if(!current()) throw SignInNeeded()

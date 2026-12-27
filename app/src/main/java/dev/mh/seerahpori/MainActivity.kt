@@ -302,7 +302,7 @@ private fun Home(scroll: LazyListState, recent: Page?, library: Library, sync: (
             }
             if(recent!=null && Student.isMedia(recent.link) &&
                 library.courses.none { it.resume==recent.link } &&
-                (Student.preview(recent.link)!=null || library.courses.any { Student.slug(it.resume)==Student.slug(recent.link) })) {
+                (Student.preview(recent.link)!=null || library.courses.any { it.courseSlug==Student.slug(recent.link) })) {
                 Spacer(Modifier.height(14.dp))
                 RowItem(Glyph.HISTORY, tr("সর্বশেষ ক্লাস","Last lesson"), localizedTitle(recent.link,Lang.current) ?: recent.title) {
                     open(recent.link)
@@ -390,7 +390,8 @@ private fun DashboardCard(open: () -> Unit) {
 fun EnrolledCard(item:Enrollment,open:()->Unit) {
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp))
         .background(Brush.linearGradient(listOf(Forest,Color(0xFF086559))))
-        .testTag("enrolled-course").clickable(onClick=open)) {
+        .testTag("enrolled-course").then(if(item.resume.isNotEmpty()) Modifier.clickable(onClick=open)
+            else Modifier.semantics(mergeDescendants=true) {})) {
         Box(Modifier.matchParentSize(),contentAlignment=Alignment.TopEnd) {
             Skyline(Modifier.fillMaxWidth(.35f).height(134.dp))
         }
@@ -418,12 +419,13 @@ fun EnrolledCard(item:Enrollment,open:()->Unit) {
                 Label(tr("পরের ক্লাস","Up next"),12,FontWeight.SemiBold,Gold)
                 Label(item.next,16,FontWeight.SemiBold,Color.White,Modifier.padding(top=5.dp,bottom=13.dp),2)
             }
-            Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier
+            if(item.resume.isNotEmpty()) Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier
                 .background(Gold,CircleShape).padding(horizontal=16.dp,vertical=11.dp)) {
                 Mark(Glyph.PLAY,Forest,18,true)
                 Spacer(Modifier.width(7.dp))
                 Label(tr("ক্লাস চালিয়ে যান","Continue learning"),15,FontWeight.Bold,Forest)
-            }
+            } else Label(tr("পরের ক্লাসের তথ্য পাওয়া যায়নি। হোম থেকে হালনাগাদ করুন।",
+                "Next lesson unavailable. Refresh from Home to check again."),14,FontWeight.Medium,Color(0xFFD5EEE2))
         }
     }
 }

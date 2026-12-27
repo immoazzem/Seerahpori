@@ -69,7 +69,7 @@ internal object EnrolledRanking {
 
     fun load(url:String,library:Library,current:()->Boolean,fetch:(String)->Document):Ranking? {
         if(!current() || library.status!=LibraryState.Ready) throw SignInNeeded()
-        val allowed=library.courses.mapNotNull { Student.lesson(it.resume)?.takeIf { link->link==it.resume }?.let(Student::slug) }.toSet()
+        val allowed=library.courses.mapNotNull { it.courseSlug }.toSet()
         if(allowed.isEmpty() || StudyRoutes.ranking(url)!=url) return null
         val requestedCourse=url.substringAfter("?course=","").substringBefore('&')
         if(requestedCourse.isNotEmpty() && requestedCourse !in allowed) return null

@@ -237,7 +237,7 @@ internal fun MyCourses(library:Library, open:(String)->Unit,
             Filters(names.mapIndexed { i,name -> name+" · "+tr(groups[i].size.bangla(),groups[i].size.toString()) },filter){filter=it}
         }
         if(groups[filter].isEmpty()) item { SummaryCard(tr("কোনো কোর্স নেই","No courses here")) }
-        items(groups[filter],key={it.resume}) { c -> EnrolledCard(c) {open(c.resume)} }
+        itemsIndexed(groups[filter],key={ index,c -> c.courseSlug ?: index }) { _,c -> EnrolledCard(c) {open(c.resume)} }
         if(notices.isNotEmpty()) item { Label(tr("কোর্সের গ্রুপ","Course groups"),17,FontWeight.Bold) }
         items(notices) { group -> RowItem(Glyph.LINK,group.title,tr("হোয়াটসঅ্যাপে দেখুন ↗","View on WhatsApp ↗")) {
             context.openOutside(group.url,en)

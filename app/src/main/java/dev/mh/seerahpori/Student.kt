@@ -7,9 +7,30 @@ import org.jsoup.nodes.Element
 import java.net.URI
 import javax.net.ssl.HttpsURLConnection
 
-data class Enrollment(val name:String,val resume:String,val next:String,val done:Int,val total:Int,val lastStudy:String="") {
-    // A 0/0 pair is the existing unknown representation; an unknown is never a status.
+data class Enrollment(val name:String, private val lessonLinks:Set<String>, val next:String,
+                      val done:Int, val total:Int, val lastStudy:String="") {
+    constructor(name:String,resume:String,next:String,done:Int,total:Int,lastStudy:String=""):
+        this(name,setOf(resume),next,done,total,lastStudy)
+
+    // A course can be evidenced by two different lessons without either being the
+    // confirmed Continue destination. Never turn a label or a guessed slug into membership.
+    internal val courseSlug:String? = lessonLinks.map { link ->
+        Student.lesson(link)?.takeIf { it==link }?.let(Student::slug)
+    }.distinct().singleOrNull()
+    val resume:String = lessonLinks.singleOrNull()?.takeIf { courseSlug!=null }.orEmpty()
     val hasKnownProgress:Boolean get()=total>0 && done in 0..total
+
+    internal companion object {
+        fun reconcile(slug:String,records:List<Enrollment>):Enrollment {
+            // Unanimity over the *whole* group. A third copy cannot outvote a disagreement.
+            val links=records.flatMapTo(linkedSetOf()) { it.lessonLinks }
+            val progress=records.map { it.done to it.total }.distinct().singleOrNull() ?: (0 to 0)
+            val title=records.map { it.name }.distinct().singleOrNull() ?: slug
+            val next=if(links.size==1) records.map { it.next }.distinct().singleOrNull().orEmpty() else ""
+            val last=records.map { it.lastStudy }.distinct().singleOrNull().orEmpty()
+            return Enrollment(title,links,next,progress.first,progress.second,last)
+        }
+    }
 }
 data class Lesson(val link:String,val name:String,val number:String,val done:Boolean,val homework:Boolean=false)
 data class Chapter(val title:String,val lessons:List<Lesson>)
@@ -54,16 +75,37 @@ object Student {
     private fun Element.label(selector:String)=selectFirst(selector)?.text()?.trim()?.take(180).orEmpty()
     fun enrollments(doc:Document):List<Enrollment> = enrollments(doc,allowEmpty=true)
 
+    private fun Element.ownedEnrollmentNodes(selector:String):List<Element> = select(selector).filter {
+        it.closest(".my-course")===this && visibleEnrollmentEvidence(it)
+    }
+
+    private fun Element.enrollmentLabel(selector:String):String = ownedEnrollmentNodes(selector).map { field ->
+        // Preserve inline text order without including hidden text or nested related cards.
+        val visible=field.clone()
+        visible.select(".my-course").remove()
+        visible.getAllElements().filterNot(::visibleEnrollmentEvidence).forEach { it.remove() }
+        visible.text().trim().take(180)
+    }.distinct().singleOrNull().orEmpty()
+
     private fun enrollments(doc:Document,allowEmpty:Boolean):List<Enrollment> {
         if(doc.selectFirst("#login-page-title-contact,#login-page-title")!=null) throw SignInNeeded()
         val cards=doc.select("article.my-course")
-        val enrolled=cards.mapNotNull { item ->
-            val link=listOf("a.my-course__cta",".my-course__title a","a.my-course__media")
-                .firstNotNullOfOrNull { lesson(item.selectFirst(it)?.attr("href")) } ?: return@mapNotNull null
-            val name=item.label(".my-course__title").ifBlank { return@mapNotNull null }
-            val (done,total)=EnrollmentProgressEvidence.read(item) ?: (0 to 0)
-            Enrollment(name,link,item.label(".my-course__next").substringAfter(':').trim(),done,total,item.label(".my-course__meta").substringAfter(':').trim())
-        }.distinctBy { slug(it.resume) }
+        val records=cards.filter { visibleEnrollmentEvidence(it) && it.parents().none { p -> p.hasClass("my-course") } }
+            .mapNotNull { item ->
+                // Preserve CTA > title > media precedence. Do not choose one of multiple
+                // canonical links within that tier or use another card's action.
+                val links=listOf("a.my-course__cta",".my-course__title a","a.my-course__media")
+                    .firstNotNullOfOrNull { selector ->
+                        item.ownedEnrollmentNodes(selector).mapNotNull { lesson(it.attr("href")) }
+                            .toSet().takeIf { it.isNotEmpty() }
+                    } ?: return@mapNotNull null
+                val name=item.enrollmentLabel(".my-course__title").ifBlank { return@mapNotNull null }
+                val (done,total)=EnrollmentProgressEvidence.read(item) ?: (0 to 0)
+                Enrollment(name,links,item.enrollmentLabel(".my-course__next").substringAfter(':').trim(),
+                    done,total,item.enrollmentLabel(".my-course__meta").substringAfter(':').trim())
+                    .takeIf { it.courseSlug!=null }
+            }
+        val enrolled=records.groupBy { checkNotNull(it.courseSlug) }.map { (slug,rows) -> Enrollment.reconcile(slug,rows) }
         check(enrolled.isNotEmpty() || (allowEmpty && cards.isEmpty() && EnrollmentEmptyEvidence.confirmed(doc))) {
             "Course list not confirmed"
         }
