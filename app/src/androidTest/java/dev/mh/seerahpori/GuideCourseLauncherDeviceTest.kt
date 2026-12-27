@@ -36,7 +36,17 @@ class GuideCourseLauncherDeviceTest {
         assertEquals(Intent.ACTION_MAIN,start.action)
         assertTrue(start.categories.orEmpty().contains(Intent.CATEGORY_LAUNCHER))
         assertEquals(MainActivity::class.java.name,start.component?.className)
-        val external=inst.addMonitor(IntentFilter(Intent.ACTION_VIEW),null,true)
+        // Action alone does not match a VIEW carrying HTTPS data. Qualify the guard with
+        // the same implicit Intent shape as Context.openOutside before tapping a guide.
+        val viewFilter=IntentFilter(Intent.ACTION_VIEW).apply {
+            addDataScheme("https"); addDataScheme("http")
+            addCategory(Intent.CATEGORY_DEFAULT); addCategory(Intent.CATEGORY_BROWSABLE)
+        }
+        val example=Intent(Intent.ACTION_VIEW,android.net.Uri.parse(Site.CATALOG+"/quran-shikhi"))
+        assertTrue("The fixture must block a real public-course handoff",
+            viewFilter.match(context.contentResolver,example,false,"GuideCourseMonitor")>=0)
+        val external=inst.addMonitor(viewFilter,null,true)
+        val chooser=inst.addMonitor(IntentFilter(Intent.ACTION_CHOOSER),null,true)
         val activities=CopyOnWriteArrayList<String>()
         // Keep account reads local; public catalog and course details use ordinary anonymous transport.
         inst.interceptActivityUsing(object:InterceptingActivityFactory {
@@ -65,7 +75,7 @@ class GuideCourseLauncherDeviceTest {
                     val y=ui.onNodeWithTag(last).assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
                     ui.onNode(hasText(button,substring=true) and hasClickAction()).performClick()
                     ui.waitForIdle()
-                    assertEquals("Free guide Details requested ACTION_VIEW; the learner left the native course flow",0,external.hits)
+                    assertEquals("Free guide Details requested an HTTP(S) VIEW or chooser instead of navigating natively",0,external.hits+chooser.hits)
                     ui.waitUntil(45000){ui.onAllNodesWithTag("public-course-detail").fetchSemanticsNodes().isNotEmpty()}
                     ui.onNode(hasText(title) and hasAnyAncestor(hasTestTag("public-course-detail"))).assertIsDisplayed()
                     ui.onNodeWithTag("public-course-search").assertDoesNotExist()
@@ -80,10 +90,11 @@ class GuideCourseLauncherDeviceTest {
                     ui.onNodeWithTag("home-list").assertExists()
                 }
                 assertEquals(listOf(MainActivity::class.java.name),activities.toList())
-                assertEquals(0,external.hits)
+                assertEquals(0,external.hits+chooser.hits)
             }
         } finally {
             inst.useDefaultInterceptingActivityFactory()
+            inst.removeMonitor(chooser)
             inst.removeMonitor(external)
         }
     }
