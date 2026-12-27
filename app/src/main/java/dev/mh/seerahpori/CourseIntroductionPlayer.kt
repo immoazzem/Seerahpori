@@ -7,6 +7,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import kotlin.math.roundToInt
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -84,8 +89,9 @@ private fun IntroSurface(owner:ComponentActivity,clip:LessonVideo,failed:()->Uni
     val failure by rememberUpdatedState(failed)
     var player by remember { mutableStateOf<AndroidVideo?>(null) }
     var playing by remember { mutableStateOf(false) }
+    var volume by remember(clip) { mutableStateOf<Int?>(null) }
     DisposableEffect(owner,clip) {
-        val p=runCatching { AndroidVideo(owner,clip,0) { failure() } }.getOrNull()
+        val p=runCatching { AndroidVideo(owner,clip,0,publicLessonVolume=true) { failure() } }.getOrNull()
         player=p
         if(p==null) failure()
         onDispose { p?.close() }
@@ -100,11 +106,22 @@ private fun IntroSurface(owner:ComponentActivity,clip:LessonVideo,failed:()->Uni
                 while(isActive) {
                     delay(400)
                     val state=p.snapshot()
+                    volume=state.lessonVolume.takeIf { state.connected && state.visible }
                     playing=state.connected && state.visible && state.playing && state.seconds>0
                     if(state.connected && state.visible && (state.seconds>0 || state.ended)) pictureSeen=true
                     if(!pictureSeen && ++waits>=115) {failure();break}
                 }
             } catch(e:CancellationException) {throw e} catch(_:Exception) {failure()}
+        }
+        volume?.let { level ->
+            val name=tr("পরিচিতি ভিডিওর ভলিউম","Introduction volume")
+            val percent=tr(level.bangla()+"%",level.toString()+"%")
+            Label(name+" · "+percent,13)
+            Slider(level.toFloat(),{ volume=p.setLessonVolume((it/5f).roundToInt()*5) },
+                valueRange=0f..100f,steps=19,
+                modifier=Modifier.fillMaxWidth().testTag("intro-volume").semantics {
+                    contentDescription=name;stateDescription=percent
+                })
         }
         if(playing) Label(tr("ভিডিও চলছে","Video playing"),12,modifier=Modifier.testTag("course-intro-playing"))
     }

@@ -3,7 +3,7 @@ package dev.mh.seerahpori
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
-internal data class LearningSection(val title: String, val body: String, val points: List<String> = emptyList())
+internal data class LearningSection(val title: String, val body: String, val points: List<String> = emptyList(), val catalogLabel: String? = null)
 internal data class LearningGuide(
     val title: String,
     val lead: String,
@@ -38,6 +38,34 @@ internal object PublicLearning {
     private fun Element.words(selector: String, required: Boolean = true): List<String> =
         select(selector).also { require(it.size <= 36 && (!required || it.isNotEmpty())) }.map { it.copyText() }
 
+    /** Only the published action in this section opens our existing catalog. Keep its label,
+     * never a URL to launch. A changed or withdrawn action must not borrow the hero's link. */
+    private fun Element.sectionCatalogLabel(containers:List<String>, marker:String, allowedClasses:Set<String>):String? {
+        if(parent()?.tagName()!="main") return null
+        var container=this
+        for(selector in containers)
+            container=container.children().singleOrNull { it.`is`(selector) } ?: return null
+        val link=select("."+marker).singleOrNull() ?: return null
+        if(link.parent()!==container || link.tagName()!="a" || link.classNames()!=allowedClasses ||
+            link.attributes().any { it.key !in setOf("class","href") } ||
+            link.attr("href") !in setOf("/courses",Site.CATALOG) || link.absUrl("href")!=Site.CATALOG ||
+            !PublicCourseDetails.activeControl(link)) return null
+        val concealed=setOf("hidden","is-hidden","sr-only","visually-hidden","d-none","invisible","screen-reader-only")
+        if(link.parents().any { ancestor->
+            ancestor.tagName() in setOf("button","a","dialog") || ancestor.hasAttr("style") ||
+                ancestor.hasAttr("role") || ancestor.attributes().any { it.key.startsWith("on",true) } ||
+                ancestor.classNames().any { it.lowercase() in concealed }
+        }) return null
+        if(link.children().any { icon->icon.tagName()!="svg" || !icon.attr("aria-hidden").equals("true",true) ||
+                icon.text().isNotBlank() || icon.getAllElements().any { n->
+                    n.tagName() !in setOf("svg","path") || n.attributes().any {
+                        it.key.startsWith("on",true) || it.key in setOf("href","xlink:href","tabindex","role")
+                    }
+                }
+        }) return null
+        return link.ownText().trim().takeIf { it.length in 1..180 && it.none(Char::isISOControl) }
+    }
+
     fun parse(doc: Document): LearningGuide {
         val main = doc.one("main")
         val hero = main.one("section.hero")
@@ -67,8 +95,10 @@ internal object PublicLearning {
             hero.words(".hero__tags > li.hero__tag", required = false), stats,
             problems.one("h2.problems__title").copyText(), problems.one("p.problems__lead").copyText(),
             cards.map { LearningSection(it.one("h3.problem-card__title").copyText(), "", it.words(".problem-card__points > li")) },
-            LearningSection(intro.one("h2.intro__title").copyText(), intro.one("p.intro__lead").copyText(), intro.words(".intro__points > li")),
-            LearningSection(vision.one("h2.vision__title").copyText(), vision.one("p.vision__lead").copyText()),
+            LearningSection(intro.one("h2.intro__title").copyText(), intro.one("p.intro__lead").copyText(), intro.words(".intro__points > li"),
+                intro.sectionCatalogLabel(listOf("div.container","div.intro__card","div.intro__text"),"intro__cta",setOf("intro__cta"))),
+            LearningSection(vision.one("h2.vision__title").copyText(), vision.one("p.vision__lead").copyText(),
+                catalogLabel=vision.sectionCatalogLabel(listOf("div.container.vision__inner"),"vision__cta",setOf("btn","btn--white","vision__cta"))),
             voices?.one("h2.voices__title")?.copyText().orEmpty(), quotes, routes,
         )
     }

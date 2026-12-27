@@ -140,6 +140,9 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
     var publicCatalog by rememberSaveable { mutableStateOf(false) }
     var publicCourses by rememberSaveable { mutableStateOf(false) }
     var publicLearning by rememberSaveable { mutableStateOf(false) }
+    // Keep the guest guide's list position while a child is open, but not for a new guide visit.
+    val learningPosition=key(publicLearning) { rememberLazyListState() }
+    val learningVisit=remember(publicLearning) { LearningGuideVisit() }
     var publicHelp by rememberSaveable { mutableStateOf(false) }
     var publicService by rememberSaveable { mutableStateOf("") }
     var afterLogin by rememberSaveable { mutableStateOf("") }
@@ -190,7 +193,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                     publicCourses -> PublicCourseCatalog(back,launch,loadPublicCourseList,loadPublicCourseDetail,
                         loadBookList=loadPublicBookList,loadBookDetail=loadPublicBookDetail)
                     publicCatalog -> PublicBookCatalog(back,launch,loadPublicBookList,loadPublicBookDetail)
-                    publicLearning -> PublicLearningPage(back,open,launch,loadLearning)
+                    publicLearning -> PublicLearningPage(back,open,launch,position=learningPosition,visit=learningVisit,load=loadLearning)
                     screen.isNotEmpty() -> key(accountGeneration) { StudentDestination(screen,library,sync,open,back,loadStudentService,openOfficialStudentService,readQuizDocument,readProfileDocument) }
                     detail >= 0 -> CoursePage(detail, saved, ready, back, open) { edit = it }
                     tab == 0 -> Home(homeScroll, recent, library, sync, open, toggleLanguage) { detail = it }
