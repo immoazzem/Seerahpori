@@ -1,0 +1,40 @@
+name: Isolated guest guide Back proof
+on:
+  push:
+    branches: [qa/home-guide-visit-state-proof]
+    paths:
+      - '.github/workflows/home-guide-visit-proof.yml'
+      - 'app/src/**'
+
+permissions:
+  contents: read
+
+jobs:
+  read-position:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Recheck guide Back separately from a deliberate refresh when the network disappears
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+          bash tools/prepare-host-robolectric.sh
+          rc=0
+          ./gradlew --init-script "$RUNNER_TEMP/seerah-robolectric.init.gradle" :app:testDebugUnitTest --tests 'dev.mh.seerahpori.PublicLearningScreenTest.alreadyReadGuideSurvivesCatalogBackWithoutNetworkButExplicitRefreshChecksAgain' || rc=$?
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree.ElementTree import parse
+          for report in Path("app/build/test-results/testDebugUnitTest").glob("TEST-*PublicLearningScreenTest.xml"):
+              suite=parse(report).getroot()
+              print({key:suite.get(key) for key in ("tests","failures","errors","skipped")})
+              for case in suite.findall("testcase"):
+                  fail=case.find("failure")
+                  print(case.get("name"),fail.get("message","")[:300] if fail is not None else "OK")
+          PY
+          exit "$rc"
