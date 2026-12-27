@@ -1,7 +1,7 @@
 name: Android update, classroom, reader and preview
 on:
   push:
-    branches: [study/lesson-tools-0.5, qa/public-course-details-help, qa/public-policies-practice, qa/public-student-discovery, qa/public-learning-guide, qa/public-campaign-preview, qa/public-course-categories, qa/native-account-isolation, qa/public-support-actions, qa/native-account-bookshelf, qa/native-student-services, qa/native-scholarship-requests, qa/native-enrolled-quiz-metadata, qa/native-enrolled-leaderboard, qa/native-gift-catalog, qa/native-profile-edit-options, qa/native-public-practice-setup, qa/native-public-book-details, qa/native-related-books, qa/native-book-format-terms, qa/native-bundle-books, qa/native-course-related-bundles, qa/native-course-overview-instructors, qa/native-bundle-overview-sections, qa/native-bundle-coupon-notice, qa/native-course-coupon-notice, qa/native-free-class-shortcut, qa/native-course-category-link, qa/native-course-introduction, qa/native-course-payment-notice, qa/native-public-playback-resume, qa/native-classroom-fullscreen-scrubber, qa/native-classroom-fullscreen-background, qa/native-classroom-picture-in-picture, qa/native-classroom-lesson-volume, qa/native-preview-full-outline, qa/native-catalog-card-summaries, qa/native-scholarship-estimator, qa/native-public-gift-card, qa/native-campaign-curriculum, qa/native-campaign-book-details, qa/native-campaign-learning-guide, qa/native-campaign-instructor-disclosure, qa/native-campaign-introduction, qa/native-scholarship-application-guide, qa/native-gift-course-details, qa/native-course-offer-deadlines, qa/native-policy-reader-navigation, qa/native-preview-course-details]
+    branches: [study/lesson-tools-0.5, qa/public-course-details-help, qa/public-policies-practice, qa/public-student-discovery, qa/public-learning-guide, qa/public-campaign-preview, qa/public-course-categories, qa/native-account-isolation, qa/public-support-actions, qa/native-account-bookshelf, qa/native-student-services, qa/native-scholarship-requests, qa/native-enrolled-quiz-metadata, qa/native-enrolled-leaderboard, qa/native-gift-catalog, qa/native-profile-edit-options, qa/native-public-practice-setup, qa/native-public-book-details, qa/native-related-books, qa/native-book-format-terms, qa/native-bundle-books, qa/native-course-related-bundles, qa/native-course-overview-instructors, qa/native-bundle-overview-sections, qa/native-bundle-coupon-notice, qa/native-course-coupon-notice, qa/native-free-class-shortcut, qa/native-course-category-link, qa/native-course-introduction, qa/native-course-payment-notice, qa/native-public-playback-resume, qa/native-classroom-fullscreen-scrubber, qa/native-classroom-fullscreen-background, qa/native-classroom-picture-in-picture, qa/native-classroom-lesson-volume, qa/native-preview-full-outline, qa/native-catalog-card-summaries, qa/native-scholarship-estimator, qa/native-public-gift-card, qa/native-campaign-curriculum, qa/native-campaign-book-details, qa/native-campaign-learning-guide, qa/native-campaign-instructor-disclosure, qa/native-campaign-introduction, qa/native-scholarship-application-guide, qa/native-gift-course-details, qa/native-course-offer-deadlines, qa/native-policy-reader-navigation, qa/native-preview-course-details, qa/native-parent-guide-and-intro]
     paths:
       - '.github/workflows/reader-android.yml'
       - 'app/src/androidTest/**'
@@ -83,8 +83,8 @@ jobs:
               python3 tools/trace-public-preview-fixture.py "$className"
             fi
             adb shell am instrument -w -r -e class "$package.$className" "$@" \
-              "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee "$RUNNER_TEMP/android-result.log"
-            grep -q 'INSTRUMENTATION_STATUS_CODE: 0' "$RUNNER_TEMP/android-result.log"
+              "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee "$RUNNER_TEMP/android-result.log" || return 1
+            grep -q 'INSTRUMENTATION_STATUS_CODE: 0' "$RUNNER_TEMP/android-result.log" || return 1
             grep -Eq 'OK \(1 tests?\)' "$RUNNER_TEMP/android-result.log"
           }
           adb install -t .baseline/app/build/outputs/apk/debug/app-debug.apk
@@ -92,6 +92,26 @@ jobs:
           runCheck UpgradeDeviceTest -e upgradePhase seed
           adb install -r -t app/build/outputs/apk/debug/app-debug.apk
           runCheck UpgradeDeviceTest -e upgradePhase verify
+          if [[ "$GITHUB_REF_NAME" == "qa/native-parent-guide-and-intro" ]]; then
+            echo 'Targeted only: native guide actions + introduction gain + guest parent reader. The separate classroom 2x clock gate remains on hold; this is not the cumulative suite.'
+            adb shell input keyevent KEYCODE_WAKEUP
+            adb shell wm dismiss-keyguard
+            # Each test uses a fresh instrumentation process. Show both independent journey outcomes
+            # even on the pre-integration control; neither is optional on the candidate.
+            failed=0
+            for journey in CampaignIntroDeviceTest LearningSectionCatalogDeviceTest; do
+              echo "Required consolidation journey: $journey"
+              runCheck "$journey" || failed=1
+            done
+            if (( failed )); then exit 1; fi
+            runCheck PublicPreviewCourseDeviceTest
+            runCheck PreviewCourseWithdrawalDeviceTest
+            runCheck 'PublicPreviewOutlineDeviceTest#systemBackAndVisibleCloseReturnToTheOriginalPausedClassroom'
+            runCheck PublicCourseReadingJourneyDeviceTest
+            runCheck PublicPolicyNavigationDeviceTest
+            runCheck PublicCourseIntroductionDeviceTest
+            exit 0
+          fi
           if [[ "$GITHUB_REF_NAME" == "qa/native-preview-course-details" ]]; then
             echo 'Targeted guest lesson → original course → same paused lesson. No rate, physical phone or cumulative qualification.'
             adb shell input keyevent KEYCODE_WAKEUP
@@ -301,7 +321,7 @@ jobs:
           fi
 
   host:
-    if: github.ref_name == 'qa/native-preview-course-details' || github.ref_name == 'qa/native-policy-reader-navigation' || github.ref_name == 'qa/native-course-offer-deadlines' || github.ref_name == 'qa/native-gift-course-details' || github.ref_name == 'qa/native-scholarship-application-guide' || github.ref_name == 'qa/public-course-details-help' || github.ref_name == 'qa/public-policies-practice' || github.ref_name == 'qa/public-student-discovery' || github.ref_name == 'qa/public-learning-guide' || github.ref_name == 'qa/public-campaign-preview' || github.ref_name == 'qa/public-course-categories' || github.ref_name == 'qa/native-account-isolation' || github.ref_name == 'qa/public-support-actions' || github.ref_name == 'qa/native-account-bookshelf' || github.ref_name == 'qa/native-student-services' || github.ref_name == 'qa/native-scholarship-requests' || github.ref_name == 'qa/native-enrolled-quiz-metadata' || github.ref_name == 'qa/native-enrolled-leaderboard' || github.ref_name == 'qa/native-gift-catalog' || github.ref_name == 'qa/native-profile-edit-options' || github.ref_name == 'qa/native-public-practice-setup' || github.ref_name == 'qa/native-public-book-details' || github.ref_name == 'qa/native-related-books' || github.ref_name == 'qa/native-book-format-terms' || github.ref_name == 'qa/native-bundle-books' || github.ref_name == 'qa/native-course-related-bundles' || github.ref_name == 'qa/native-course-overview-instructors' || github.ref_name == 'qa/native-bundle-overview-sections' || github.ref_name == 'qa/native-bundle-coupon-notice' || github.ref_name == 'qa/native-course-coupon-notice' || github.ref_name == 'qa/native-free-class-shortcut' || github.ref_name == 'qa/native-course-category-link' || github.ref_name == 'qa/native-course-introduction' || github.ref_name == 'qa/native-course-payment-notice' || github.ref_name == 'qa/native-public-playback-resume' || github.ref_name == 'qa/native-classroom-fullscreen-scrubber' || github.ref_name == 'qa/native-classroom-fullscreen-background' || github.ref_name == 'qa/native-classroom-picture-in-picture' || github.ref_name == 'qa/native-classroom-lesson-volume' || github.ref_name == 'qa/native-preview-full-outline' || github.ref_name == 'qa/native-catalog-card-summaries' || github.ref_name == 'qa/native-scholarship-estimator' || github.ref_name == 'qa/native-public-gift-card' || github.ref_name == 'qa/native-campaign-curriculum' || github.ref_name == 'qa/native-campaign-book-details' || github.ref_name == 'qa/native-campaign-learning-guide' || github.ref_name == 'qa/native-campaign-instructor-disclosure' || github.ref_name == 'qa/native-campaign-introduction'
+    if: github.ref_name == 'qa/native-parent-guide-and-intro' || github.ref_name == 'qa/native-preview-course-details' || github.ref_name == 'qa/native-policy-reader-navigation' || github.ref_name == 'qa/native-course-offer-deadlines' || github.ref_name == 'qa/native-gift-course-details' || github.ref_name == 'qa/native-scholarship-application-guide' || github.ref_name == 'qa/public-course-details-help' || github.ref_name == 'qa/public-policies-practice' || github.ref_name == 'qa/public-student-discovery' || github.ref_name == 'qa/public-learning-guide' || github.ref_name == 'qa/public-campaign-preview' || github.ref_name == 'qa/public-course-categories' || github.ref_name == 'qa/native-account-isolation' || github.ref_name == 'qa/public-support-actions' || github.ref_name == 'qa/native-account-bookshelf' || github.ref_name == 'qa/native-student-services' || github.ref_name == 'qa/native-scholarship-requests' || github.ref_name == 'qa/native-enrolled-quiz-metadata' || github.ref_name == 'qa/native-enrolled-leaderboard' || github.ref_name == 'qa/native-gift-catalog' || github.ref_name == 'qa/native-profile-edit-options' || github.ref_name == 'qa/native-public-practice-setup' || github.ref_name == 'qa/native-public-book-details' || github.ref_name == 'qa/native-related-books' || github.ref_name == 'qa/native-book-format-terms' || github.ref_name == 'qa/native-bundle-books' || github.ref_name == 'qa/native-course-related-bundles' || github.ref_name == 'qa/native-course-overview-instructors' || github.ref_name == 'qa/native-bundle-overview-sections' || github.ref_name == 'qa/native-bundle-coupon-notice' || github.ref_name == 'qa/native-course-coupon-notice' || github.ref_name == 'qa/native-free-class-shortcut' || github.ref_name == 'qa/native-course-category-link' || github.ref_name == 'qa/native-course-introduction' || github.ref_name == 'qa/native-course-payment-notice' || github.ref_name == 'qa/native-public-playback-resume' || github.ref_name == 'qa/native-classroom-fullscreen-scrubber' || github.ref_name == 'qa/native-classroom-fullscreen-background' || github.ref_name == 'qa/native-classroom-picture-in-picture' || github.ref_name == 'qa/native-classroom-lesson-volume' || github.ref_name == 'qa/native-preview-full-outline' || github.ref_name == 'qa/native-catalog-card-summaries' || github.ref_name == 'qa/native-scholarship-estimator' || github.ref_name == 'qa/native-public-gift-card' || github.ref_name == 'qa/native-campaign-curriculum' || github.ref_name == 'qa/native-campaign-book-details' || github.ref_name == 'qa/native-campaign-learning-guide' || github.ref_name == 'qa/native-campaign-instructor-disclosure' || github.ref_name == 'qa/native-campaign-introduction'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -316,7 +336,7 @@ jobs:
           export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager "platforms;android-36" "build-tools;35.0.0"
           bash tools/prepare-host-robolectric.sh
-          if [[ "$GITHUB_REF_NAME" == "qa/native-preview-course-details" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "qa/native-preview-course-details" || "$GITHUB_REF_NAME" == "qa/native-parent-guide-and-intro" ]]; then
             # Runtime SDK downloads happen in Robolectric's test JVM, not Gradle resolution.
             cat >> "$RUNNER_TEMP/seerah-robolectric.init.gradle" <<'GRADLE'
           allprojects {
@@ -343,7 +363,7 @@ jobs:
               print(measurements[0], flush=True)
           PY
       - name: Show bounded test diagnostics
-        if: failure() && github.ref_name == 'qa/native-preview-course-details'
+        if: failure() && (github.ref_name == 'qa/native-preview-course-details' || github.ref_name == 'qa/native-parent-guide-and-intro')
         shell: bash
         run: |
           python3 - <<'PY'
