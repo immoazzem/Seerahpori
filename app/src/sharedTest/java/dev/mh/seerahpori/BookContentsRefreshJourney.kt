@@ -30,7 +30,13 @@ internal fun ComposeContentTestRule.checkBookContentsWithdrawal() {
             loadPublicBookDetail={url ->
                 check(url==f.url);reads.add(url)
                 val doc=BookContentsFixture.page()
-                if(edition.get()>0) {
+                if(edition.get()==1) {
+                    val extra=doc.selectFirst("details ol")!!
+                    extra.children().last()!!.remove()
+                    extra.selectFirst(".book-toc__name")!!.text("New additional chapter")
+                    doc.selectFirst("details summary")!!.text("আরও ১টি অধ্যায় দেখুন")
+                    doc.selectFirst(".book-section__count")!!.text("২")
+                } else if(edition.get()==2) {
                     doc.selectFirst("details.book-toc__more")!!.remove()
                     doc.selectFirst(".book-section__count")!!.text("১")
                     doc.selectFirst("ol.book-toc .book-toc__name")!!.text("Revised first chapter")
@@ -50,9 +56,15 @@ internal fun ComposeContentTestRule.checkBookContentsWithdrawal() {
     runOnIdle { assertEquals(listOf(Site.BOOKS,f.url),reads.toList());assertTrue(links.isEmpty());edition.set(1) }
     onNodeWithContentDescription("Refresh").performClick()
     waitUntil(18000) { reads.count{it==f.url}==2 };waitFor("public-book-detail")
+    list.performScrollToNode(hasTestTag("book-contents-toggle"))
+    toggle.assertTextContains("আরও ১টি অধ্যায় দেখুন")
+    toggle.performClick();list.performScrollToNode(hasText("2. New additional chapter"))
+    runOnIdle {edition.set(2)}
+    onNodeWithContentDescription("Refresh").performClick()
+    waitUntil(18000) { reads.count{it==f.url}==3 };waitFor("public-book-detail")
     list.performScrollToNode(hasText("1. Revised first chapter"))
     toggle.assertDoesNotExist();onNodeWithText("3. Last sample heading").assertDoesNotExist()
     onNodeWithContentDescription("Back").performClick();waitFor("public-book-search")
     onNodeWithTag("public-book-search").assertTextContains("practice 12")
-    runOnIdle {assertEquals(listOf(Site.BOOKS,f.url,f.url),reads.toList());assertTrue(links.isEmpty())}
+    runOnIdle {assertEquals(listOf(Site.BOOKS,f.url,f.url,f.url),reads.toList());assertTrue(links.isEmpty())}
 }

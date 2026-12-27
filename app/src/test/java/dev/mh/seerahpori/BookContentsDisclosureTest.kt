@@ -69,4 +69,11 @@ class BookContentsDisclosureTest {
         val got=PublicBooks.detail(f.url,doc)
         assertEquals(listOf(title),got.contents)
     }
+
+    @Test fun collapsedDetailsInsideAChapterNameCannotPublishItsUnreadBodyAsThatName() {
+        val doc=BookContentsFixture.page()
+        doc.selectFirst("ol.book-toc .book-toc__name")!!.append(
+            "<details><summary>Other section</summary><p>Not part of the published title</p></details>")
+        assertEquals(listOf("Initial sample heading"),PublicBooks.detail(f.url,doc).contents)
+    }
 }
