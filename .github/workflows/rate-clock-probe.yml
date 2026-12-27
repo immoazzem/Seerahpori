@@ -1,0 +1,119 @@
+name: Isolated public lesson clock observations
+on:
+  push:
+    branches: [qa/public-rate-clock-probe]
+    paths:
+      - '.github/workflows/rate-clock-probe.yml'
+      - 'qa/rate-clock/**'
+permissions:
+  contents: read
+jobs:
+  probe:
+    name: public rate / ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: last-green
+            source: c4f2a0911f79ca2741e5b07741f90043c1c698bb
+          - name: intro-volume-held
+            source: 0a0840c3e687e59671fb31ee640f5dc89e3dadf9
+          - name: guide-links-held
+            source: fdee76549af4224d8c0b1c77066d511aa437d8de
+    env:
+      PRODUCT_SHA: ${{ matrix.source }}
+    steps:
+      - name: Get the exact unmodified product source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ matrix.source }}
+          path: product
+          persist-credentials: false
+      - name: Get identical read-only instrumentation for every product
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          path: probe
+          persist-credentials: false
+      - name: Get the established 0.4.0 upgrade source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: e527a9a48853f41463f9150d9ce30b03aa72623a
+          path: baseline
+          persist-credentials: false
+      - name: Build pristine app and separate observer
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "platforms;android-36" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+          test "$(git -C product rev-parse HEAD)" = "$PRODUCT_SHA"
+          test "$(git -C probe rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git -C product status --porcelain)"
+          echo "Exact product $PRODUCT_SHA, main tree $(git -C product rev-parse HEAD:app/src/main), probe $(git -C probe rev-parse HEAD:qa/rate-clock/PublicRateTraceDeviceTest.kt)"
+          (cd product && ./gradlew :app:assembleDebug)
+          cp product/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/pristine-product.apk"
+          (cd baseline && ./gradlew :app:assembleDebug)
+          file=app/src/androidTest/java/dev/mh/seerahpori/PublicRateTraceDeviceTest.kt
+          cp probe/qa/rate-clock/PublicRateTraceDeviceTest.kt "product/$file"
+          test "$(git -C product hash-object "$file")" = "$(git -C probe rev-parse HEAD:qa/rate-clock/PublicRateTraceDeviceTest.kt)"
+          (cd product && ./gradlew -I "$GITHUB_WORKSPACE/probe/qa/rate-clock/test-exoplayer.init.gradle" :app:assembleDebugAndroidTest)
+          # Never install the APK from an observer build. No tracked product/build/test edits.
+          git -C product diff --exit-code HEAD --
+          test "$(git -C product status --porcelain --untracked-files=all)" = "?? $file"
+      - name: Observe real signed-out lesson decoder from the learner controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --name reader --device pixel_6 --force \
+            --path "$ANDROID_AVD_HOME/reader.avd" --package "system-images;android-35;google_apis;x86_64" <<<no
+          test -s "$ANDROID_AVD_HOME/reader.avd/config.ini"
+          if [[ ! -s "$ANDROID_AVD_HOME/reader.ini" ]]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/reader.avd" > "$ANDROID_AVD_HOME/reader.ini"
+          fi
+          emulator -list-avds | grep -x reader
+          if [[ ! -w /dev/kvm ]]; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+          adb start-server
+          emulator -avd reader -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -cores 2 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator_pid=$!
+          trap 'adb emu kill || true' EXIT
+          for attempt in {1..120}; do
+            if ! kill -0 "$emulator_pid" 2>/dev/null || [[ "$attempt" == 120 ]]; then
+              tail -60 "$RUNNER_TEMP/emulator.log"
+              exit 1
+            fi
+            if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then
+              break
+            fi
+            sleep 2
+          done
+          package=dev.mh.seerahpori
+          function check() {
+            local className=$1
+            shift
+            adb shell am instrument -w -r -e class "$package.$className" "$@" \
+              "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee "$RUNNER_TEMP/android-result.log"
+            grep -q 'INSTRUMENTATION_STATUS_CODE: 0' "$RUNNER_TEMP/android-result.log"
+            grep -Eq 'OK \(1 tests?\)' "$RUNNER_TEMP/android-result.log"
+          }
+          adb install -t baseline/app/build/outputs/apk/debug/app-debug.apk
+          adb install -t product/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          check UpgradeDeviceTest -e upgradePhase seed
+          adb install -r -t "$RUNNER_TEMP/pristine-product.apk"
+          check UpgradeDeviceTest -e upgradePhase verify
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          marker=$(python3 product/tools/trace-public-preview-fixture.py PublicRateTraceDeviceTest)
+          echo "$marker"
+          test "$marker" = 'Public fixture marker before PublicRateTraceDeviceTest: absent'
+          check PublicRateTraceDeviceTest#observeOfferedRatesOnRealPublicLesson -e publicPreview yes

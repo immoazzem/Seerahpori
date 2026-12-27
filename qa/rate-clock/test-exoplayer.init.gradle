@@ -1,0 +1,7 @@
+// Test-only access to the exact ExoPlayer implementation already in the unmodified Bunny APK.
+// Configuration is not used to assemble the installed product APK.
+allprojects { p ->
+    p.plugins.withId('com.android.application') {
+        p.dependencies.add('androidTestCompileOnly', 'androidx.media3:media3-exoplayer:1.10.1')
+    }
+}
