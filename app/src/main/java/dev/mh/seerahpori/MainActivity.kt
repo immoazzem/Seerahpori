@@ -397,7 +397,7 @@ fun EnrolledCard(item:Enrollment,open:()->Unit) {
         Column(Modifier.fillMaxWidth().padding(20.dp)) {
             Label(item.name,21,FontWeight.Bold,Color.White,Modifier.fillMaxWidth(.70f),3)
             Spacer(Modifier.height(10.dp))
-            if(item.total>0) {
+            if(item.hasKnownProgress) {
                 Label(tr(item.done.bangla()+"/"+item.total.bangla()+" ক্লাস সম্পন্ন",
                     item.done.toString()+"/"+item.total+" lessons completed"),13,FontWeight.Medium,
                     Color(0xFFD5EEE2),Modifier.fillMaxWidth(.69f))
@@ -405,6 +405,9 @@ fun EnrolledCard(item:Enrollment,open:()->Unit) {
                 Box(Modifier.fillMaxWidth(.6f).height(6.dp).clip(CircleShape).background(Color.White.copy(.22f))) {
                     Box(Modifier.fillMaxWidth(item.done.toFloat()/item.total).fillMaxHeight().background(Gold))
                 }
+            } else {
+                Label(tr("অগ্রগতির তথ্য পাওয়া যায়নি","Progress unavailable"),13,FontWeight.Medium,
+                    Color(0xFFD5EEE2),Modifier.fillMaxWidth(.69f))
             }
             Spacer(Modifier.height(27.dp))
             if(item.lastStudy.isNotBlank()) {

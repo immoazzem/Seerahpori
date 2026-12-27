@@ -7,7 +7,10 @@ import org.jsoup.nodes.Element
 import java.net.URI
 import javax.net.ssl.HttpsURLConnection
 
-data class Enrollment(val name:String,val resume:String,val next:String,val done:Int,val total:Int,val lastStudy:String="")
+data class Enrollment(val name:String,val resume:String,val next:String,val done:Int,val total:Int,val lastStudy:String="") {
+    // A 0/0 pair is the existing unknown representation; an unknown is never a status.
+    val hasKnownProgress:Boolean get()=total>0 && done in 0..total
+}
 data class Lesson(val link:String,val name:String,val number:String,val done:Boolean,val homework:Boolean=false)
 data class Chapter(val title:String,val lessons:List<Lesson>)
 data class Syllabus(val sections:List<Chapter>) {
@@ -49,7 +52,6 @@ object Student {
     fun isLibrary(url:String?) = Site.trusted(url) && URI(url!!).path.trimEnd('/') in listOf("/dashboard","/dashboard/courses")
     fun isMedia(link:String) = lesson(link)==link || preview(link)!=null
     private fun Element.label(selector:String)=selectFirst(selector)?.text()?.trim()?.take(180).orEmpty()
-    private val count=Regex("""(\d+)\s*/\s*(\d+)""")
     fun enrollments(doc:Document):List<Enrollment> = enrollments(doc,allowEmpty=true)
 
     private fun enrollments(doc:Document,allowEmpty:Boolean):List<Enrollment> {
@@ -59,9 +61,7 @@ object Student {
             val link=listOf("a.my-course__cta",".my-course__title a","a.my-course__media")
                 .firstNotNullOfOrNull { lesson(item.selectFirst(it)?.attr("href")) } ?: return@mapNotNull null
             val name=item.label(".my-course__title").ifBlank { return@mapNotNull null }
-            val nums=count.find(item.label(".my-course__progress-row").western())?.groupValues
-            val total=nums?.get(2)?.toIntOrNull() ?: 0
-            val done=(nums?.get(1)?.toIntOrNull() ?: 0).coerceIn(0,total)
+            val (done,total)=EnrollmentProgressEvidence.read(item) ?: (0 to 0)
             Enrollment(name,link,item.label(".my-course__next").substringAfter(':').trim(),done,total,item.label(".my-course__meta").substringAfter(':').trim())
         }.distinctBy { slug(it.resume) }
         check(enrolled.isNotEmpty() || (allowEmpty && cards.isEmpty() && EnrollmentEmptyEvidence.confirmed(doc))) {

@@ -220,8 +220,9 @@ internal fun MyCourses(library:Library, open:(String)->Unit,
     loadGroups:()->List<GroupLink> = { StudyPages.groups(Student.fetch(Site.DASHBOARD)) }) {
     var filter by rememberSaveable { mutableIntStateOf(0) }
     val all=library.courses
-    val done=all.filter { it.total>0 && it.done==it.total }
-    val groups=listOf(all,all-done.toSet(),done)
+    val ongoing=all.filter { it.hasKnownProgress && it.done<it.total }
+    val done=all.filter { it.hasKnownProgress && it.done==it.total }
+    val groups=listOf(all,ongoing,done)
     val context=LocalContext.current
     val en=Lang.current
     var notices by remember(all) { mutableStateOf(emptyList<GroupLink>()) }
