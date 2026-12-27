@@ -40,7 +40,7 @@ private fun CourseCategoryVisit.current(load:(String)->PublicCourseIndex,detail:
 @Composable
 internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
     load:(String)->PublicCourseIndex = PublicCourseCategories::load,
-    loadDetail:(String)->PublicCourseDetail = { PublicCourseDetails.parse(it,PublicCourseDetails.fetch(it)) },
+    loadDetail:(String)->PublicCourseDetail = PublicCourseDetails::load,
     loadCampaign:()->CampaignInfo = PublicCampaign::fetch,
     loadBookList:(String)->List<PublicBook> = {PublicBooks.list(PublicBooks.fetch(it))},
     loadBookDetail:(String)->PublicBookDetail = {PublicBooks.detail(it,PublicBooks.fetch(it))},
@@ -324,10 +324,7 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
         }
         item {
             SummaryCard(tr("সাইটে প্রদর্শিত মূল্য","Published price")) {
-                if(info.price.isNotBlank()) Label(info.price,22,FontWeight.Bold,Pine)
-                else Label(tr("মূল্য সাইটে দেখুন","Check price on site"),14,color=Muted)
-                if(info.original.isNotBlank()) Label(tr("আগের মূল্য · ","Previous price · ")+info.original,13,color=Muted)
-                if(info.savings.isNotBlank()) Label(info.savings,13,color=Pine)
+                OrdinaryCourseFeeDisplay(info)
                 Label(tr("মূল্য, অফার, ভর্তি ও প্রবেশাধিকার অফিসিয়াল সাইটে যাচাই করুন।",
                     "Confirm price, offers, enrollment and access on the official site."),13,color=Muted)
                 val canonical=PublicCourseRoutes.detail(info.url)==info.url

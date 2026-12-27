@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)->Unit,openOfficial:(String)->Unit,
     loadCourseIndex:(String)->PublicCourseIndex=PublicCourseCategories::load,
-    loadCourseDetail:(String)->PublicCourseDetail={ PublicCourseDetails.parse(it,PublicCourseDetails.fetch(it)) },
+    loadCourseDetail:(String)->PublicCourseDetail=PublicCourseDetails::load,
     load:(String)->DiscoveryInfo=PublicDiscovery::load) {
     var refresh by remember(route) { mutableIntStateOf(0) }
     if(!PublicDiscovery.allowed(route)) return

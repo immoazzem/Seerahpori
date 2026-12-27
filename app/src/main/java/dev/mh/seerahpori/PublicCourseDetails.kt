@@ -12,7 +12,7 @@ data class BundleEntry(val title:String,val price:String,val meta:String,val url
 data class PublicBundleIntro(val title:String,val paragraphs:List<String>,val introducesItems:Boolean)
 data class PublicInstructor(val name:String,val designation:String="",val biography:List<String> = emptyList())
 data class PublicCourseCategoryLink(val url:String,val title:String)
-data class PublicCourseDetail(val url:String,val title:String,val bundle:Boolean,val category:String="",val overview:List<String> = emptyList(),val instructors:List<PublicInstructor> = emptyList(),val stats:List<String> = emptyList(),val points:List<PointSection> = emptyList(),val modules:List<PublicModule> = emptyList(),val included:List<BundleEntry> = emptyList(),val faq:List<PublicFaq> = emptyList(),val price:String="",val original:String="",val savings:String="",val bonus:List<String> = emptyList(),val relatedBundle:String?=null,val bundleIntros:List<PublicBundleIntro> = emptyList(),val hasPublishedCouponEntry:Boolean=false,val primaryFreePreview:String?=null,val headerCategory:PublicCourseCategoryLink?=null,val introduction:PublicCourseIntroduction?=null,val paymentNotice:String?=null)
+data class PublicCourseDetail(val url:String,val title:String,val bundle:Boolean,val category:String="",val overview:List<String> = emptyList(),val instructors:List<PublicInstructor> = emptyList(),val stats:List<String> = emptyList(),val points:List<PointSection> = emptyList(),val modules:List<PublicModule> = emptyList(),val included:List<BundleEntry> = emptyList(),val faq:List<PublicFaq> = emptyList(),val price:String="",val original:String="",val savings:String="",val bonus:List<String> = emptyList(),val relatedBundle:String?=null,val bundleIntros:List<PublicBundleIntro> = emptyList(),val hasPublishedCouponEntry:Boolean=false,val primaryFreePreview:String?=null,val headerCategory:PublicCourseCategoryLink?=null,val introduction:PublicCourseIntroduction?=null,val paymentNotice:String?=null,val offerWindow:PublicCourseOfferWindow?=null)
 data class PublicHelpInfo(val faq:List<PublicFaq>,val phone:String,val address:String, val support:List<PublicSupportAction> = emptyList())
 
 private fun Element.readText(css:String,limit:Int=240)=selectFirst(css)?.text()?.trim()?.take(limit).orEmpty()
@@ -22,19 +22,29 @@ private fun Element.readFaq(item:String,question:String,answer:String)=select(it
     if(q.isBlank() || a.isBlank()) null else PublicFaq(q,a)
 }
 
-private fun publicGet(url:String):Document {
+private fun publicResponse(url:String):org.jsoup.Connection.Response {
     val reply=Jsoup.connect(url).userAgent("Seerahpori Study/0.5 public discovery")
         .header("Accept","text/html").header("Cache-Control","no-cache")
         .followRedirects(false).timeout(18000).maxBodySize(2*1024*1024).execute()
     check(reply.statusCode()==200 && reply.url().toExternalForm()==url)
     check(reply.contentType()?.startsWith("text/html",ignoreCase=true)==true)
-    return reply.parse()
+    return reply
 }
+
+private fun publicGet(url:String):Document=publicResponse(url).parse()
 
 object PublicCourseDetails {
     fun fetch(url:String):Document {
         require(PublicCourseRoutes.detail(url)==url)
         return publicGet(url)
+    }
+
+    /** Same anonymous course GET as before; do not invent time from the rendered countdown. */
+    fun load(url:String):PublicCourseDetail {
+        require(PublicCourseRoutes.detail(url)==url)
+        val response=publicResponse(url)
+        val clock=CourseFeeClock.capture(java.time.Instant.now(),response.header("Date"),response.header("Age"),android.os.SystemClock::elapsedRealtimeNanos)
+        return parseTimed(url,response.parse(),clock)
     }
 
     /** Only existing app-supported public previews, advertised as free by this same course.
@@ -185,7 +195,10 @@ object PublicCourseDetails {
         return visibleText(clean).take(limit)
     }
 
-    fun parse(url:String,doc:Document):PublicCourseDetail {
+    fun parse(url:String,doc:Document):PublicCourseDetail = parseTimed(url,doc,
+        CourseFeeClock.capture(java.time.Instant.now(),null,null,System::nanoTime))
+
+    private fun parseTimed(url:String,doc:Document,clock:CourseFeeClock):PublicCourseDetail {
         require(PublicCourseRoutes.detail(url)==url)
         doc.selectFirst("link[rel=canonical][href]")?.attr("href")?.let {
             check(PublicCourseRoutes.detail(it)==url)
@@ -238,7 +251,8 @@ object PublicCourseDetails {
             primaryFreePreview=if(bundle) null else primaryFreePreview(main,url,modules),
             headerCategory=if(bundle) null else headerCategory(main),
             introduction=if(bundle) null else PublicCourseIntroduction.read(url,doc,::activeControl),
-            paymentNotice=if(bundle) null else PublicCoursePaymentNotice.read(url,doc,card,::activeControl))
+            paymentNotice=if(bundle) null else PublicCoursePaymentNotice.read(url,doc,card,::activeControl),
+            offerWindow=if(bundle) null else OrdinaryCourseOffers.read(url,doc,card,clock))
     }
 }
 
