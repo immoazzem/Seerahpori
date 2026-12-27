@@ -47,6 +47,18 @@ class OrdinaryCourseOfferTest {
         assertInvalid(primary=timer.replace("<time ","<time style='display: none' "))
         assertInvalid(primary=timer.replace("<time ","<time aria-hidden='true' "))
     }
+    @Test fun timingMarkersInChangedCardOrStickyLayoutAreNotSilentlyDiscarded() {
+        fun assertUnknown(d:org.jsoup.nodes.Document){
+            val offer=PublicCourseDetails.parse(url,d).offerWindow
+            assertNotNull("Selection still found a fee card with timing evidence",offer)
+            assertNull("Cannot verify a changed offer layout",offer!!.end)
+        }
+        assertUnknown(doc(inline="").also {it.select(".price-card").single().wrap("<section></section>")})
+        assertUnknown(doc(inline="").also {it.select("aside").single().removeClass("course-aside")})
+        assertUnknown(doc(inline=sticky.replace(iso,"2034-01-01T00:00:00Z")).also {
+            it.select(".enroll-bar").single().wrap("<section></section>")
+        })
+    }
     @Test fun unrelatedTimerCannotOverrideACourseAndHiddenDecorativeDigitsAreNormal(){
         val markup=timer.replace(">12:34</time>","><span class='offer-timer__unit' aria-hidden='true'>১২</span></time>")
         val decoy=timer.replace(iso,"2034-04-01T01:02:03Z")
