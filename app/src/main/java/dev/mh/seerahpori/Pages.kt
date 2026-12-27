@@ -14,7 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun CoursePage(index: Int, saved: List<Page>, signedIn: Boolean, close: () -> Unit, open: (String) -> Unit, edit: (Page) -> Unit) {
+fun CoursePage(index: Int, saved: List<Page>, accountState: LibraryState, close: () -> Unit, open: (String) -> Unit, edit: (Page) -> Unit) {
     val course = courses[index]
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp,vertical = 4.dp),
@@ -39,7 +39,7 @@ fun CoursePage(index: Int, saved: List<Page>, signedIn: Boolean, close: () -> Un
                 }
                 Spacer(Modifier.height(20.dp))
                 Action(tr("আমার কোর্স খুলুন","Open my courses"),Modifier.fillMaxWidth()) { open(Student.MINE) }
-                if (!signedIn) {
+                if (accountState == LibraryState.SignedOut) {
                     Spacer(Modifier.height(9.dp))
                     Label(tr("কোর্স কেনা থাকলে লগইন করে সব ক্লাস দেখুন।",
                         "Sign in to see all the lessons in your course."),14,color = Muted)
@@ -183,12 +183,20 @@ fun EditPage(page: Page, existing: Boolean, close: () -> Unit, commit: (Page, Bo
 }
 
 @Composable
-fun Settings(signedIn: Boolean, clearing: Boolean, toggle: () -> Unit, open: (String) -> Unit, clear: () -> Unit) {
+fun Settings(accountState: LibraryState, clearing: Boolean, toggle: () -> Unit, open: (String) -> Unit, clear: () -> Unit) {
     var confirm by rememberSaveable { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(),contentPadding = PaddingValues(20.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Label(tr("সেটিংস","Settings"),25,FontWeight.Bold) }
         item { RowItem(Glyph.GLOBE,tr("অ্যাপের ভাষা","App language"),tr("Switch to English","বাংলা ব্যবহার করুন"),toggle) }
-        item { RowItem(Glyph.LOCK,tr("আমার অ্যাকাউন্ট","My account"),if(signedIn) tr("প্রোফাইল ও লগইন তথ্য","Profile and sign-in details") else tr("মোবাইল নম্বর বা ইমেইল দিয়ে লগইন করুন","Sign in with your phone or email")) { open(StudyRoutes.PROFILE) } }
+        item {
+            val hint = when (accountState) {
+                LibraryState.Checking -> tr("অ্যাকাউন্টের অবস্থা দেখা হচ্ছে…","Checking account status…")
+                LibraryState.Unavailable -> tr("অ্যাকাউন্টের অবস্থা জানা যায়নি","Couldn’t check account status")
+                LibraryState.Ready -> tr("প্রোফাইল ও লগইন তথ্য","Profile and sign-in details")
+                LibraryState.SignedOut -> tr("মোবাইল নম্বর বা ইমেইল দিয়ে লগইন করুন","Sign in with your phone or email")
+            }
+            RowItem(Glyph.LOCK,tr("আমার অ্যাকাউন্ট","My account"),hint) { open(StudyRoutes.PROFILE) }
+        }
         item { RowItem(Glyph.EXIT,if (clearing) tr("মুছে ফেলা হচ্ছে…","Clearing…") else tr("সেশন মুছুন","Clear session"),
             tr("এই অ্যাপ থেকে লগআউট করুন","Sign out on this device")) { if (!clearing) confirm = true } }
         item { Spacer(Modifier.height(6.dp)); Label(tr("গোপনীয়তা","Privacy"),19,FontWeight.Bold) }

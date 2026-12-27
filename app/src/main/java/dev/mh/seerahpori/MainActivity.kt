@@ -198,11 +198,11 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                     publicCatalog -> PublicBookCatalog(back,launch,loadPublicBookList,loadPublicBookDetail)
                     publicLearning -> PublicLearningPage(back,open,launch,position=learningPosition,visit=learningVisit,load=loadLearning)
                     screen.isNotEmpty() -> key(accountGeneration) { StudentDestination(screen,library,sync,open,back,loadStudentService,openOfficialStudentService,readQuizDocument,readProfileDocument) }
-                    detail >= 0 -> CoursePage(detail, saved, ready, back, open) { edit = it }
+                    detail >= 0 -> CoursePage(detail, saved, library.status, back, open) { edit = it }
                     tab == 0 -> Home(homeScroll, recent, library, sync, open, toggleLanguage) { detail = it }
                     tab == 1 -> key(accountGeneration) { BookShelf(library,open,sync) }
                     tab == 2 -> SavedPage(saved, open, { edit = it }) { tab = 0 }
-                    else -> Settings(ready, clearing, toggleLanguage, open, clear)
+                    else -> Settings(library.status, clearing, toggleLanguage, open, clear)
                 }
             }
             if (!publicLearning && publicService.isEmpty() && !publicHelp && !publicCourses && !publicCatalog && detail < 0 && screen.isEmpty()) BottomBar(tab) { tab = it }
@@ -277,9 +277,12 @@ private fun Home(scroll: LazyListState, recent: Page?, library: Library, sync: (
                         tr("সংযোগ পরীক্ষা করে আবার চেষ্টা করুন","Check your connection and retry"),sync)
                     TextButton(onClick={open(Site.DASHBOARD)}) { Label(tr("আবার লগইন","Sign in again"),14,color=Pine) }
                 }
-                else -> DashboardCard { open(Site.DASHBOARD) }
+                LibraryState.SignedOut -> DashboardCard { open(Site.DASHBOARD) }
+                LibraryState.Checking -> SummaryCard(
+                    tr("কোর্সের তালিকা লোড হচ্ছে…","Checking your courses…"),
+                    modifier=Modifier.semantics { liveRegion=LiveRegionMode.Polite }
+                ) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             }
-            if(library.status==LibraryState.Checking) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top=7.dp))
             if(recent!=null && Student.isMedia(recent.link) &&
                 library.courses.none { it.resume==recent.link } &&
                 (Student.preview(recent.link)!=null || library.courses.any { Student.slug(it.resume)==Student.slug(recent.link) })) {
