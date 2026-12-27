@@ -65,15 +65,26 @@ internal object OrdinaryCourseOffers {
 
     fun read(url:String,doc:Document,selectedCard:Element?,clock:CourseFeeClock):PublicCourseOfferWindow? {
         if(PublicCourseRoutes.detail(url)!=url || !url.startsWith(Site.CATALOG+"/")) return null
-        val primary=doc.select("main > .course-layout > aside.course-aside > .price-card > .offer-timer")
-        val copies=doc.select(".page > .enroll-bar > .enroll-bar__inner > .enroll-bar__info > .enroll-bar__pricing > .offer-timer")
-        val hints=doc.select("main > .course-layout > aside.course-aside > .price-card .offer-timer--card, main > .course-layout > aside.course-aside > .price-card .offer-timer__units, .page > .enroll-bar .offer-timer--inline, .page > .enroll-bar .offer-timer__inline-time")
-        if(primary.isEmpty() && copies.isEmpty() && hints.isEmpty()) return null
+        val main=doc.select("main").singleOrNull()
+        val owner=main?.closest(".page")
+        val scope=owner ?: doc.body()
+        fun relevantBar(el:Element):Boolean=el.closest("footer,header,nav")==null &&
+            (owner==null || el.closest(".page")===owner)
+        // Discover evidence more broadly than the accepted layout. If a publisher nests the selected
+        // card or sticky strip differently, keep its marker as a warning, never verify it by guessing.
+        val markers=".offer-timer, .offer-timer--card, .offer-timer--inline, .offer-timer__units, .offer-timer__inline-time"
+        val cardHints=doc.select("main .price-card").flatMap { it.select(markers) }
+        val barHints=scope.select(".enroll-bar").filter(::relevantBar).flatMap { it.select(markers) }
+        val hints=cardHints+barHints
+        if(hints.isEmpty()) return null
         val unknown=PublicCourseOfferWindow(null,clock)
-        // A known timing marker in a changed fee-card/sticky layout is not an ordinary untimed price.
+        if(main==null) return unknown
+        val primary=main.select("aside.course-aside > .price-card > .offer-timer").filter {
+            it.parent()?.parent()?.parent()?.let { l -> l.hasClass("course-layout") && l.parent()===main }==true
+        }
+        val copies=scope.select(".page > .enroll-bar > .enroll-bar__inner > .enroll-bar__info > .enroll-bar__pricing > .offer-timer").filter(::relevantBar)
         val containers=(primary.toList()+copies.toList()).toSet()
         if(hints.any { it.closest(".offer-timer") !in containers }) return unknown
-        val main=doc.select("main").singleOrNull() ?: return unknown
         val page=main.parent()?.takeIf { it.hasClass("page") } ?: return unknown
         val canonical=doc.select("head link[rel]").filter { node ->
             node.attr("rel").split(Regex("\\s+")).any { it.equals("canonical",true) }
