@@ -20,10 +20,24 @@ internal object EnrollmentEmptyEvidence {
         val words=node.getAllElements().filter(::visible).map { it.ownText().trim() }.filter(String::isNotBlank)
         return Normalizer.normalize(words.joinToString(" ").replace(Regex("\\s+")," ").trim(),Normalizer.Form.NFC)
     }
+    private fun qualifiedView(doc:Document,main:Element):Boolean {
+        // Even a dedicated URL can show just one tab or filter; an accessible label outside
+        // the visible text can qualify its scope. Unknown qualifiers are not account-wide proof.
+        val region=main.getAllElements().toList()+main.parents()
+        if(region.any { e ->
+            e.attr("role").lowercase().split(Regex("\\s+")).any { it in setOf("tab","tablist","tabpanel","combobox","listbox") } ||
+                listOf("aria-label","aria-labelledby","aria-describedby","aria-details","title","data-filter","data-tab")
+                    .any { e.attr(it).isNotBlank() }
+        }) return true
+        val ids=region.map { it.id() }.filter(String::isNotBlank).toSet()
+        return ids.isNotEmpty() && doc.select("[aria-controls]").any { control ->
+            control.attr("aria-controls").trim().split(Regex("\\s+")).any { it in ids }
+        }
+    }
     fun confirmed(doc:Document):Boolean {
         if(doc.location()!=Student.MINE) return false
         val main=doc.select("main").singleOrNull()?.takeIf { it.hasClass("dash") && visible(it) } ?: return false
-        if(main.ownText().isNotBlank() || main.selectFirst(".my-course")!=null) return false
+        if(main.ownText().isNotBlank() || main.selectFirst(".my-course")!=null || qualifiedView(doc,main)) return false
         val head=main.select("header.my-courses__head").singleOrNull() ?: return false
         val heading=main.select("h1").singleOrNull()?.takeIf { it.closest("header")===head && visible(it) } ?: return false
         val notice=main.select(".my-courses__empty").singleOrNull() ?: return false
@@ -32,6 +46,6 @@ internal object EnrollmentEmptyEvidence {
         if(main.selectFirst("form, button, input, select, textarea, a[href], [role=tab], [role=tablist], [role=button]")!=null) return false
         val courseHeading=Normalizer.normalize("আমার কোর্স",Normalizer.Form.NFC)
         return text(head)==courseHeading && text(heading)==courseHeading &&
-            text(notice).removeSuffix("।")==Normalizer.normalize("কোনো কোর্স নেই",Normalizer.Form.NFC)
+            text(notice).removeSuffix("।")==Normalizer.normalize("আপনি এখনো কোনো কোর্সে এনরোল করেননি",Normalizer.Form.NFC)
     }
 }
