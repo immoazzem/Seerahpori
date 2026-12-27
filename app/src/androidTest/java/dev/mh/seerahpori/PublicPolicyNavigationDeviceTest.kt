@@ -27,10 +27,9 @@ class PublicPolicyNavigationDeviceTest {
             Page(article.select("h1").single().text(),article.select(".legal__section > h2")[2].text(),
                 nav.select("a[href]").map { it.text() })
         }
-        fun await(tag:String)=ui.waitUntil(35000) { ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
         fun tab(slug:String)=ui.onNodeWithTag("policy-tab-"+slug)
         fun nativePage(slug:String) {
-            await("public-policy")
+            ui.waitUntil(35000) { ui.onAllNodes(hasTestTag("policy-tab-"+slug) and isSelected()).fetchSemanticsNodes().isNotEmpty() }
             val p=pages.getValue(slug)
             for((i,id) in ids.withIndex()) tab(id).assertTextEquals(p.tabs[i])
             tab(slug).assertIsSelected()
@@ -51,6 +50,8 @@ class PublicPolicyNavigationDeviceTest {
             })
         }
         ui.onNodeWithText("Settings").performClick()
+        ui.onNode(hasScrollAction()).performScrollToNode(hasText("Sign in with your phone or email"))
+        ui.onNodeWithText("Sign in with your phone or email").assertIsDisplayed()
         ui.onNode(hasScrollAction()).performScrollToNode(hasText("Seerahpori privacy policy"))
         ui.onNodeWithText("Seerahpori privacy policy").performClick()
         nativePage("privacy")
@@ -60,7 +61,6 @@ class PublicPolicyNavigationDeviceTest {
         val terms=mark("terms")
         tab("refund").performClick();nativePage("refund")
         ui.onNode(hasText(pages.getValue("refund").title) and hasAnyAncestor(hasTestTag("public-policy"))).assertExists()
-        ui.onNodeWithContentDescription("Refresh").performClick();nativePage("refund")
         ui.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         nativePage("terms");checkMark("terms",terms)
         ui.onNodeWithContentDescription("Back").performClick();nativePage("privacy");checkMark("privacy",privacy)

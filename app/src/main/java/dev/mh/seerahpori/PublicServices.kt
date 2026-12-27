@@ -5,7 +5,8 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
 data class PolicySection(val title:String,val lines:List<String>)
-data class PublicPolicy(val url:String,val title:String,val lead:String,val updated:String,val sections:List<PolicySection>)
+data class PublicPolicy(val url:String,val title:String,val lead:String,val updated:String,val sections:List<PolicySection>,
+    val header:PolicyHeader=PolicyHeader())
 data class PracticeOption(val title:String,val description:String,val defaultSelected:Boolean=false)
 data class PracticeInfo(val title:String,val lead:String,val difficulties:List<PracticeOption>,val lengths:List<PracticeOption>,val warning:String)
 
@@ -50,8 +51,9 @@ object PublicServices {
             require(lines.isNotEmpty() && lines.size<=100)
             PolicySection(title,lines)
         }
-        return PublicPolicy(url,value(article,"h1.legal__title"),value(article,"p.legal__lead"),
-            value(article,"p.legal__updated"),body)
+        val title=value(article,"h1.legal__title")
+        return PublicPolicy(url,title,value(article,"p.legal__lead"),value(article,"p.legal__updated"),body,
+            PolicyNavigation.header(url,doc,article,title))
     }
     fun practice(doc:Document):PracticeInfo {
         val main=required(doc,"main.cq")
