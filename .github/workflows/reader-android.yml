@@ -114,6 +114,7 @@ jobs:
             if [[ "$GITHUB_REF_NAME" == "qa/native-bookmark-draft-restoration" ]]; then
               runCheck 'BookmarkDraftLauncherDeviceTest#newGuideBookmarkDraftSurvivesRecreationUntilExplicitSave' || failed=1
               runCheck 'BookmarkDraftLauncherDeviceTest#savedNoteEditSurvivesRecreationAndCancelKeepsOriginal' || failed=1
+              runCheck 'BookmarkDraftLauncherDeviceTest#removedSavedPublicBookmarkIsNotRestoredAsANewDraft' || failed=1
             fi
             if [[ "$GITHUB_REF_NAME" == "qa/native-duplicate-enrollment-evidence" || "$GITHUB_REF_NAME" == "qa/native-bookmark-draft-restoration" ]]; then
               runCheck DuplicateEnrollmentLauncherDeviceTest || failed=1

@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.webkit.CookieManager
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -141,6 +142,49 @@ class BookmarkDraftLauncherDeviceTest {
             title().assertTextEquals(original.title)
             note().assertTextEquals(original.note)
             report("Saved-tab draft: title and multiline note survived; Cancel plus reopen showed only the original, not the discarded draft.")
+        }
+    }
+
+    @Test fun removedSavedPublicBookmarkIsNotRestoredAsANewDraft() {
+        val course=courses.first()
+        val link=course.preview(course.samples.first())
+        val savedPublic=Page(link,"Temporary public bookmark","Fixture starting text")
+        val readded=Page(link,"Re-added public bookmark","Independent replacement text")
+        try {
+            withLauncher { scenario ->
+                ui.onNodeWithText("Saved").performClick()
+                // A second local view may save/remove bookmarks while this Activity is stopped.
+                scenario.moveToState(Lifecycle.State.CREATED)
+                store.save(savedPublic)
+                scenario.moveToState(Lifecycle.State.RESUMED)
+                ui.onNodeWithText(savedPublic.title).assertExists()
+                ui.onAllNodesWithContentDescription("Edit note").onFirst().performClick()
+                title().assertTextEquals(savedPublic.title)
+                note().performTextReplacement("Do not resurrect these words")
+                scenario.moveToState(Lifecycle.State.CREATED)
+                store.remove(link)
+                scenario.recreate()
+                scenario.moveToState(Lifecycle.State.RESUMED)
+                ui.waitForIdle()
+                assertEquals(listOf(original),store.all())
+                val count=ui.onAllNodesWithTag("notes").fetchSemanticsNodes().size
+                report("Previously saved public entry no longer exists; editor count="+count+"; original seed intact.")
+                assertEquals("Missing saved bookmark incorrectly restored as a new public bookmark draft",0,count)
+                // Reappearance of the same URL is not authorization to reopen an abandoned draft.
+                scenario.moveToState(Lifecycle.State.CREATED)
+                store.save(readded)
+                scenario.moveToState(Lifecycle.State.RESUMED)
+                ui.onNodeWithText(readded.title).assertExists()
+                note().assertDoesNotExist()
+                ui.onAllNodesWithContentDescription("Edit note").onFirst().performClick()
+                title().assertTextEquals(readded.title)
+                note().assertTextEquals(readded.note)
+                ui.onNodeWithContentDescription("Cancel").performClick()
+                assertEquals(listOf(readded,original),store.all())
+                report("Removed record stayed absent; the same URL re-added locally stayed closed until tapped and opened only its new text.")
+            }
+        } finally {
+            if(store.all().any { it==savedPublic || it==readded }) store.remove(link)
         }
     }
 }
