@@ -95,7 +95,16 @@ class PublicLearningScreenTest {
         await("learning-list");tag("learning-list").performScrollToNode(hasText("Original vision"))
         tag("learning-vision-courses").assertIsDisplayed()
         ui.onNodeWithContentDescription("Refresh").performClick()
-        ui.waitUntil(10000){ loadCount.get()>=2 && ui.onAllNodesWithTag("learning-list").fetchSemanticsNodes().isNotEmpty() }
+        // Query Compose on every poll so Robolectric can settle the fresh revision even before
+        // the background fetch increments the counter. The count and new source are both required.
+        try { ui.waitUntil(10000){
+            val listVisible=ui.onAllNodesWithTag("learning-list").fetchSemanticsNodes().isNotEmpty()
+            listVisible && loadCount.get()>=2
+        } } catch(t:Throwable) {
+            throw AssertionError("Refresh did not replace the source: calls="+loadCount.get()+
+                " lists="+ui.onAllNodesWithTag("learning-list").fetchSemanticsNodes().size+
+                " retry="+ui.onAllNodesWithText("Retry").fetchSemanticsNodes().size,t)
+        }
         tag("learning-list").performScrollToNode(hasText("Revised method"));tag("learning-method-courses").assertTextContains("Revised method")
         tag("learning-list").performScrollToNode(hasText("Steady learning"));tag("learning-vision-courses").assertDoesNotExist()
         ui.runOnIdle { assertTrue(visited.isEmpty());assertTrue(external.isEmpty()) }
@@ -126,7 +135,7 @@ class PublicLearningScreenTest {
         assertEquals(before,tag("learning-method-courses").fetchSemanticsNode().boundsInRoot.top,1f)
         // A deliberate Refresh does not keep showing stale actions when revalidation is unavailable.
         ui.onNodeWithContentDescription("Refresh").performClick()
-        ui.waitUntil(10000){ attempts.get()==2 && ui.onAllNodesWithText("Retry").fetchSemanticsNodes().isNotEmpty() }
+        ui.waitUntil(10000){ ui.onAllNodesWithText("Retry").fetchSemanticsNodes().isNotEmpty() && attempts.get()==2 }
         tag("learning-list").assertDoesNotExist()
         offline.set(false);ui.onNodeWithText("Retry").performClick();await("learning-list")
         tag("learning-list").performScrollToNode(hasTestTag("learning-method-courses"))

@@ -24,9 +24,14 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager "platforms;android-36" "build-tools;35.0.0"
+          # A preceding diagnostic failed to fetch Robolectric's published API 35 instrumented
+          # runtime before loading the test class. Use the same Maven Central coordinate via its
+          # canonical Apache host for this disposable runner's test JVM, not an APK dependency.
+          export JAVA_TOOL_OPTIONS="-Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2"
+          curl --fail --silent --show-error --head 'https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/15-robolectric-13954326-i7/android-all-instrumented-15-robolectric-13954326-i7.jar' | grep -Ei '^HTTP/|^Content-Length:'
           bash tools/prepare-host-robolectric.sh
           rc=0
-          ./gradlew --init-script "$RUNNER_TEMP/seerah-robolectric.init.gradle" :app:testDebugUnitTest --tests 'dev.mh.seerahpori.PublicLearningScreenTest.alreadyReadGuideSurvivesCatalogBackWithoutNetworkButExplicitRefreshChecksAgain' || rc=$?
+          ./gradlew --init-script "$RUNNER_TEMP/seerah-robolectric.init.gradle" :app:testDebugUnitTest --tests 'dev.mh.seerahpori.PublicLearningScreenTest.alreadyReadGuideSurvivesCatalogBackWithoutNetworkButExplicitRefreshChecksAgain' --tests 'dev.mh.seerahpori.PublicLearningScreenTest.refreshReplacesTheFirstSectionLinkAndWithdrawsTheOtherWithoutBorrowingHero' || rc=$?
           python3 - <<'PY'
           from pathlib import Path
           from xml.etree.ElementTree import parse
