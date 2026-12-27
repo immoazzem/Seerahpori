@@ -64,4 +64,19 @@ class EnrollmentEvidenceTest {
         assertTrue(result.courses.isEmpty())
         assertEquals(listOf(Student.MINE),paths)
     }
+    @Test fun noCoursesInAViewIsNotANoEnrollmentsStatement() {
+        assertTrue("A generic no-items label is not a whole-account assertion",
+            runCatching {Student.enrollments(f.doc(f.heading+f.generic))}.isFailure)
+    }
+    @Test fun aFilterContextNeverCertifiesWholeAccountAbsenceEvenWithAnAffirmativeSentence() {
+        fun scoped(attr:String)=f.doc(f.heading+f.zero.replace("<section ","<section "+attr+" "))
+        val docs=listOf(f.doc(f.completedTab),scoped("role='tabpanel'"),scoped("aria-label='Completed courses'"),
+            scoped("aria-labelledby='selected-course-filter'"),
+            org.jsoup.Jsoup.parse("<main class='dash' aria-label='Completed courses'>"+f.heading+f.zero+"</main>",Student.MINE),
+            org.jsoup.Jsoup.parse("<div role='tabpanel'><main class='dash'>"+f.heading+f.zero+"</main></div>",Student.MINE),
+            org.jsoup.Jsoup.parse("<button aria-pressed='true' aria-controls='course-panel'>Completed</button>"+
+                "<main class='dash' id='course-panel'>"+f.heading+f.zero+"</main>",Student.MINE))
+        for(doc in docs) assertTrue("Filtered course state is not a full-library result",
+            runCatching {Student.enrollments(doc)}.isFailure)
+    }
 }

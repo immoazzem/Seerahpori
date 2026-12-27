@@ -9,7 +9,10 @@ internal object EnrollmentHomeFixture {
     const val newTitle="Fixture second course"
     const val heading="<header class='my-courses__head'><h1>আমার কোর্স</h1></header>"
     const val otherHeading="<header class='my-courses__head'><h1>আমার বই</h1></header>"
-    const val zero="<section class='my-courses__empty'><p>কোনো কোর্স নেই।</p></section>"
+    // Both labels are invented for the test; neither claims to reproduce the provider's account page.
+    const val generic="<section class='my-courses__empty'><p>কোনো কোর্স নেই।</p></section>"
+    const val zero="<section class='my-courses__empty'><p>আপনি এখনো কোনো কোর্সে এনরোল করেননি।</p></section>"
+    val completedTab:String get()=heading+generic.replace("<section ","<section role='tabpanel' aria-label='Completed courses' ")
     fun doc(content:String,url:String=Student.MINE):Document =
         Jsoup.parse("<main class='dash'>"+content+"</main>",url)
     fun card(name:String,slug:String) =

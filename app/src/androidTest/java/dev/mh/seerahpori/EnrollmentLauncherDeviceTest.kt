@@ -38,7 +38,7 @@ class EnrollmentLauncherDeviceTest {
         val routes=CopyOnWriteArrayList<String>()
         val instances=CopyOnWriteArrayList<String>()
         val expected=listOf(Student.MINE,Student.MINE,Site.DASHBOARD,Student.MINE,Site.DASHBOARD,Student.MINE)
-        val content=listOf(f.heading+f.card(f.oldTitle,"fixture-first"),f.otherHeading,
+        val content=listOf(f.heading+f.card(f.oldTitle,"fixture-first"),f.completedTab,
             "<section class='dash__courses'></section>",f.heading,f.card(f.newTitle,"fixture-second"),f.heading+f.zero)
         val start=context.packageManager.getLaunchIntentForPackage(context.packageName)!!
         assertEquals(Intent.ACTION_MAIN,start.action)
@@ -66,8 +66,10 @@ class EnrollmentLauncherDeviceTest {
                 awaited(f.oldTitle)
                 ui.onNodeWithTag("home-list").performScrollToNode(hasContentDescription(refresh))
                 ui.onNodeWithContentDescription(refresh).performClick()
-                awaited(unknown)
-                ui.onNodeWithText(zero).assertDoesNotExist()
+                ui.waitUntil(15000) { listOf(unknown,zero).any { label -> ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() } }
+                assertTrue("A filtered no-courses panel was rendered as an empty enrollment list",
+                    ui.onAllNodesWithText(zero).fetchSemanticsNodes().isEmpty())
+                ui.onNodeWithText(unknown).assertExists()
                 ui.onNodeWithText(f.oldTitle).assertDoesNotExist()
                 ui.onNodeWithTag("enrolled-course").assertDoesNotExist()
                 ui.onNodeWithText(retry).performClick()

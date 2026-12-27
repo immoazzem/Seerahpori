@@ -96,8 +96,10 @@ jobs:
             echo 'Synthetic account Home and existing synthetic account journeys only. No sign-in, real account, submissions, or paid content.'
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
-            runCheck EnrollmentHomeDeviceTest
-            runCheck EnrollmentLauncherDeviceTest
+            failed=0
+            runCheck EnrollmentHomeDeviceTest || failed=1
+            runCheck EnrollmentLauncherDeviceTest || failed=1
+            if (( failed )); then exit 1; fi
             runCheck AccountBookShelfDeviceTest
             runCheck EnrolledQuizJourneyDeviceTest
             runCheck EnrolledRankingJourneyDeviceTest
