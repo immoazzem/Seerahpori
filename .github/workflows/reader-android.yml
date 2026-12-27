@@ -17,7 +17,9 @@ permissions:
 jobs:
   reader:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # The new live guest route and fresh-emulator education run with every inherited check.
+    # This is the outer job limit only; no Android input, clock or identity timeout changes.
+    timeout-minutes: ${{ github.ref_name == 'qa/native-home-guide-catalog-links' && 30 || 20 }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -269,6 +271,11 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager "platforms;android-36" "build-tools;35.0.0"
+          if [[ "$GITHUB_REF_NAME" == "qa/native-home-guide-catalog-links" ]]; then
+            # Same Robolectric runtime coordinate; use the Maven Central host verified by the
+            # API 35 guest Back diagnostic. This is only the disposable host-test JVM.
+            export JAVA_TOOL_OPTIONS="-Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2"
+          fi
           bash tools/prepare-host-robolectric.sh
           ./gradlew --init-script "$RUNNER_TEMP/seerah-robolectric.init.gradle" :app:testDebugUnitTest :app:lintRelease
           python3 - <<'PY'

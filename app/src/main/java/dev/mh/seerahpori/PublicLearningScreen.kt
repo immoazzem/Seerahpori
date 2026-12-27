@@ -13,12 +13,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
+/** Public homepage snapshot only. Kept in memory for the current visit, never persisted. */
+internal class LearningGuideVisit { var guide by mutableStateOf<LearningGuide?>(null) }
+
 @Composable
 internal fun PublicLearningPage(
     close: () -> Unit,
     openNative: (String) -> Unit,
     openOfficial: (String) -> Unit,
     position: LazyListState = rememberLazyListState(),
+    visit: LearningGuideVisit = remember { LearningGuideVisit() },
     load: () -> LearningGuide = PublicLearning::fetch,
 ) {
     var revision by remember { mutableIntStateOf(0) }
@@ -26,14 +30,19 @@ internal fun PublicLearningPage(
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconAction(Glyph.BACK, tr("ফিরুন", "Back"), onClick = close)
             Label(tr("শেখার পরিচিতি", "Learning guide"), 23, FontWeight.Bold, modifier = Modifier.weight(1f))
-            IconAction(Glyph.REFRESH, tr("হালনাগাদ", "Refresh")) { position.requestScrollToItem(0); revision++ }
+            IconAction(Glyph.REFRESH, tr("হালনাগাদ", "Refresh")) { visit.guide=null; position.requestScrollToItem(0); revision++ }
         }
         // This remains available when the online layout is unrecognised or the request fails.
         TextButton(onClick = { openOfficial(PublicHelp.ROOT) }, modifier = Modifier.align(Alignment.End).testTag("learning-source")) {
             Label(tr("অফিসিয়াল হোমপেজ দেখুন ↗", "View official homepage ↗"), 13, FontWeight.Medium, Pine)
         }
         key(revision) {
-            Online(PublicHelp.ROOT, {}, { load() }) { data ->
+            val data=visit.guide
+            if(data==null) {
+                Online(PublicHelp.ROOT, {}, { load() }) { fresh->
+                    SideEffect { visit.guide=fresh }
+                }
+            } else {
                 LazyColumn(Modifier.fillMaxSize().testTag("learning-list"), state=position,
                     contentPadding = PaddingValues(18.dp, 6.dp, 18.dp, 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {

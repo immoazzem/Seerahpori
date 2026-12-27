@@ -41,8 +41,35 @@ class LearningSectionCatalogDeviceTest {
             cta.performTouchInput { click() }
             await("public-course-search");ui.onNodeWithTag("public-course-list").assertIsDisplayed()
             if(i==0) {
-                val owner=inst.uiAutomation.rootInActiveWindow?.packageName?.toString()
-                assertEquals("Expected app to own Back",inst.targetContext.packageName,owner)
+                // Compose can expose the catalog before Android publishes its input owner.
+                // Never send a global key to a missing/wrong window; no second Back or tap.
+                val expected=inst.targetContext.packageName
+                var stable=0L
+                var lastOwner:String?=null
+                var lastFocus=false
+                var confirmedWindow=false
+                fun windowNamesMain():Boolean {
+                    val fd=inst.uiAutomation.executeShellCommand("dumpsys window")
+                    val focus=android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).bufferedReader().useLines { lines->
+                        lines.map { it.trim() }.singleOrNull { it.startsWith("mCurrentFocus=") }
+                    } ?: return false
+                    val component=Regex("""\bu\d+\s+([^\s}]+)""").find(focus)?.groupValues?.get(1) ?: return false
+                    return component==expected+"/"+expected+".MainActivity" || component==expected+"/.MainActivity"
+                }
+                try { ui.waitUntil(6000) {
+                    if(android.os.Build.VERSION.SDK_INT>=33) inst.uiAutomation.clearCache()
+                    lastOwner=inst.uiAutomation.rootInActiveWindow?.packageName?.toString()
+                    ui.activityRule.scenario.onActivity { activity->lastFocus=activity.hasWindowFocus() }
+                    // WindowManager names the actual recipient even when accessibility has no root.
+                    // A non-null conflicting accessibility owner always fails the gate.
+                    confirmedWindow=lastFocus && windowNamesMain()
+                    val now=android.os.SystemClock.elapsedRealtime()
+                    if(!confirmedWindow || lastOwner!=null && lastOwner!=expected) stable=0L else if(stable==0L) stable=now
+                    stable>0L && now-stable>=350L
+                } } catch(t:Throwable) {
+                    throw AssertionError("No stable guest catalog input owner before Back: owner="+lastOwner+" focus="+lastFocus+" wmMain="+confirmedWindow,t)
+                }
+                inst.sendStatus(2,Bundle().apply { putString("stream","Guide catalog Back owner: confirmed focused MainActivity window="+confirmedWindow+", accessibility="+lastOwner+"; one key.\n") })
                 inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
             } else ui.onNodeWithContentDescription("Back").performClick()
             await("learning-list")

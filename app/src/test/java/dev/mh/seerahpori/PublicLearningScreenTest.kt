@@ -95,9 +95,51 @@ class PublicLearningScreenTest {
         await("learning-list");tag("learning-list").performScrollToNode(hasText("Original vision"))
         tag("learning-vision-courses").assertIsDisplayed()
         ui.onNodeWithContentDescription("Refresh").performClick()
-        ui.waitUntil(10000){ loadCount.get()>=2 && ui.onAllNodesWithTag("learning-list").fetchSemanticsNodes().isNotEmpty() }
+        // Query Compose on every poll so Robolectric can settle the fresh revision even before
+        // the background fetch increments the counter. The count and new source are both required.
+        try { ui.waitUntil(10000){
+            val listVisible=ui.onAllNodesWithTag("learning-list").fetchSemanticsNodes().isNotEmpty()
+            listVisible && loadCount.get()>=2
+        } } catch(t:Throwable) {
+            throw AssertionError("Refresh did not replace the source: calls="+loadCount.get()+
+                " lists="+ui.onAllNodesWithTag("learning-list").fetchSemanticsNodes().size+
+                " retry="+ui.onAllNodesWithText("Retry").fetchSemanticsNodes().size,t)
+        }
         tag("learning-list").performScrollToNode(hasText("Revised method"));tag("learning-method-courses").assertTextContains("Revised method")
         tag("learning-list").performScrollToNode(hasText("Steady learning"));tag("learning-vision-courses").assertDoesNotExist()
         ui.runOnIdle { assertTrue(visited.isEmpty());assertTrue(external.isEmpty()) }
+    }
+
+    @Test fun alreadyReadGuideSurvivesCatalogBackWithoutNetworkButExplicitRefreshChecksAgain() {
+        val attempts=java.util.concurrent.atomic.AtomicInteger()
+        val offline=java.util.concurrent.atomic.AtomicBoolean(false)
+        val external=mutableListOf<String>()
+        ui.setContent { StudyTheme(true) {
+            Shell(emptyList(),null,false,Library(LibraryState.SignedOut),{},{external.add(it)},{},{_,_->},{},
+                loadPublicCourseList={PublicCourseIndex(emptyList(),emptyList())},loadLearning={
+                    val n=attempts.incrementAndGet()
+                    if(offline.get()) error("Synthetic guest homepage is offline")
+                    fixture().let { it.copy(method=it.method.copy(catalogLabel=if(n==1) "Initial link" else "Revised link")) }
+                })
+        } }
+        tag("home-list").performScrollToNode(hasTestTag("home-learning"));tag("home-learning").performClick();await("learning-list")
+        tag("learning-list").performScrollToNode(hasTestTag("learning-method-courses"))
+        tag("learning-method-courses").performScrollTo().assertTextContains("Initial link")
+        val before=tag("learning-method-courses").fetchSemanticsNode().boundsInRoot.top
+        tag("learning-method-courses").performClick();await("public-course-search")
+        offline.set(true)
+        ui.onNodeWithContentDescription("Back").performClick()
+        ui.waitUntil(10000) { attempts.get()>1 || ui.onAllNodesWithTag("learning-list").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("Catalog Back must not refetch a guide the learner already opened",1,attempts.get())
+        await("learning-list");tag("learning-method-courses").assertIsDisplayed()
+        assertEquals(before,tag("learning-method-courses").fetchSemanticsNode().boundsInRoot.top,1f)
+        // A deliberate Refresh does not keep showing stale actions when revalidation is unavailable.
+        ui.onNodeWithContentDescription("Refresh").performClick()
+        ui.waitUntil(10000){ ui.onAllNodesWithText("Retry").fetchSemanticsNodes().isNotEmpty() && attempts.get()==2 }
+        tag("learning-list").assertDoesNotExist()
+        offline.set(false);ui.onNodeWithText("Retry").performClick();await("learning-list")
+        tag("learning-list").performScrollToNode(hasTestTag("learning-method-courses"))
+        tag("learning-method-courses").assertTextContains("Revised link")
+        ui.runOnIdle { assertEquals(3,attempts.get());assertTrue(external.isEmpty()) }
     }
 }
