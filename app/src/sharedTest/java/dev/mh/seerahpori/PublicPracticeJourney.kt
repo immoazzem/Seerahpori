@@ -28,7 +28,11 @@ internal fun ComposeContentTestRule.checkPublicPracticeJourney() {
     }
     onNodeWithTag("home-list").performScrollToNode(hasText("Practice"))
     onNodeWithText("Practice").performClick()
-    waitTag("public-practice-preview")
+    try { waitTag("public-practice-preview") } catch (failure:ComposeTimeoutException) {
+        throw AssertionError("Practice initial presentation: reads="+reads.size+
+            ", service="+onAllNodesWithTag("public-services").fetchSemanticsNodes().size+
+            ", preview="+onAllNodesWithTag("public-practice-preview").fetchSemanticsNodes().size,failure)
+    }
     choice("difficulty",0).assertIsSelected()
     choice("length",0).assertIsSelected()
     choice("difficulty",3).performClick()
@@ -45,7 +49,13 @@ internal fun ComposeContentTestRule.checkPublicPracticeJourney() {
     // Refresh revalidates the published options; use the newly advertised default,
     // not an index remembered from the previous document.
     onNodeWithContentDescription("Refresh").performClick()
-    waitUntil(15000) { reads.size==2 && onAllNodesWithTag("public-practice-preview").fetchSemanticsNodes().isNotEmpty() }
+    try {
+        waitUntil(15000) { reads.size==2 && onAllNodesWithTag("public-practice-preview").fetchSemanticsNodes().isNotEmpty() }
+    } catch (failure:ComposeTimeoutException) {
+        throw AssertionError("Practice refreshed presentation: reads="+reads.size+
+            ", service="+onAllNodesWithTag("public-services").fetchSemanticsNodes().size+
+            ", preview="+onAllNodesWithTag("public-practice-preview").fetchSemanticsNodes().size,failure)
+    }
     summary("Easy · 50 questions")
     onNodeWithTag("public-services-official").performClick()
     runOnIdle { assertEquals(listOf(Site.QUIZ),external.toList());assertEquals(2,reads.size) }

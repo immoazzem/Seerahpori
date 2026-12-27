@@ -77,6 +77,7 @@ internal fun ComposeContentTestRule.checkPolicyWithdrawal() {
         "hidden-nav","foreign","base","double-canonical","second-current","swapped-label","rename-both")
     for(issue in beforeChild+listOf("wrong-canonical","wrong-title")) {
         val before=reads.count { it=="terms" }
+        val sourceBefore=reads.count { it=="privacy" }
         mode.set(issue)
         if(issue=="withdrawn") restore.emulateSavedInstanceStateRestore() else refresh()
         await("policy-link-unavailable")
@@ -84,6 +85,7 @@ internal fun ComposeContentTestRule.checkPolicyWithdrawal() {
         onNodeWithTag("public-services-official").assertDoesNotExist()
         onNodeWithText("Unexpected document").assertDoesNotExist()
         runOnIdle {
+            assertEquals("Every unavailable decision must use one fresh root response",sourceBefore+1,reads.count { it=="privacy" })
             assertEquals("Check the source before a child GET; read a listed target once to check its identity",
                 if(issue in beforeChild) before else before+1,reads.count { it=="terms" })
         }

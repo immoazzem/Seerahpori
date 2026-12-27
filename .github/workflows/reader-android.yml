@@ -321,6 +321,21 @@ jobs:
               assert len(measurements)==1, "Expected one fixed public disclosure geometry measurement"
               print(measurements[0], flush=True)
           PY
+      - name: Show guest reader test assertion if the policy lane fails
+        if: failure() && github.ref_name == 'qa/native-policy-reader-navigation'
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree.ElementTree import parse
+          for name in ("PublicPracticeJourneyScreenTest","PublicPolicyNavigationScreenTest","PolicyVisitsTest"):
+              for report in Path("app/build/test-results/testDebugUnitTest").glob("TEST-*"+name+".xml"):
+                  for case in parse(report).getroot().findall("testcase"):
+                      for failure in case.findall("failure"):
+                          print(case.get("name"), failure.get("type"), (failure.get("message") or "")[:500])
+                          print("\n".join(line for line in (failure.text or "").splitlines()
+                                         if "dev.mh.seerahpori." in line)[:2500])
+          PY
       - name: Report failure frames for the campaign book host checks
         if: failure() && github.ref_name == 'qa/native-campaign-book-details'
         shell: bash
