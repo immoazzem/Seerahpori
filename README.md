@@ -51,7 +51,7 @@ Switch between **EN** and **বাংলা** on Home. The language switch chang
 | Estimate a scholarship | **Home → Scholarships → Give → Estimate a scholarship** on a supported public offer. Enter learners or a taka budget to see the whole shares and unused amount. No personal details or payment are sent. [Verification and limits](docs/Native-Scholarship-Estimate-QA.md). |
 | Check a leaderboard | When enrolled, open **Home → Leaderboard**, or open it from a course in **Quizzes**. Select one of the periods offered by the website. If **Open quiz overview** is available, it returns to your native quiz list without starting an attempt. |
 
-Course content, dates, profile labels and ranking information can appear in the language supplied by the site. Public practice, enrollment, course details, the bookstore and group invitations open outside the study screens.
+Course content, dates, profile labels and ranking information can appear in the language supplied by the site. From a free lesson, **Course details** opens the publisher’s overview, instructor, fee and FAQs in the app. Go Back and press Play to continue watching. **Full course outline** remains the way to change free lessons. Starting a public practice quiz, enrolling and joining a group still use their separate official or external flows. [Verification and limits](docs/Native-Preview-Course-Details-QA.md).
 
 ## Classroom tools in 0.5.0
 
