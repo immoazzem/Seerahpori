@@ -1,0 +1,61 @@
+name: Guest clock / paired emulator audio output
+on:
+  push:
+    branches: [qa/public-audio-output-control]
+    paths:
+      - '.github/workflows/audio-output-control.yml'
+      - 'qa/audio-output/**'
+      - 'qa/rate-clock/**'
+permissions:
+  contents: read
+jobs:
+  paired:
+    name: One host, one exact guest APK, disabled vs normal output
+    runs-on: ubuntu-24.04
+    timeout-minutes: 26
+    env:
+      PRODUCT_SHA: c4f2a0911f79ca2741e5b07741f90043c1c698bb
+    steps:
+      - name: Get the exact unmodified product source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: c4f2a0911f79ca2741e5b07741f90043c1c698bb
+          path: product
+          persist-credentials: false
+      - name: Get identical read-only instrumentation for every product
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          path: probe
+          persist-credentials: false
+      - name: Get the established 0.4.0 upgrade source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: e527a9a48853f41463f9150d9ce30b03aa72623a
+          path: baseline
+          persist-credentials: false
+      - name: Build pristine app and separate observer
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "platforms;android-36" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+          test "$(git -C product rev-parse HEAD)" = "$PRODUCT_SHA"
+          test "$(git -C probe rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git -C product status --porcelain)"
+          echo "Exact product $PRODUCT_SHA, main tree $(git -C product rev-parse HEAD:app/src/main), probe $(git -C probe rev-parse HEAD:qa/rate-clock/PublicRateTraceDeviceTest.kt)"
+          (cd product && ./gradlew :app:assembleDebug)
+          cp product/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/pristine-product.apk"
+          (cd baseline && ./gradlew :app:assembleDebug)
+          file=app/src/androidTest/java/dev/mh/seerahpori/PublicRateTraceDeviceTest.kt
+          cp probe/qa/rate-clock/PublicRateTraceDeviceTest.kt "product/$file"
+          test "$(git -C product hash-object "$file")" = "$(git -C probe rev-parse HEAD:qa/rate-clock/PublicRateTraceDeviceTest.kt)"
+          (cd product && ./gradlew -I "$GITHUB_WORKSPACE/probe/qa/rate-clock/test-exoplayer.init.gradle" :app:assembleDebugAndroidTest)
+          # Never install the APK from an observer build. No tracked product/build/test edits.
+          git -C product diff --exit-code HEAD --
+          test "$(git -C product status --porcelain --untracked-files=all)" = "?? $file"
+      - name: Control and treatment, once each, no media capture
+        shell: bash
+        run: |
+          bash probe/qa/audio-output/paired.sh

@@ -115,6 +115,7 @@ class PublicRateTraceDeviceTest {
             val engine=player!!
             val surface=main{picture(classroom) as androidx.media3.ui.PlayerView}
             val decoder=main{requireNotNull(surface.player) as ExoPlayer}
+            val audioService=ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
             // Events are timestamped by Media3; the callback's delivery time is logged separately.
             // Use only player state and public numeric telemetry; never log URLs, tokens or track names.
             val trace=object:AnalyticsListener {
@@ -156,7 +157,11 @@ class PublicRateTraceDeviceTest {
                     " pwr="+decoder.playWhenReady+" suppression="+decoder.playbackSuppressionReason+
                     " loading="+decoder.isLoading+" bufferedMs="+decoder.totalBufferedDuration+" bufPos="+decoder.bufferedPosition+
                     " frames="+decoder.videoDecoderCounters?.renderedOutputBufferCount+" dropped="+decoder.videoDecoderCounters?.droppedBufferCount+
-                    " height="+decoder.videoFormat?.height+" cpuMs="+android.os.Process.getElapsedCpuTime())
+                    " height="+decoder.videoFormat?.height+" cpuMs="+android.os.Process.getElapsedCpuTime()+
+                    " audioFrames="+decoder.audioDecoderCounters?.renderedOutputBufferCount+
+                    " audioHz="+decoder.audioFormat?.sampleRate+" audioChannels="+decoder.audioFormat?.channelCount+
+                    " playerGain="+decoder.volume+" phoneMusic="+(if(label.startsWith("before-play:") || label.startsWith("end:"))
+                        audioService.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) else -1))
                 Tick(t,sdkPos,rawPos,isPlaying,ready,p.speed,wrapperRate,seq)
             }
             tick("attach")
