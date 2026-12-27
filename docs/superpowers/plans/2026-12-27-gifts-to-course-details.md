@@ -1,0 +1,6 @@
+# Guest Gifts → ordinary course: implementation and verification plan
+
+1. Verify the publisher's selected destination, not a guess based on the course title. On all three current Gifts cards the public details link leads to an ordinary listed course; it is not the separate gift preview or the campaign page.
+2. Make the current behavior red at the real Home → Gifts entry and in the guest discovery parser. Require the details link even when the gift-checkout action is absent.
+3. Preserve a bounded public course identity on the offer. Gate reads on the exact gift link, ordinary course catalog and matching returned detail. Use the existing detail screen, keep both native Back controls and its original shelf position, and do not reuse a gift price as the ordinary course's price.
+4. Exercise all three current public cards, failed identification/withdrawal on refresh or restoration, and the unchanged gift-card action on returning. Check the separate gift-card draft with host fixtures and existing native course navigation on the emulator; do not open a live gift-checkout URL. Run the complete Android host suite, release lint and player/lesson-tool JS checks. Do not rerun the held speed lane or promote a targeted emulator result to full acceptance.

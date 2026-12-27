@@ -47,6 +47,38 @@ internal object PublicGiftCards {
         val before=old.singleOrNull()?.plain(36).orEmpty();require(before.isEmpty() || money(before)!=null)
         Target(PublicGiftChoice(key,title,current,before),checkNotNull(dest(cta.attr("href"))))
     }.getOrNull()
+    /** Read only the course-details action, independently of the recipient card or its checkout action. */
+    fun courseLinks(doc:Document):Map<Element,GiftCourseLink> {
+        if(doc.location()!=Site.GIFT) return emptyMap()
+        val main=doc.select("main").singleOrNull() ?: return emptyMap()
+        val cards=main.select("article.gift-offer")
+        if(cards.size !in 1..100) return emptyMap()
+        fun course(raw:String)=PublicCourseRoutes.detail(raw)?.takeIf { canonical ->
+            canonical.startsWith(Site.CATALOG+"/") && (raw==canonical || raw==canonical.removePrefix(Site.ROOT))
+        }
+        val mentions=cards.flatMap { card -> card.select("a.gift-offer__more[href]").mapNotNull { course(it.attr("href")) } }
+            .groupingBy { it }.eachCount()
+        return cards.mapNotNull { card ->
+            val link=runCatching {
+                val body=card.one(".gift-offer__body").also { require(it.parent()===card) }
+                val title=body.one("h3.gift-offer__title").also { require(it.parent()===body) }.plain()
+                require(body.one(".gift-tag").also { require(it.parent()===body) }.plain()=="কোর্স")
+                val foot=body.one(".gift-offer__foot").also { require(it.parent()===body) }
+                val more=card.one("a.gift-offer__more[href]")
+                require(more.parent()===foot && more.ownText()=="বিস্তারিত দেখুন" && more.text()==more.ownText())
+                require(!more.hasAttr("download") && !more.hasAttr("onclick") &&
+                    (sequenceOf(more)+more.parents().asSequence()).none { node ->
+                        node.hasAttr("disabled") || node.attr("aria-disabled").trim().equals("true",true) ||
+                            node.normalName() in setOf("form","button","template","noscript")
+                    })
+                val url=checkNotNull(course(more.attr("href")))
+                require(mentions[url]==1)
+                GiftCourseLink(url,title)
+            }.getOrNull()
+            link?.let { card to it }
+        }.toMap()
+    }
+
     private fun targets(doc:Document):Map<Element,Target> {
         if(doc.location()!=Site.GIFT) return emptyMap()
         val cards=doc.one("main").select("article.gift-offer")

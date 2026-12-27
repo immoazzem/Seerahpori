@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 private data class CourseCategoryVisit(val source:String,val category:PublicCourseCategoryLink)
-private data class CheckedCourseCatalog(val page:PublicCourseIndex?)
+private data class CheckedCourseCatalog(val page:PublicCourseIndex?,val giftDetail:PublicCourseDetail?=null)
 
 private fun PublicCourseIndex.advertises(link:PublicCourseCategoryLink):Boolean =
     link.url!=Site.CATALOG && PublicCourseCategories.route(link.url)==link.url &&
@@ -43,7 +43,8 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
     loadDetail:(String)->PublicCourseDetail = { PublicCourseDetails.parse(it,PublicCourseDetails.fetch(it)) },
     loadCampaign:()->CampaignInfo = PublicCampaign::fetch,
     loadBookList:(String)->List<PublicBook> = {PublicBooks.list(PublicBooks.fetch(it))},
-    loadBookDetail:(String)->PublicBookDetail = {PublicBooks.detail(it,PublicBooks.fetch(it))}) {
+    loadBookDetail:(String)->PublicBookDetail = {PublicBooks.detail(it,PublicBooks.fetch(it))},
+    fromGift:GiftCourseLink?=null,loadGifts:()->DiscoveryInfo={ PublicDiscovery.load(Site.GIFT) }) {
     // The linked catalog is a new browsing context, not a replacement for the course
     // and search that led to it. Each depth keeps its own saveable list/detail state.
     var visits by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
@@ -56,7 +57,8 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
     panes.SaveableStateProvider(depth) {
         CourseBrowserPane(entry,close={
             if(depth==0) close() else { panes.removeState(depth); visits=ArrayList(visits.dropLast(3)) }
-        },openPage,load,loadDetail,loadCampaign,loadBookList,loadBookDetail,openCategory={ visit ->
+        },openPage,load,loadDetail,loadCampaign,loadBookList,loadBookDetail,
+            fromGift=if(depth==0) fromGift else null,loadGifts=loadGifts,openCategory={ visit ->
             visits=ArrayList(visits).apply { add(visit.source);add(visit.category.url);add(visit.category.title) }
         })
     }
@@ -66,7 +68,7 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
 private fun CourseBrowserPane(entry:CourseCategoryVisit?,close:()->Unit,openPage:(String)->Unit,
     load:(String)->PublicCourseIndex,loadDetail:(String)->PublicCourseDetail,loadCampaign:()->CampaignInfo,
     loadBookList:(String)->List<PublicBook>,loadBookDetail:(String)->PublicBookDetail,
-    openCategory:(CourseCategoryVisit)->Unit) {
+    fromGift:GiftCourseLink?,loadGifts:()->DiscoveryInfo,openCategory:(CourseCategoryVisit)->Unit) {
     val initial=entry?.category?.url ?: Site.CATALOG
     var catalogUrl by rememberSaveable { mutableStateOf(initial) }
     var rootQuery by rememberSaveable { mutableStateOf("") }
@@ -78,7 +80,7 @@ private fun CourseBrowserPane(entry:CourseCategoryVisit?,close:()->Unit,openPage
     var refresh by remember { mutableIntStateOf(0) }
     // Keep only identities for this list, not publisher text or an entitlement.
     var expandedCards by rememberSaveable(catalogUrl) { mutableStateOf(arrayListOf<String>()) }
-    var selected by rememberSaveable { mutableStateOf("") }
+    var selected by rememberSaveable(fromGift?.url) { mutableStateOf(fromGift?.url.orEmpty()) }
     var detailRefresh by remember { mutableIntStateOf(0) }
     val detailStates=rememberSaveableStateHolder()
     var relatedBundle by rememberSaveable { mutableStateOf("") }
@@ -90,6 +92,7 @@ private fun CourseBrowserPane(entry:CourseCategoryVisit?,close:()->Unit,openPage
             includedBook.isNotEmpty() -> includedBook=""
             campaign -> campaign=false
             relatedBundle.isNotEmpty() -> { detailStates.removeState(relatedBundle); relatedBundle="" }
+            fromGift!=null -> close()
             selected.isNotEmpty() -> { detailStates.removeState(selected); selected="" }
             catalogUrl!=initial -> { catalogUrl=initial; categoryQuery="" }
             else -> close()
@@ -113,12 +116,28 @@ private fun CourseBrowserPane(entry:CourseCategoryVisit?,close:()->Unit,openPage
                 modifier=Modifier.weight(1f).padding(start=2.dp))
             IconAction(Glyph.REFRESH,tr("হালনাগাদ","Refresh")) { if(selected.isBlank()) { expandedCards=arrayListOf(); refresh++ } else detailRefresh++ }
         }
-        key(refresh) {
+        key(refresh,if(fromGift!=null) detailRefresh else 0,fromGift!=null && relatedBundle.isNotEmpty()) {
             Online(catalogUrl,{}, { target ->
-                CheckedCourseCatalog(if(entry!=null && target==entry.category.url) entry.current(load,loadDetail) else load(target))
+                if(fromGift==null) {
+                    CheckedCourseCatalog(if(entry!=null && target==entry.category.url) entry.current(load,loadDetail) else load(target))
+                } else {
+                    // A retry, refresh or recreated process starts from the current gift link,
+                    // not an old remembered course, checkout address or quoted gift price.
+                    val verified=if(selected==fromGift.url && target==Site.CATALOG)
+                        fromGift.read(loadGifts,{load(Site.CATALOG)},loadDetail) else null
+                    CheckedCourseCatalog(verified?.catalog,verified?.course)
+                }
             }) { checked ->
                 val page=checked.page
                 if(page==null) {
+                    if(fromGift!=null) {
+                        Column(Modifier.testTag("gift-course-unavailable")) {
+                            SummaryCard(tr("উপহারটির কোর্স এখন যাচাই করা যাচ্ছে না","Could not verify this gift’s course")) {
+                                Action(tr("উপহারের তালিকায় ফিরুন","Back to gifts"),onClick=up)
+                            }
+                        }
+                        return@Online
+                    }
                     Column(Modifier.testTag("course-category-unavailable")) {
                         SummaryCard(tr("এই কোর্সের বিভাগ এখন যাচাই করা যাচ্ছে না","Could not verify this course’s category")) {
                             Action(tr("কোর্সে ফিরুন","Return to course"),onClick=up)
@@ -133,7 +152,7 @@ private fun CourseBrowserPane(entry:CourseCategoryVisit?,close:()->Unit,openPage
                             Action(tr("তালিকায় ফিরুন","Return to catalog"),onClick=up)
                         }
                     } else key(selected,detailRefresh,relatedBundle.isNotEmpty()) {
-                        Online(selected,{},loadDetail) { origin ->
+                        val displayOrigin:@Composable (PublicCourseDetail)->Unit = { origin ->
                             if(origin.url==selected) {
                                 val show:@Composable (PublicCourseDetail)->Unit={ details ->
                                     detailStates.SaveableStateProvider(details.url) {
@@ -160,6 +179,8 @@ private fun CourseBrowserPane(entry:CourseCategoryVisit?,close:()->Unit,openPage
                                 else PublicRelatedBundle(origin,relatedBundle,load,loadDetail,openPage,show)
                             }
                         }
+                        if(fromGift==null) Online(selected,{},loadDetail,content=displayOrigin)
+                        else checked.giftDetail?.let { displayOrigin(it) }
                     }
                 } else {
                 val results=PublicCourses.search(courses,query)

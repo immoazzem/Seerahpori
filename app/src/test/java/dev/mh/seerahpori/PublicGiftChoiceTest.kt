@@ -25,6 +25,7 @@ class PublicGiftChoiceTest {
             assertEquals(unavailable,parsed(action(url)))
         }
         assertEquals(unavailable,parsed(action(target)+action(target)))
-        assertEquals(unavailable,parsed(action(target),"/books/sample"))
+        // A non-course link loses both independent actions, not only the recipient preview.
+        assertEquals(unavailable.copy(giftCourse=null),parsed(action(target),"/books/sample"))
     }
 }

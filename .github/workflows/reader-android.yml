@@ -97,7 +97,9 @@ jobs:
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
             runCheck GiftCourseDetailsDeviceTest
-            runCheck PublicGiftCardDeviceTest
+            runCheck GiftCourseWithdrawalDeviceTest
+            runCheck PublicRelatedBundleJourneyDeviceTest
+            runCheck PublicCourseCategoryDeviceTest
             exit 0
           fi
           if [[ "$GITHUB_REF_NAME" == "qa/native-scholarship-application-guide" ]]; then

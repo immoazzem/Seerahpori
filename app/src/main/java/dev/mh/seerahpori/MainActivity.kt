@@ -184,7 +184,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
         Column(Modifier.safeDrawingPadding().fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth()) {
                 when {
-                    PublicDiscovery.allowed(publicService) -> PublicDiscoveryPage(publicService,back,open,launch,loadDiscovery)
+                    PublicDiscovery.allowed(publicService) -> PublicDiscoveryPage(publicService,back,open,launch,loadPublicCourseList,loadPublicCourseDetail,loadDiscovery)
                     publicService.isNotEmpty() -> PublicServicesPage(publicService,back,launch,loadPractice=loadPublicPractice)
                     publicHelp -> PublicHelpPage(back,launch)
                     publicCourses -> PublicCourseCatalog(back,launch,loadPublicCourseList,loadPublicCourseDetail,

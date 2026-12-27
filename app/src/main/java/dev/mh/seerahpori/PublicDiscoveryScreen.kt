@@ -14,6 +14,8 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)->Unit,openOfficial:(String)->Unit,
+    loadCourseIndex:(String)->PublicCourseIndex=PublicCourseCategories::load,
+    loadCourseDetail:(String)->PublicCourseDetail={ PublicCourseDetails.parse(it,PublicCourseDetails.fetch(it)) },
     load:(String)->DiscoveryInfo=PublicDiscovery::load) {
     var refresh by remember(route) { mutableIntStateOf(0) }
     if(!PublicDiscovery.allowed(route)) return
@@ -24,6 +26,15 @@ internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)-
     var chosenTitle by rememberSaveable(route) { mutableStateOf("") }
     var chosenUnit by rememberSaveable(route) { mutableLongStateOf(0L) }
     var gift by rememberSaveable(route) { mutableStateOf(arrayListOf<String>()) }
+    var giftCourse by rememberSaveable(route) { mutableStateOf(arrayListOf<String>()) }
+    if(route==Site.GIFT && giftCourse.size==2) {
+        val up:()->Unit={ giftCourse=arrayListOf() }
+        val entry=GiftCourseLink(giftCourse[0],giftCourse[1])
+        BackHandler(onBack=up)
+        PublicCourseCatalog(up,openOfficial,loadCourseIndex,loadCourseDetail,
+            fromGift=entry,loadGifts={load(Site.GIFT)})
+        return
+    }
     var guide by rememberSaveable(route) { mutableStateOf(arrayListOf<String>()) }
     if(route==Site.SCHOLARSHIP_APPLY && guide.size==3) {
         val back:()->Unit={ guide=arrayListOf() }
@@ -84,6 +95,12 @@ internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)-
                             if(card.summary.isNotBlank()) Label(card.summary,15)
                             if(card.price.isNotBlank()) Label(tr("প্রকাশিত মূল্য · ","Published price · ")+card.price,17,FontWeight.Bold,Pine)
                             if(card.previousPrice.isNotBlank()) Label(tr("আগের মূল্য · ","Previous price · ")+card.previousPrice,13,color=Muted)
+                            card.giftCourse?.takeIf { route==Site.GIFT }?.let { course ->
+                                Action(tr("কোর্সের বিস্তারিত দেখুন","View course details"),
+                                    Modifier.fillMaxWidth().testTag("gift-course-open-"+course.url.substringAfterLast('/'))) {
+                                    giftCourse=arrayListOf(course.url,course.title)
+                                }
+                            }
                             card.gift?.takeIf { route==Site.GIFT }?.let { chosen ->
                                 Action(tr("উপহারের কার্ড সাজান","Preview gift card"),
                                     Modifier.fillMaxWidth().testTag("gift-preview-open-"+chosen.slug)) {
