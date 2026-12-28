@@ -1,4 +1,26 @@
-# Pre-registered neutral Android rendition control
+# Android rendition calibration: one verified round trip, classroom still open
+
+**Verdict: positive control passed; Android job red. No product fix or change to CLS-05.** On the same emulator family and pinned SDK, the honest fixture visibly changed from green 640×360 to magenta 426×240 and back to green 640×360 through the ordinary Quality menu. Changing the display surface from 1072×603 to 800×450 did not change the decoded 426×240 picture. This independently distinguishes video-source resolution from display-surface geometry. It establishes neither what the earlier classroom stream contained nor how it behaved after Auto.
+
+## Evidence from the actual run
+
+- Application source remained at product `6b60e4f00558df9e4297360a780c941e75930f5c` in the inherited integrated QA base. Original silent fixtures: [`88d871a73ac0ffd0ddce7333ea11f7be0a5d54fc`](https://github.com/immoazzem/Seerahpori/commit/88d871a73ac0ffd0ddce7333ea11f7be0a5d54fc). FFprobe decoded 2,304 frames per source; FFmpeg measured source RGB (1,255,2) for high, (255,0,255) for truthful low and (253,1,252) for deliberately mislabeled low. Playback requests contained no lesson, account or authentication data.
+- [Initial test-only `511e115fcd21dc826d2a302756f8580a04e19373`](https://github.com/immoazzem/Seerahpori/commit/511e115fcd21dc826d2a302756f8580a04e19373), [CI 52267600426](https://github.com/immoazzem/Seerahpori/actions/runs/52267600426): compilation stopped before playback. The integrated branch lacked the older quality diagnostic's test-only ExoPlayer compile dependency. The next commit restored the exact 1.10.1 `androidTestCompileOnly` dependency already shipped at runtime and enabled the existing host checks. No runtime library or assertion changed.
+- [Tested `03c4574e382cddb384609a8d4fea242917e86a2c`](https://github.com/immoazzem/Seerahpori/commit/03c4574e382cddb384609a8d4fea242917e86a2c), [run 52268345605](https://github.com/immoazzem/Seerahpori/actions/runs/52268345605), [Android 161638802066](https://github.com/immoazzem/Seerahpori/actions/runs/52268345605/job/161638802066). Both upgrade phases and the truthful rendition control passed. The deliberate mislabel control failed before its low selection: three Android invocations passed, one failed. [Host 161638802521](https://github.com/immoazzem/Seerahpori/actions/runs/52268345605/job/161638802521) passed 406 unit tests with zero skips, release lint and 27 JavaScript checks.
+- An unmodified Bunny 4.2.2 settings menu on API 35 x86_64 controlled the actual SDK instance. The only image measurement was a single RGB pixel from the dedicated test-created video surface, whose source was checked against the fixed synthetic URI each time. It was never used on a lesson, another app, or another surface. Pixel identity associates a displayed rendition with a separately known file; it doesn't derive its dimensions by counting screen pixels. The per-frame codec crop and Media3 video size are related signals, not independent images.
+
+| Accurate fixture phase (advancing decoder position) | Selected/input → codec crop & Media3 video size | Surface / independent pixel |
+| --- | --- | --- |
+| Initial Auto, 0.324–1.027 s | both eligible; 640×360 → 640×360 | 1072×603; green (1,255,2) |
+| Visible 426 × 240 selection, 3.867–4.561 s | only 426×240; 426×240 → 426×240 | **still 1072×603**; magenta (255,0,255) |
+| Destination resized only, 4.640–5.379 s | only 426×240; 426×240 → 426×240 | **now 800×450**; same magenta |
+| Visible Auto restored, 7.704–8.489 s | both eligible; 640×360 → 640×360 | 1072×603; green again |
+
+**Unresolved negative control.** Both selected representations (640×360 and 426×240) were initially reported, both size measurements were 640×360, and the shared green surface pixel was observed through 1.024 s. The probe then reported `Visible SDK menu did not have 426 x 240`. It didn't log the intervening popup rows or their geometry, so it cannot distinguish an absent low row from a menu transition or a touch that did not open the expected submenu. No observed manual-low pixels or codec crop for this negative arm; **do not claim it reproduced the old input/output mismatch**. No timeout extension, forced selection, alternative setter or rerun was used.
+
+**Classroom conclusion.** [The original public-classroom job](https://github.com/immoazzem/Seerahpori/actions/runs/51892930420/job/160438331105) read Media3 video size, not layout bounds. On its last observation the input was 426×240 and the output still 640×360 at 114.239 s/3,192 frames. The control shows that a fixed-size view does not generally lock Media3's output to the initial video size, and the original mismatch should not be dismissed as screen scaling. Neither the source of that mismatch nor actual public-classroom 240p output/Auto, physical S24, rate or paid-account playback is established. No merged change, release, deployment or distributable APK.
+
+## Pre-registered neutral Android rendition control
 
 This test-only branch is based on the integrated guest guide/shelf proof `10e8af4e64f6a7d01a2d3fa0316a5f79496e785f`; the application code is unchanged. It does **not** play, capture, fetch, inspect or substitute a Seerahpori lesson or account. No release, tag, installed-user APK or production workaround. The [original classroom failure](https://github.com/immoazzem/Seerahpori/actions/runs/51892930420/job/160438331105) and its learner gate remain intact.
 
