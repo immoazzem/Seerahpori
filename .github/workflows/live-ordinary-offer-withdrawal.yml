@@ -1,0 +1,73 @@
+name: Actual post-cutoff ordinary course fee (bounded Android QA)
+on:
+  push:
+    branches: [qa/live-ordinary-offer-withdrawal]
+    paths:
+      - '.github/workflows/live-ordinary-offer-withdrawal.yml'
+      - 'app/src/androidTest/java/dev/mh/seerahpori/LiveOrdinaryOfferWithdrawalDeviceTest.kt'
+
+permissions:
+  contents: read
+
+jobs:
+  reader:
+    if: github.repository == 'immoazzem/Seerahpori' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up API 35 and compile the test APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "platforms;android-36" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Open two live public ordinary fee cards on a fresh API 35 emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --name reader --device pixel_6 --force \
+            --path "$ANDROID_AVD_HOME/reader.avd" --package "system-images;android-35;google_apis;x86_64" <<<no
+          test -s "$ANDROID_AVD_HOME/reader.avd/config.ini"
+          if [[ ! -s "$ANDROID_AVD_HOME/reader.ini" ]]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/reader.avd" > "$ANDROID_AVD_HOME/reader.ini"
+          fi
+          emulator -list-avds | grep -x reader
+          if [[ ! -w /dev/kvm ]]; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+          adb start-server
+          emulator -avd reader -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -cores 2 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator_pid=$!
+          trap 'adb emu kill || true' EXIT
+          for attempt in {1..120}; do
+            if ! kill -0 "$emulator_pid" 2>/dev/null || [[ "$attempt" == 120 ]]; then
+              tail -60 "$RUNNER_TEMP/emulator.log"
+              exit 1
+            fi
+            if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then
+              break
+            fi
+            sleep 2
+          done
+          package=dev.mh.seerahpori
+          adb install -t app/build/outputs/apk/debug/app-debug.apk
+          adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell am instrument -w -r -e class "$package.LiveOrdinaryOfferWithdrawalDeviceTest" \
+            "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee "$RUNNER_TEMP/offer-result.log"
+          grep -q 'INSTRUMENTATION_STATUS_CODE: 0' "$RUNNER_TEMP/offer-result.log"
+          grep -Eq 'OK \(1 tests?\)' "$RUNNER_TEMP/offer-result.log"
+          grep -F 'seerah-shikkha HTTP Date=' "$RUNNER_TEMP/offer-result.log"
+          grep -F 'quran-shikhi HTTP Date=' "$RUNNER_TEMP/offer-result.log"
