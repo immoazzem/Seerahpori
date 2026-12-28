@@ -54,6 +54,8 @@ dependencies {
     implementation 'androidx.compose.foundation:foundation'
     implementation 'androidx.core:core-ktx:1.17.0'
     implementation 'org.jsoup:jsoup:1.24.1'
+    // Public decoder diagnostics only; Bunny already ships this same engine at runtime.
+    androidTestCompileOnly 'androidx.media3:media3-exoplayer:1.10.1'
     androidTestImplementation platform('androidx.compose:compose-bom:2025.10.01')
     androidTestImplementation 'androidx.compose.ui:ui-test-junit4'
     androidTestImplementation 'androidx.test:runner:1.5.0'
