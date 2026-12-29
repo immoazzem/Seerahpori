@@ -1,0 +1,116 @@
+name: Public curriculum homework labels and discovery (bounded native Android QA)
+on:
+  push:
+    branches: [qa/native-public-homework-outline]
+    paths:
+      - '.github/workflows/public-curriculum-homework.yml'
+      - 'app/src/main/**'
+      - 'app/src/test/**'
+      - 'app/src/androidTest/**'
+
+permissions:
+  contents: read
+
+jobs:
+  reader:
+    if: github.repository == 'immoazzem/Seerahpori' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Get the 0.4.0 source for the upgrade check
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: e527a9a48853f41463f9150d9ce30b03aa72623a
+          path: .baseline
+          persist-credentials: false
+      - name: Set up API 35 and compile the test APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "platforms;android-36" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+          (cd .baseline && ./gradlew :app:assembleDebug)
+      - name: Host tests, release lint and unchanged JS controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          bash tools/prepare-host-robolectric.sh
+          cat >> "$RUNNER_TEMP/seerah-robolectric.init.gradle" <<'GRADLE'
+          allprojects {
+              tasks.withType(org.gradle.api.tasks.testing.Test).configureEach {
+                  systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2'
+              }
+          }
+          GRADLE
+          ./gradlew --init-script "$RUNNER_TEMP/seerah-robolectric.init.gradle" :app:testDebugUnitTest :app:lintRelease
+          python3 - <<'PYCOUNT'
+          from pathlib import Path
+          from xml.etree.ElementTree import parse
+          files=list(Path("app/build/test-results/testDebugUnitTest").glob("TEST-*.xml"))
+          assert files
+          suites=[parse(f).getroot() for f in files]
+          totals={k: sum(int(s.get(k,"0")) for s in suites) for k in ("tests","failures","errors","skipped")}
+          print("Android host JUnit:",totals,flush=True)
+          assert totals["tests"]>=411 and not any(totals[k] for k in ("failures","errors","skipped"))
+          PYCOUNT
+          node --test tools/media-panel.test.cjs tools/lesson-tools.test.cjs
+      - name: Check 0.4 upgrade and both real guest curriculum entry points on API 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --name reader --device pixel_6 --force \
+            --path "$ANDROID_AVD_HOME/reader.avd" --package "system-images;android-35;google_apis;x86_64" <<<no
+          test -s "$ANDROID_AVD_HOME/reader.avd/config.ini"
+          if [[ ! -s "$ANDROID_AVD_HOME/reader.ini" ]]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/reader.avd" > "$ANDROID_AVD_HOME/reader.ini"
+          fi
+          emulator -list-avds | grep -x reader
+          if [[ ! -w /dev/kvm ]]; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+          adb start-server
+          emulator -avd reader -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -cores 2 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator_pid=$!
+          trap 'adb emu kill || true' EXIT
+          for attempt in {1..120}; do
+            if ! kill -0 "$emulator_pid" 2>/dev/null || [[ "$attempt" == 120 ]]; then
+              tail -60 "$RUNNER_TEMP/emulator.log"
+              exit 1
+            fi
+            if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then
+              break
+            fi
+            sleep 2
+          done
+          package=dev.mh.seerahpori
+          function check_one() {
+            local suite="$1"
+            shift
+            adb shell am instrument -w -r -e class "$package.$suite" "$@" "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee "$RUNNER_TEMP/one.log"
+            grep -q 'INSTRUMENTATION_STATUS_CODE: 0' "$RUNNER_TEMP/one.log"
+            grep -Eq 'OK \(1 tests?\)' "$RUNNER_TEMP/one.log"
+          }
+          adb install -t .baseline/app/build/outputs/apk/debug/app-debug.apk
+          adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          check_one UpgradeDeviceTest -e upgradePhase seed
+          adb install -r -t app/build/outputs/apk/debug/app-debug.apk
+          check_one UpgradeDeviceTest -e upgradePhase verify
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          failed=0
+          check_one 'PublicHomeworkDeviceTest#guestCatalogShowsOnlyIndividuallyMarkedRowsOnTheSelectedCourse' || failed=1
+          check_one 'PublicHomeworkDeviceTest#freeClassOutlineCombinesPublishedHomeworkAndNumberSearchWithoutStartingPlayback' || failed=1
+          exit "$failed"
