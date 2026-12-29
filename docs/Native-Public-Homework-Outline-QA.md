@@ -19,3 +19,5 @@ At **02:35 Dhaka**, fresh anonymous HTTP 200 course pages independently agreed r
 - No retry was run. Remaining diagnostic: isolate the Ummul course from Home, verify the selected catalog row/destination and capture a **sanitized** native load/error/return state at the timeout. The present log does not distinguish source loading, routing, rendering or a test-observation problem. Do not infer that the app or the publisher caused it, or increase the timeout as a substitute for evidence.
 
 The register stays at **83 tasks: 20 Native, 36 Partial, 16 Planned, 10 Trial, 1 Web**. No task promoted. This is not a full classroom regression, a homework submission, signed handset update, physical S24 or real learner/account acceptance, merge, release or deployment.
+
+**05:41 Dhaka follow-up:** the [isolated Ummul catalog route check](Native-Ummul-Catalog-Route-QA.md) confirmed the unique public destination and 0/26 in fresh source, but an existing synthetic host check stopped that run before the emulator. The third ordinary course is still unverified on Android.
