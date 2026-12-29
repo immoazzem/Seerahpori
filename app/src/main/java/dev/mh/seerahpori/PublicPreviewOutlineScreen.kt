@@ -57,9 +57,15 @@ internal fun PublicPreviewOutlineScreen(current:String,source:String,select:(Str
                             singleLine=true,label={Label(tr("ক্লাসের নাম, নম্বর বা মডিউল","Class name, number or module"),14)},
                             keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
                             keyboardActions=KeyboardActions(onSearch={focus.clearFocus();keyboard?.hide()}))
-                        val modules=remember(outline,query){outline.search(query)}
+                        val homeworkCount=remember(outline) { outline.modules.sumOf { m -> m.lessons.count { it.advertisesHomework } } }
+                        var markedOnly by rememberSaveable(current,homeworkCount>0) { mutableStateOf(false) }
+                        val onlyMarked=markedOnly && homeworkCount>0
+                        HomeworkFilterChip(homeworkCount,onlyMarked) { markedOnly=!onlyMarked }
+                        val modules=remember(outline,query,onlyMarked) {
+                            outline.search(query).mapNotNull { it.withHomeworkFilter(onlyMarked) }
+                        }
                         val list=rememberLazyListState()
-                        LaunchedEffect(query){list.scrollToItem(0)}
+                        LaunchedEffect(query,onlyMarked){list.scrollToItem(0)}
                         if(modules.isEmpty()) Label(tr("কোনো ক্লাস পাওয়া যায়নি","No matching classes"),15,color=Muted)
                         LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("preview-outline-rows"),state=list,
                             contentPadding=PaddingValues(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -72,6 +78,7 @@ internal fun PublicPreviewOutlineScreen(current:String,source:String,select:(Str
                                         else Modifier.testTag("outline-reference")).padding(vertical=4.dp)) {
                                         if(row.number.isNotBlank()) Label(row.number,12,color=Muted)
                                         Label(row.title,15,FontWeight.Medium)
+                                        PublicHomeworkLabel(row)
                                         if(allowed) TextButton(enabled=!checking,
                                             modifier=Modifier.testTag("outline-play:"+target),onClick={
                                                 if(checking) return@TextButton

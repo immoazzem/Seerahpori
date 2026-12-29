@@ -312,6 +312,13 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
     var showIntro by remember(info.url,intro) { mutableStateOf(false) }
     if(showIntro && intro!=null) CourseIntroductionPlayer(intro,reloadIntro,openPage) { showIntro=false }
     var overviewExpanded by rememberSaveable(info.url) { mutableStateOf(false) }
+    val homeworkCount=remember(info.modules) { info.modules.sumOf { m -> m.lessons.count { it.advertisesHomework } } }
+    var markedOnly by rememberSaveable(info.url,homeworkCount>0) { mutableStateOf(false) }
+    val onlyMarked=markedOnly && homeworkCount>0
+    // Retain the original module indices for expansion state, including when a module is filtered out.
+    val outline=remember(info.modules,onlyMarked) { info.modules.mapIndexedNotNull { i,module ->
+        module.withHomeworkFilter(onlyMarked)?.let { i to it }
+    } }
     LazyColumn(Modifier.fillMaxSize().testTag("public-course-detail"),
         contentPadding=PaddingValues(18.dp,8.dp,18.dp,24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item {
@@ -394,17 +401,22 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
             SummaryCard(section.title) { section.items.forEach { Label("• "+it,14) } }
         }
         if(info.modules.isNotEmpty()) {
-            item { Label(tr("কোর্সের পাঠ্যক্রম","Public course outline"),18,FontWeight.Bold) }
-            itemsIndexed(info.modules) { index,module ->
+            item { Column {
+                Label(tr("কোর্সের পাঠ্যক্রম","Public course outline"),18,FontWeight.Bold)
+                HomeworkFilterChip(homeworkCount,onlyMarked) { markedOnly=!onlyMarked }
+            } }
+            items(outline,key={"public-module:"+it.first}) { (index,module) ->
                 var expanded by rememberSaveable(info.url,index) { mutableStateOf(false) }
                 SummaryCard(module.title) {
-                    if(module.meta.isNotBlank()) Label(module.meta,13,color=Muted)
-                    TextButton(onClick={ expanded=!expanded }) {
+                    if(!onlyMarked && module.meta.isNotBlank()) Label(module.meta,13,color=Muted)
+                    TextButton(onClick={ expanded=!expanded },modifier=Modifier.testTag("course-module-toggle:"+index)) {
                         Label(if(expanded) tr("ক্লাস গুটিয়ে নিন","Collapse lessons") else tr("ক্লাস দেখুন","Show lessons"),14,color=Pine)
                     }
                     if(expanded) module.lessons.forEach { lesson ->
                         Column(Modifier.fillMaxWidth().padding(vertical=5.dp)) {
-                            Label(listOf(lesson.number,lesson.title).filter { it.isNotBlank() }.joinToString(" · "),14)
+                            Label(listOf(lesson.number,lesson.title).filter { it.isNotBlank() }.joinToString(" · "),14,
+                                modifier=Modifier.testTag("course-lesson:"+lesson.number))
+                            PublicHomeworkLabel(lesson)
                             if(offerMedia && lesson.preview!=null) TextButton(onClick={ lesson.preview.let(openPage) }) {
                                 Label(tr("ফ্রি ক্লাস দেখুন","Watch free lesson"),14,color=Pine)
                             } else if(!offerMedia && lesson.free) Label(tr("ফ্রি ক্লাস","Free class"),12,color=Muted)

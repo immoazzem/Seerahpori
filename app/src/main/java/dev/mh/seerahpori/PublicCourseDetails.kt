@@ -6,7 +6,7 @@ import org.jsoup.nodes.Element
 
 data class PublicFaq(val question:String,val answer:String)
 data class PointSection(val title:String,val items:List<String>)
-data class PublicLesson(val title:String,val number:String,val free:Boolean,val preview:String?)
+data class PublicLesson(val title:String,val number:String,val free:Boolean,val preview:String?,val advertisesHomework:Boolean=false)
 data class PublicModule(val title:String,val meta:String,val lessons:List<PublicLesson>)
 data class BundleEntry(val title:String,val price:String,val meta:String,val url:String?)
 data class PublicBundleIntro(val title:String,val paragraphs:List<String>,val introducesItems:Boolean)
@@ -229,7 +229,8 @@ object PublicCourseDetails {
                     activeControl(it) && !it.hasAttr("download") && !it.hasAttr("onclick")
                 } else null
                 val preview=watch?.let { knownPreview(it.attr("href"),url) }
-                PublicLesson(label,outlineText(item,".curriculum__lesson-no",80),free,preview)
+                PublicLesson(label,outlineText(item,".curriculum__lesson-no",80),free,preview,
+                    doc.location()==url && PublicHomeworkBadge.present(item))
             }
             PublicModule(heading,outlineText(node,".curriculum__meta",120),lessons)
         }
