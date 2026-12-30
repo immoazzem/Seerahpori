@@ -1,4 +1,4 @@
-name: Group loader boundary and isolated native guest route
+name: Three ordinary courses in one native guest catalog visit
 on:
   push:
     branches: [qa/native-group-loader-boundary]
@@ -92,7 +92,7 @@ jobs:
               required={"phase="+x for x in ("a_passive_observed","b_empty_after_a","control_footer_while_held","control_rendered","control_offscreen_after_render","control_back_in_view","control_b_empty")}
               assert required.issubset(saw), "missing group boundary data"
           PY
-      - name: Verify 0.4 upgrade and one isolated real guest catalog route on API 35
+      - name: Verify 0.4 upgrade and the uninterrupted three-course guest sequence on API 35
         shell: bash
         run: |
           set -euo pipefail
@@ -141,4 +141,4 @@ jobs:
           check_one UpgradeDeviceTest -e upgradePhase verify
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
-          check_one 'UmmulCatalogRouteDeviceTest#freshHomeOpensOnlyTheAdvertisedOrdinaryUmmulCourseAndBackRestoresItsIdentity'
+          check_one 'UmmulCatalogRouteDeviceTest#threeOrdinaryCoursesAndHomeworkFiltersInOneGuestCatalogVisit'
