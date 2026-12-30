@@ -3,6 +3,7 @@ package dev.mh.seerahpori
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +26,7 @@ internal fun CampaignCountPage(choice:CampaignChoice,back:()->Unit,read:()->Coun
             Online(choice.url,{}, {read().also { require(it.choice==choice) }}) { plan ->
                 // A re-read, including after recreation, must start with the verified initial selection.
                 var count by remember(plan) { mutableIntStateOf(1) }
+                var expanded by remember(plan) { mutableIntStateOf(plan.faq?.initiallyOpen?:-1) }
                 val en=Lang.current
                 val fmt=remember(en) { NumberFormat.getIntegerInstance(if(en) Locale.US else Locale.forLanguageTag("bn-BD")) }
                 fun taka(n:Long)="৳"+fmt.format(n)
@@ -46,6 +48,23 @@ internal fun CampaignCountPage(choice:CampaignChoice,back:()->Unit,read:()->Coun
                     } } }
                     item { Label(tr("শুধু প্রকাশিত সংখ্যাগুলোর হিসাব। এগুলো সাধারণ কোর্স ফি নয়। এখানে টাকা পাঠানো বা আসন সংরক্ষণ হয় না।",
                         "Preview of the published presets only, not an ordinary course fee or a guaranteed charge. No payment or place is reserved."),14,color=Muted) }
+                    plan.faq?.let { guide ->
+                        item { SummaryCard(guide.title) {
+                            Label(tr("প্রকাশকের সাধারণ উত্তর; ব্যক্তিগত যোগ্যতা যাচাই নয়।",
+                                "Publisher's public answers; not an individual eligibility decision."),14,color=Muted)
+                        } }
+                        guide.entries.forEachIndexed { i,entry ->
+                            item {
+                                SummaryCard("") {
+                                    TextButton(onClick={expanded=if(expanded==i) -1 else i},
+                                        modifier=Modifier.fillMaxWidth().testTag("campaign-faq-question-"+i)) {
+                                        Label(entry.question+(if(expanded==i) "  −" else "  +"),15)
+                                    }
+                                    if(expanded==i) Label(entry.answer,15,modifier=Modifier.testTag("campaign-faq-answer-"+i))
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -6,7 +6,7 @@ import org.jsoup.nodes.Element
 
 /** Holds a shelf identity, never a reservation, ordinary course fee, or payment request. */
 data class CampaignChoice(val url:String,val title:String,val donor:Long,val publisher:Long)
-internal data class CountPreview(val choice:CampaignChoice,val counts:List<Int>) {
+internal data class CountPreview(val choice:CampaignChoice,val counts:List<Int>,val faq:CampaignFaq?=null) {
     fun totals(count:Int):Pair<Long,Long>? {
         if(count<=0 || count !in counts || choice.donor<=0 || choice.publisher<=0) return null
         return try { Math.multiplyExact(choice.donor,count.toLong()) to Math.multiplyExact(choice.publisher,count.toLong()) }
@@ -86,6 +86,6 @@ internal object CampaignCounts {
             money(rows[2].one("dd").plain())==choice.publisher && rows[3].hasClass("pkg-sum__total"))
         val total=rows[3].one("dd")
         require(total.children().all { it.normalName()=="small" && it.plain().startsWith("≈ $") } && money(total.ownText())==choice.donor)
-        return plan
+        return plan.copy(faq=CampaignQuestions.read(choice,main))
     }
 }
