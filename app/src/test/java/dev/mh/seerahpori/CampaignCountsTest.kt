@@ -32,7 +32,7 @@ class CampaignCountsTest {
         fun refused(change:(org.jsoup.nodes.Document)->Unit) {val d=doc();change(d);assertTrue(runCatching {CampaignCounts.parse(c,d)}.isFailure)}
         refused { it.setBaseUri(Site.SCHOLARSHIP) ; it.select("link").remove() }
         refused { it.select("link").attr("href","/scholarship/course/quran-shikhi") }
-        refused { it.select("h3").text("Different") }
+        refused { it.select("h3").single().text("Different") }
         refused { it.select(".pkg__price").last()!!.text("৳1699") }
         refused { it.select(".pkg__people").last()!!.text("2.5 জন") }
         refused { it.select(".pkg__people").last()!!.text("99999999999999999999 জন") }
@@ -40,7 +40,7 @@ class CampaignCountsTest {
         refused { it.select("button").first()!!.attr("disabled","disabled") }
         refused { it.select("dl").attr("style","display: none") }
         refused { it.select("dd")[2].text("৳24") }
-        refused { it.select(".pkg-sum__total dd").text("৳16") }
+        refused { it.select(".pkg-sum__total dd").single().text("৳16") }
         refused { it.select("dl").append("<div><dt>Fee</dt><dd>৳2</dd></div>") }
     }
     @Test fun freshShelfMustMatchBeforeAnyDetailRead() {
