@@ -95,6 +95,16 @@ internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)-
                                 "Public information only. Enrollment, applications, gifts and payments are not performed here."),13,color=Muted)
                         }
                     }
+                    if(scholarship && result.scholarshipSteps.isNotEmpty()) item {
+                        val give=route==Site.SCHOLARSHIP
+                        val kind=if(give) "give" else "receive"
+                        SummaryCard(if(give) tr("স্কলারশিপ দেওয়ার ধাপ","How giving a scholarship works")
+                            else tr("স্কলারশিপ আবেদনের ধাপ","How applying for a scholarship works")) {
+                            result.scholarshipSteps.forEachIndexed { i,line ->
+                                Label(line,15,modifier=Modifier.testTag("sch-process-"+kind+"-"+i))
+                            }
+                        }
+                    }
                     if(result.notices.isNotEmpty()) item {
                         SummaryCard(tr("তথ্য","Information")) { result.notices.forEach { Label(it,15) } }
                     }

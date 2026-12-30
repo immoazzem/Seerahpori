@@ -5,7 +5,8 @@ import org.jsoup.nodes.Element
 
 data class GiftShelfHighlights(val course:GiftCourseLink,val points:List<String>)
 data class DiscoveryCard(val title:String,val summary:String,val price:String="",val previousPrice:String="",val planner:ScholarshipOffer?=null,val gift:PublicGiftChoice?=null,val application:ScholarshipGuideChoice?=null,val giftCourse:GiftCourseLink?=null,val highlights:GiftShelfHighlights?=null)
-data class DiscoveryInfo(val route:String,val title:String,val lead:String,val cards:List<DiscoveryCard>,val notices:List<String>)
+data class DiscoveryInfo(val route:String,val title:String,val lead:String,val cards:List<DiscoveryCard>,val notices:List<String>,
+    val scholarshipSteps:List<String> = emptyList())
 
 /** Read-only public discovery. No checkout, application, personal data or account state is inferred. */
 object PublicDiscovery {
@@ -16,7 +17,7 @@ object PublicDiscovery {
         require(allowed(url))
         val request=Jsoup.connect(url).userAgent("Seerahpori Study Android (public reader)")
             .followRedirects(false).timeout(15000).maxBodySize(2_000_000)
-        if(url==Site.GIFT) request.header("Cache-Control","no-cache")
+        if(url==Site.GIFT || url==Site.SCHOLARSHIP || url==Site.SCHOLARSHIP_APPLY) request.header("Cache-Control","no-cache")
         val response=request.execute()
         require(response.statusCode()==200 && response.url().toString()==url)
         require(response.contentType()?.startsWith("text/html",true)==true)
@@ -83,7 +84,8 @@ object PublicDiscovery {
                 val cards=rows.map { row -> if(row.planner==null || count[row.planner.url]==1) row else row.copy(planner=null) }
                 require(cards.size in 1..100)
                 DiscoveryInfo(url,value(hero,".sch-hero__title"),value(hero,".sch-hero__lead"),cards,
-                    listOfNotNull(optional(products,".sch-selection").takeIf { it.isNotBlank() }))
+                    listOfNotNull(optional(products,".sch-selection").takeIf { it.isNotBlank() }),
+                    scholarshipSteps=ScholarshipShelfSteps.read(url,doc))
             }
         }
     }
