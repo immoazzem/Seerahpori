@@ -1,0 +1,96 @@
+name: Qualify fresh-install Bengali campaign FAQ and ordinary Activity refresh
+on:
+  push:
+    branches: [qa/current-campaign-faq-runtime]
+    paths:
+      - '.github/workflows/current-campaign-faq-runtime.yml'
+      - 'app/src/androidTest/**'
+
+permissions:
+  contents: read
+
+jobs:
+  reader:
+    if: github.repository == 'immoazzem/Seerahpori' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 6
+          persist-credentials: false
+      - name: Verify identical product, build inputs and existing host tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=2d220efa5e5c2ab5dd31a4bb707b03e24e06c1e5
+          echo "TESTED_COMMIT=$(git rev-parse HEAD)"
+          actual="$(git rev-parse HEAD:app/src/main)"
+          echo "UNCHANGED_PRODUCT_TREE=$actual"
+          test "$actual" = "$(git rev-parse "$base":app/src/main)"
+          git diff --exit-code "$base" HEAD -- . ':!.github/workflows/current-campaign-faq-runtime.yml' ':!app/src/androidTest/java/dev/mh/seerahpori/CampaignFaqDeviceTest.kt' ':!app/src/androidTest/java/dev/mh/seerahpori/CampaignFaqWithdrawalDeviceTest.kt' ':!docs/Native-Scholarship-Campaign-FAQ-QA.md'
+      - name: Compile current debug and targeted Android tests
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "platforms;android-36" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Verify two live campaign FAQ journeys and controlled withdrawal on API 35
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --name reader --device pixel_6 --force \
+            --path "$ANDROID_AVD_HOME/reader.avd" --package "system-images;android-35;google_apis;x86_64" <<<no
+          test -s "$ANDROID_AVD_HOME/reader.avd/config.ini"
+          if [[ ! -s "$ANDROID_AVD_HOME/reader.ini" ]]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/reader.avd" > "$ANDROID_AVD_HOME/reader.ini"
+          fi
+          emulator -list-avds | grep -x reader
+          if [[ ! -w /dev/kvm ]]; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+          adb start-server
+          emulator -avd reader -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -cores 2 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator_pid=$!
+          trap 'adb emu kill || true' EXIT
+          for attempt in {1..120}; do
+            if ! kill -0 "$emulator_pid" 2>/dev/null || [[ "$attempt" == 120 ]]; then
+              tail -60 "$RUNNER_TEMP/emulator.log"
+              exit 1
+            fi
+            if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then
+              break
+            fi
+            sleep 2
+          done
+          package=dev.mh.seerahpori
+          function check_one() {
+            local suite="$1"
+            shift
+            adb shell am instrument -w -r -e class "$package.$suite" "$@" "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee "$RUNNER_TEMP/one.log" || return 1
+            grep -q 'INSTRUMENTATION_STATUS_CODE: 0' "$RUNNER_TEMP/one.log" || return 1
+            ! grep -Eq 'INSTRUMENTATION_(FAILED|ABORTED)|INSTRUMENTATION_STATUS_CODE: -[1234]|FAILURES!!!' "$RUNNER_TEMP/one.log" || return 1
+            grep -Eq 'OK \(1 tests?\)' "$RUNNER_TEMP/one.log"
+          }
+          adb install -t app/build/outputs/apk/debug/app-debug.apk
+          adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          result=0
+          # Each live run starts with an unseeded disposable app install, never user data.
+          adb shell pm clear "$package" | grep -x Success
+          check_one 'CampaignFaqDeviceTest#seerahFaqFromGuestHome' || result=1
+          adb shell pm clear "$package" | grep -x Success
+          check_one 'CampaignFaqDeviceTest#quranFaqFromGuestHome' || result=1
+          check_one 'CampaignFaqWithdrawalDeviceTest#refreshRemovesWithdrawnFaqWithoutRemovingIndependentCountPlan' || result=1
+          exit "$result"
