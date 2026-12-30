@@ -1,7 +1,7 @@
-name: Verify native public scholarship shelf instructions
+name: Verify scholarship campaign boundaries and independent Receive
 on:
   push:
-    branches: [qa/native-scholarship-shelf-steps]
+    branches: [qa/scholarship-current-routes]
     paths:
       - '.github/workflows/scholarship-shelf-steps.yml'
       - 'app/src/main/**'
@@ -63,11 +63,21 @@ jobs:
           assert suites, "No host test reports"
           totals={k:sum(int(s.get(k,"0")) for s in suites) for k in ("tests","failures","errors","skipped")}
           print("Android host JUnit:",totals,flush=True)
-          required={"dev.mh.seerahpori.ScholarshipShelfStepsTest":6,"dev.mh.seerahpori.ScholarshipShelfReplacementScreenTest":1}
+          required={"dev.mh.seerahpori.ScholarshipShelfStepsTest":6,"dev.mh.seerahpori.ScholarshipShelfReplacementScreenTest":1,"dev.mh.seerahpori.ScholarshipOfferIdentityTest":3}
           for name, count in required.items():
               suite,=[s for s in suites if s.get("name")==name]
               assert int(suite.get("tests"))==count
-          assert totals["tests"]==440
+          # Only the specific synthetic fixture diagnostic and its individual assertion type.
+          target=next(s for s in suites if s.get("name")=="dev.mh.seerahpori.ScholarshipShelfReplacementScreenTest")
+          for node in target.findall("system-out"):
+              for line in (node.text or "").splitlines():
+                  if line.startswith("SCHOLARSHIP_DIAGNOSTIC "): print(line,flush=True)
+          for fail in [*target.iter("failure"),*target.iter("error")]:
+              msg=fail.get("message","")
+              print("scholarship fixture exception:",fail.get("type","unknown"),flush=True)
+              if "SCHOLARSHIP_DIAGNOSTIC " in msg:
+                  print(msg[msg.index("SCHOLARSHIP_DIAGNOSTIC "):].splitlines()[0][:250],flush=True)
+          assert totals["tests"]==441
           assert not any(totals[k] for k in ("failures","errors","skipped"))
           PYCOUNT
           exit "$status"
@@ -133,5 +143,7 @@ jobs:
           adb shell wm dismiss-keyguard
           result=0
           check_one 'ScholarshipShelfReplacementDeviceTest#onlyFreshStepsForThisShelfSurviveTabAndSourceChanges' || result=1
-          check_one 'ScholarshipShelfGuestDeviceTest#guestReadsTheCurrentSponsorAndApplicantInstructionsBeforeChoosingACourse' || result=1
+          # Separate process and assertion chain: a Give failure never masks Receive/Back.
+          check_one 'ScholarshipShelfGuestDeviceTest#guestReceiveReadsTheCurrentStepsAndReturnsHomeWithoutRequiringAGiveAction' || result=1
+          check_one 'ScholarshipShelfGuestDeviceTest#guestGiveShowsThePublishedInstructionsWithoutInventingACampaignEstimator' || result=1
           exit "$result"

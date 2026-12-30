@@ -14,6 +14,23 @@ class ScholarshipOfferIdentityTest {
         assertNotEquals("Clickable scholarship estimate must be bound to its advertised offer",
             card(""),card(anchor("/scholarship/give/course/sample")))
     }
+    @Test fun aCourseCampaignIsNotTheLegacyBudgetCalculatorEvenWhenTitleAndRateMatch() {
+        val old="/scholarship/give/course/sample"
+        val current="/scholarship/course/sample"
+        val oldOffer=checkNotNull(card(anchor(old)).planner)
+        assertEquals(17L,oldOffer.unit)
+        assertEquals("Sample course",oldOffer.title)
+        assertEquals(Site.ROOT+old,oldOffer.url)
+        assertNull(card(anchor(current)).planner)
+        assertNull(card(anchor(Site.ROOT+current)).planner)
+        var catalogReads=0;var detailReads=0
+        val candidate=oldOffer.copy(url=Site.ROOT+current)
+        assertThrows(IllegalArgumentException::class.java) {
+            ScholarshipEstimator.load(candidate,{ catalogReads++;error("Unexpected catalog read") },
+                { detailReads++;error("Unexpected detail read") })
+        }
+        assertEquals(0,catalogReads);assertEquals(0,detailReads)
+    }
     @Test fun checkoutForeignQueryAndAmbiguousLinksDoNotMakeACardActionable() {
         val base=card("")
         listOf("/scholarship/apply/course/sample","/scholarship/give/course/sample?count=5",
