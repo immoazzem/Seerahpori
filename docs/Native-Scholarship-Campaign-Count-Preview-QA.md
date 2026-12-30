@@ -1,0 +1,25 @@
+# Native scholarship campaign count preview
+
+Guest Home → Scholarships → Give now exposes a read-only count preview for the two recognized current campaign routes. This is separate from the historical two-mode budget estimator. The native reader revalidates the shelf (same unique URL, title and both per-learner shares), detail response location, canonical link, course heading, default summary and each of the six published donor totals before offering a count. Opening or refreshing a preview replaces the old data before the read. Only an identity survives recreation; no amount is retained as an authoritative charge.
+
+Anonymous first-party GETs, no redirects, HTTP 200: [Give shelf](https://www.seerahpori.com/scholarship), [Seerah Shikkha](https://www.seerahpori.com/scholarship/course/seerah-shikkha), [Quran Shikhi](https://www.seerahpori.com/scholarship/course/quran-shikhi). Independent HTML extraction and replay through the committed Kotlin parser agreed on all 12 published donor examples. Each detail initially selected one learner; preset counts 1, 5, 10, 25, 50 and 100. Publisher totals below are projections of its displayed per-learner share, not verified charges or available seats.
+
+| Course | Donor / publisher per learner | 5 learners | 100 learners |
+| --- | ---: | ---: | ---: |
+| Seerah Shikkha | ৳375 / ৳495 | ৳1,875 / ৳2,475 | ৳37,500 / ৳49,500 |
+| Quran Shikhi | ৳250 / ৳250 | ৳1,250 / ৳1,250 | ৳25,000 / ৳25,000 |
+
+The public custom-count field showed numeric input mode and a four-character limit, but no minimum/maximum attribute establishing accepted learner counts. The native app therefore offers verified presets only. It has no custom or budget input, no contact form, no sponsorship submission, no external action within the preview, and no payment. Ordinary-course fees are not used to compute shares. The historical estimator's route, tests and product files are unchanged.
+
+## Reproducible qualification
+
+- Isolated branch `qa/current-campaign-count-preview`, from [5cf86cc78ef71797a8aa23fb0696f3c677e5217c](https://github.com/immoazzem/Seerahpori/commit/5cf86cc78ef71797a8aa23fb0696f3c677e5217c).
+- Product [681c4ad8c39f0837cfea8d1de439ac60a758f170](https://github.com/immoazzem/Seerahpori/commit/681c4ad8c39f0837cfea8d1de439ac60a758f170), tested [2a9a1dc067a022270312bc0d6b1b3ac52366611e](https://github.com/immoazzem/Seerahpori/commit/2a9a1dc067a022270312bc0d6b1b3ac52366611e); same `app/src/main` tree `5d77bc20f04755c2a6e7824626e426de3ad79723`. Product implementation: `CampaignCounts.kt`, `CampaignCountScreen.kt`, `PublicDiscovery.kt`, `PublicDiscoveryScreen.kt` under `app/src/main/java/dev/mh/seerahpori/`.
+- Four new host test methods cover exact shelf identity, hidden/duplicate/foreign candidates, negative/unsupported/overflow counts, conflicting detail terms and preset totals, stale shelf/title/donor/publisher, withdrawn rows, wrong response URL or canonical. The candidate must revalidate before any detail fetch.
+- [First standard public run](https://github.com/immoazzem/Seerahpori/actions/runs/52803691924/job/163447405648): **failed at pre-emulator host-test compilation**. Two synthetic fixture mutations tried to set text on an Elements collection. The exact two errors reproduced independently with Kotlin 2.2.21 and Jsoup 1.24.1. Selecting the one element before setting its text passed all four focused JUnit tests locally (plus an independent local 27/27 JS check). The correction changed only two test lines. Its [single corrected standard run](https://github.com/immoazzem/Seerahpori/actions/runs/52804608357/job/163450542078) is reported below.
+
+**Corrected run outcome: partial (job red).** All **446/446 host tests**, zero failures, errors or skips; **27/27 JS** with no skips; **7/7 Android API 35 x86_64 instrumentation invocations** passed. Both disposable debug upgrade phases, the controlled shelf change journey, and both prior real guest Give/Receive shelf journeys remained green. For each of two *independent* actual guest Home → Scholarships → campaign journeys, the device read the live public presets separately, opened the native control, verified the default one plus the five and 100 selections against public donor examples and calculated publisher shares, used Android Back, and returned to Home. Give shelf button position before/after Back: Seerah **1997→1997 px**, Quran **2206→2206 px**.
+
+**Release lint is unqualified.** The release Kotlin source compiled; `:app:generateReleaseUnitTestLintModel` failed because Maven Central returned **HTTP 429** fetching the pinned Robolectric `nativeruntime-dist-compat:1.0.18` JAR. This is not a green release-lint result, nor evidence that a source lint rule failed. No third run was started. A future independent lint-only qualification must resolve that same pinned dependency without weakening the lint rules.
+
+Zero uploaded workflow artifacts on both runs; no account, identity submission, payment, real award, APK publication, merge, or deployment. No custom-count limit, physical S24, production account or owner-signed upgrade claim. Overall scholarship parity remains partial.
