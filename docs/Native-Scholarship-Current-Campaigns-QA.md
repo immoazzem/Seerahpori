@@ -33,3 +33,5 @@ Isolated branch `qa/scholarship-current-routes`, from [prior partial proof `8615
 **Next bounded check:** in fresh host activities, compare the untouched predicate with a tree-synchronizing version using the same 20-second budget and exact expected callback count. Keep the receipt and all withdrawal/tab/Back assertions intact. Do not infer a product fix from the host timeout or enable the old estimator for current campaigns. A native current-campaign preview would be a separate **count-only** design requiring its own verified rules.
 
 **Still Partial:** SVC-01, SVC-02 and SVC-03. No applicant eligibility, form submission, identity entry, checkout, payment, award, S24 run, owner-signed upgrade, merge, release, deployment or APK publication.
+
+**Follow-up:** the [matched host synchronization witness](Native-Scholarship-Host-Sync-QA.md) reproduced the first historical timeout and separately qualified the corrected fixture and unchanged live Android journeys. The earlier run remains red; the new run is green.
