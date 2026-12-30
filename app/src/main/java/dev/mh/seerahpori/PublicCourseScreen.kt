@@ -183,9 +183,9 @@ private fun CourseBrowserPane(entry:CourseCategoryVisit?,close:()->Unit,openPage
                     } else key(selected,detailRefresh,relatedBundle.isNotEmpty()) {
                         val displayOrigin:@Composable (PublicCourseDetail)->Unit = { origin ->
                             if(origin.url==selected) {
-                                val show:@Composable (PublicCourseDetail)->Unit={ details ->
+                                val show:@Composable (PublicCourseDetail,PublicCourse?)->Unit={ details,listing ->
                                     detailStates.SaveableStateProvider(details.url) {
-                                        PublicCourseDetailsPage(details,openPage,reloadIntro=loadDetail,openBook={ url ->
+                                        PublicCourseDetailsPage(details,openPage,reloadIntro=loadDetail,listing=listing,openBook={ url ->
                                             if(details.bundle && details.url==PublicCampaign.BUNDLE &&
                                                 PublicBookRoutes.detail(url)==url && details.included.any { it.url==url }) {
                                                 includedBook=url
@@ -207,7 +207,7 @@ private fun CourseBrowserPane(entry:CourseCategoryVisit?,close:()->Unit,openPage
                                         })
                                     }
                                 }
-                                if(relatedBundle.isEmpty()) show(origin)
+                                if(relatedBundle.isEmpty()) show(origin,courses.singleOrNull { it.url==selected })
                                 else PublicRelatedBundle(origin,relatedBundle,load,loadDetail,openPage,show)
                             }
                         }
@@ -281,7 +281,7 @@ private fun CourseBrowserPane(entry:CourseCategoryVisit?,close:()->Unit,openPage
  * and the full public catalog, without changing either of the learner's search contexts. */
 @Composable
 private fun PublicRelatedBundle(origin:PublicCourseDetail,target:String,loadCatalog:(String)->PublicCourseIndex,
-    loadDetail:(String)->PublicCourseDetail,openPage:(String)->Unit,show:@Composable (PublicCourseDetail)->Unit) {
+    loadDetail:(String)->PublicCourseDetail,openPage:(String)->Unit,show:@Composable (PublicCourseDetail,PublicCourse?)->Unit) {
     val unavailable:@Composable (String)->Unit={ title ->
         SummaryCard(title) {
             TextButton(onClick={openPage(origin.url)},modifier=Modifier.testTag("related-bundle-official-course")) {
@@ -294,10 +294,11 @@ private fun PublicRelatedBundle(origin:PublicCourseDetail,target:String,loadCata
         return
     }
     Online(Site.CATALOG,{},loadCatalog) { index ->
-        if(index.items.none {it.bundle && it.url==target}) {
+        val listing=index.items.singleOrNull { it.bundle && it.url==target }
+        if(listing==null) {
             unavailable(tr("বান্ডেলটি এখন তালিকায় নেই","This bundle is no longer listed"))
         } else Online(target,{},loadDetail) { details ->
-            if(details.bundle && details.url==target) show(details)
+            if(details.bundle && details.url==target) show(details,listing)
             else unavailable(tr("বান্ডেলের তথ্য যাচাই করা যায়নি","Could not verify this bundle"))
         }
     }
@@ -307,7 +308,7 @@ private fun PublicRelatedBundle(origin:PublicCourseDetail,target:String,loadCata
 internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->Unit,
     openBook:((String)->Unit)?=null,openRelated:((String)->Unit)?=null,openCampaign:(()->Unit)?=null,openCategory:(()->Unit)?=null,
     reloadIntro:(String)->PublicCourseDetail={PublicCourseDetails.parse(it,PublicCourseDetails.fetch(it))},
-    offerMedia:Boolean=true,openRefund:(()->Unit)?=null) {
+    offerMedia:Boolean=true,openRefund:(()->Unit)?=null,listing:PublicCourse?=null) {
     val intro=info.introduction?.takeIf { offerMedia && !info.bundle && it.course==info.url }
     var showIntro by remember(info.url,intro) { mutableStateOf(false) }
     if(showIntro && intro!=null) CourseIntroductionPlayer(intro,reloadIntro,openPage) { showIntro=false }
@@ -395,6 +396,17 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
                 val handoff=if(coupon) Modifier.testTag(if(bundlePage) "coupon-official-bundle" else "coupon-official-course") else Modifier
                 Action(destination,Modifier.fillMaxWidth().then(handoff),
                     onClick={if(PublicCourseRoutes.detail(info.url)==info.url) openPage(info.url)})
+            }
+        }
+        info.bundleComparison?.takeIf { evidence -> info.bundle && info.url==evidence.url && info.title==evidence.title &&
+            evidence.agrees(listing) }?.let { comparison ->
+            item {
+                SummaryCard(tr("হিসাবটা দেখুন","Bundle price comparison"),modifier=Modifier.testTag("bundle-price-comparison")) {
+                    Label(tr("আলাদা আলাদা কিনলে","Bought separately")+" · "+comparison.separately,15)
+                    Label(tr("বান্ডেলে নিলে","Bundle price")+" · "+comparison.bundlePrice,15,FontWeight.Bold)
+                    Label(tr("আপনার সাশ্রয়","You save")+" · "+comparison.saving+" ("+comparison.percent+
+                        tr("% কম","% less")+")",15,color=Pine)
+                }
             }
         }
         items(info.points) { section ->
