@@ -1,0 +1,45 @@
+name: Qualify the unchanged current campaign release lint gate
+on:
+  push:
+    branches: [qa/current-campaign-lint-only]
+    paths:
+      - '.github/workflows/current-campaign-lint-only.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  release-lint:
+    if: github.repository == 'immoazzem/Seerahpori' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 8
+          persist-credentials: false
+      - name: Verify the exact previously tested product and configuration identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          product=681c4ad8c39f0837cfea8d1de439ac60a758f170
+          tested=2a9a1dc067a022270312bc0d6b1b3ac52366611e
+          base=e764b10f21f7366a75e4cc11372f85c5df0f717d
+          echo "HEAD=$(git rev-parse HEAD)"
+          actual="$(git rev-parse HEAD:app/src/main)"
+          echo "Product tree=$actual"
+          test "$actual" = 5d77bc20f04755c2a6e7824626e426de3ad79723
+          test "$actual" = "$(git rev-parse "$product":app/src/main)"
+          test "$actual" = "$(git rev-parse "$tested":app/src/main)"
+          git diff --exit-code "$tested" HEAD -- . ':!.github/workflows/current-campaign-lint-only.yml' ':!docs/Native-Scholarship-Campaign-Count-Preview-QA.md'
+          git diff --exit-code "$base" HEAD -- . ':!.github/workflows/current-campaign-lint-only.yml'
+          echo "Exact prior source, tests, configuration and dependencies verified."
+      - name: Run only the unchanged release lint gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+          ./gradlew :app:lintRelease
+          echo "UNCHANGED_RELEASE_LINT_PASSED"
