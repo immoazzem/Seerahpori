@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -47,7 +48,18 @@ class BundleComparisonGuestDeviceTest {
                 c.select("a.course-card__link[href]").single().absUrl("href")==url
             }
             val title=card.select(".course-card__title").single().text()
-            val hit=PublicCourses.search(PublicCourseCategories.parse(Site.CATALOG,catalog).items,title).single()
+            val ordinaryUrl=Site.CATALOG+"/quran-shikhi"
+            val ordinaryCard=catalog.select("main section.courses article.course-card:not(.bundle-card)").single { c ->
+                c.select(".course-card__title a[href]").single().absUrl("href")==ordinaryUrl
+            }
+            val ordinaryTitle=ordinaryCard.select(".course-card__title").single().text()
+            val ordinaryFee=ordinaryCard.select(".course-card__final").single().text()
+            // Independently scope the ordinary price to its exact non-bundle card on this same fresh listing.
+            check(ordinaryUrl!=url && ordinaryTitle!=title && ordinaryFee=="৳৮৭০")
+            val index=PublicCourseCategories.parse(Site.CATALOG,catalog).items
+            val ordinary=index.single { it.url==ordinaryUrl }
+            check(!ordinary.bundle && ordinary.title==ordinaryTitle && ordinary.price==ordinaryFee)
+            val hit=PublicCourses.search(index,title).single()
             check(hit.bundle && hit.url==url && hit.title==title)
             val pub=PublicCourseDetails.fetch(url)
             check(pub.location()==url && pub.select("head link[rel=canonical]").single().absUrl("href")==url)
@@ -60,8 +72,10 @@ class BundleComparisonGuestDeviceTest {
             val saved=summary.select("p.bundle-sum__saved").single()
             val amount=saved.ownText().removePrefix("আপনার সাশ্রয় ");val pct=saved.select("span").single().text().removeSuffix("% কম")
             check(listOf(separate,current,amount,pct)==listOf("৳৪,৫০০","৳৫০০","৳৪,০০০","৮৯")) // dated witness, never production constants
-            check(hit.price==current && hit.original==separate)
-            report("source=unique_bundle canonical_h1_and_listing_match=true separate=4500 bundle=500 saved=4000 percent=89")
+            check(card.select(".course-card__final").single().text()==current)
+            check(card.select(".course-card__original").single().text()==separate)
+            check(hit.price==current && hit.original==separate && ordinaryFee!=current)
+            report("source=unique_bundle canonical_h1_and_listing_match=true ordinary_exact_card=870 distinct_from_bundle=true separate=4500 bundle=500 saved=4000 percent=89")
 
             phase="home_catalog";check(front());tag("home-list").performScrollToNode(hasText("All courses"))
             ui.onNodeWithText("All courses").performClick();await(field)
@@ -100,5 +114,18 @@ class BundleComparisonGuestDeviceTest {
             // Print only the coarse phase, not raw web, activity or shell contents.
             throw AssertionError("Bundle comparison held at "+phase+" ("+t.javaClass.simpleName+")")
         }
+    }
+}
+
+
+/** The same fixture-driven native catalog withdrawal journey on the actual Android test runtime.
+ * Its source changes are synthetic and cannot affect the publisher or any learner account. */
+@RunWith(AndroidJUnit4::class)
+class BundleComparisonRefreshDeviceTest {
+    @get:Rule val ui=createAndroidComposeRule<ComponentActivity>()
+    private fun report(line:String)=InstrumentationRegistry.getInstrumentation().sendStatus(2,
+        Bundle().apply { putString("stream","BUNDLE-REFRESH "+line+"\n") })
+    @Test fun synchronizedRefreshRemovesWithdrawnComparison() {
+        BundleRefreshJourney(ui,::report).verifyWithdrawal(counterOnlyControl=false)
     }
 }
