@@ -15,4 +15,7 @@ import org.robolectric.annotation.GraphicsMode
 class ScholarshipShelfReplacementScreenTest {
     @get:Rule val ui=createAndroidComposeRule<ComponentActivity>()
     @Test fun onlyFreshStepsForThisShelfSurviveTabAndSourceChanges() = ui.checkScholarshipStepReplacement()
+    // Fresh activity per test. The witness above never recovers from a timeout and shares no
+    // callbacks/state with this diagnostic control.
+    @Test fun historicalCounterGateWitness() = ui.checkScholarshipStepReplacement(historicalFirstGate=true)
 }

@@ -1,7 +1,7 @@
-name: Verify scholarship campaign boundaries and independent Receive
+name: Compare original scholarship wait with the synchronized native fixture
 on:
   push:
-    branches: [qa/scholarship-current-routes]
+    branches: [qa/scholarship-host-sync-witness]
     paths:
       - '.github/workflows/scholarship-shelf-steps.yml'
       - 'app/src/main/**'
@@ -63,7 +63,7 @@ jobs:
           assert suites, "No host test reports"
           totals={k:sum(int(s.get(k,"0")) for s in suites) for k in ("tests","failures","errors","skipped")}
           print("Android host JUnit:",totals,flush=True)
-          required={"dev.mh.seerahpori.ScholarshipShelfStepsTest":6,"dev.mh.seerahpori.ScholarshipShelfReplacementScreenTest":1,"dev.mh.seerahpori.ScholarshipOfferIdentityTest":3}
+          required={"dev.mh.seerahpori.ScholarshipShelfStepsTest":6,"dev.mh.seerahpori.ScholarshipShelfReplacementScreenTest":2,"dev.mh.seerahpori.ScholarshipOfferIdentityTest":3}
           for name, count in required.items():
               suite,=[s for s in suites if s.get("name")==name]
               assert int(suite.get("tests"))==count
@@ -77,7 +77,10 @@ jobs:
               print("scholarship fixture exception:",fail.get("type","unknown"),flush=True)
               if "SCHOLARSHIP_DIAGNOSTIC " in msg:
                   print(msg[msg.index("SCHOLARSHIP_DIAGNOSTIC "):].splitlines()[0][:250],flush=True)
-          assert totals["tests"]==441
+          # Ensure both independent host activities were reported, not just one.
+          expected_names={"historicalCounterGateWitness","onlyFreshStepsForThisShelfSurviveTabAndSourceChanges"}
+          assert {n.get("name") for n in target.findall("testcase")}==expected_names
+          assert totals["tests"]==442
           assert not any(totals[k] for k in ("failures","errors","skipped"))
           PYCOUNT
           exit "$status"
