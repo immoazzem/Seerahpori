@@ -3,7 +3,8 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
-data class DiscoveryCard(val title:String,val summary:String,val price:String="",val previousPrice:String="",val planner:ScholarshipOffer?=null,val gift:PublicGiftChoice?=null,val application:ScholarshipGuideChoice?=null,val giftCourse:GiftCourseLink?=null)
+data class GiftShelfHighlights(val course:GiftCourseLink,val points:List<String>)
+data class DiscoveryCard(val title:String,val summary:String,val price:String="",val previousPrice:String="",val planner:ScholarshipOffer?=null,val gift:PublicGiftChoice?=null,val application:ScholarshipGuideChoice?=null,val giftCourse:GiftCourseLink?=null,val highlights:GiftShelfHighlights?=null)
 data class DiscoveryInfo(val route:String,val title:String,val lead:String,val cards:List<DiscoveryCard>,val notices:List<String>)
 
 /** Read-only public discovery. No checkout, application, personal data or account state is inferred. */
@@ -48,9 +49,16 @@ object PublicDiscovery {
                 val hero=required(main,".gift-hero")
                 val choices=PublicGiftCards.choices(doc)
                 val courseLinks=PublicGiftCards.courseLinks(doc)
-                val cards=main.select("article.gift-offer").map {
-                    DiscoveryCard(value(it,".gift-offer__title"),optional(it,".gift-offer__summary"),
-                        value(it,".gift-price__now"),optional(it,".gift-price__was"),gift=choices[it],giftCourse=courseLinks[it])
+                val cards=main.select("article.gift-offer").map { card ->
+                    val title=value(card,".gift-offer__title")
+                    val course=courseLinks[card]
+                    val highlights=course?.takeIf { it.title==title }?.let { verified ->
+                        PublicGiftHighlights.read(doc,card,Site.GIFT).takeIf { it.isNotEmpty() }
+                            ?.let { GiftShelfHighlights(verified,it) }
+                    }
+                    DiscoveryCard(title,optional(card,".gift-offer__summary"),
+                        value(card,".gift-price__now"),optional(card,".gift-price__was"),gift=choices[card],giftCourse=course,
+                        highlights=highlights)
                 }
                 require(cards.size in 1..100)
                 DiscoveryInfo(url,value(hero,".courses-hero__title"),value(hero,".courses-hero__lead"),cards,emptyList())

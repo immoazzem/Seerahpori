@@ -21,6 +21,8 @@ internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)-
     var refresh by remember(route) { mutableIntStateOf(0) }
     if(!PublicDiscovery.allowed(route)) return
     val scholarship=route==Site.SCHOLARSHIP || route==Site.SCHOLARSHIP_APPLY
+    // Local disclosure only: preserve this visit across native detail/Back, but not a Refresh or relaunch.
+    var expandedTopics by remember(route,refresh) { mutableStateOf<GiftCourseLink?>(null) }
     val shelfScroll=key(route) { rememberLazyListState() }
     // Save public identity, not a publisher page or a quote. Re-open/recreation must revalidate.
     var chosenUrl by rememberSaveable(route) { mutableStateOf("") }
@@ -99,6 +101,22 @@ internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)-
                     items(result.cards) { card ->
                         SummaryCard(card.title) {
                             if(card.summary.isNotBlank()) Label(card.summary,15)
+                            card.highlights?.takeIf { route==Site.GIFT && it.course==card.giftCourse &&
+                                it.course.title==card.title && it.points.isNotEmpty() }?.let { topics ->
+                                val slug=topics.course.url.substringAfterLast('/')
+                                val expanded=expandedTopics==topics.course
+                                TextButton(onClick={ expandedTopics=if(expanded) null else topics.course },
+                                    modifier=Modifier.testTag("gift-topics-toggle-"+slug)) {
+                                    Label(if(expanded) tr("শেখার বিষয়গুলো গুটিয়ে নিন","Hide course highlights")
+                                        else tr("এই কোর্সে যা শিখবেন","What you’ll learn"),14,color=Pine)
+                                }
+                                if(expanded) topics.points.forEachIndexed { index,line ->
+                                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                        Label("•",14,color=Muted)
+                                        Label(line,14,modifier=Modifier.testTag("gift-topic-"+slug+"-"+index))
+                                    }
+                                }
+                            }
                             if(card.price.isNotBlank()) Label(tr("প্রকাশিত মূল্য · ","Published price · ")+card.price,17,FontWeight.Bold,Pine)
                             if(card.previousPrice.isNotBlank()) Label(tr("আগের মূল্য · ","Previous price · ")+card.previousPrice,13,color=Muted)
                             card.giftCourse?.takeIf { route==Site.GIFT }?.let { course ->
