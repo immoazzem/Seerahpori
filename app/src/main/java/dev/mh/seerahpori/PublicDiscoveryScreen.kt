@@ -43,6 +43,14 @@ internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)-
         }
         return
     }
+    var campaign by rememberSaveable(route) { mutableStateOf(arrayListOf<String>()) }
+    if(route==Site.SCHOLARSHIP && campaign.size==4) {
+        val up:()->Unit={ campaign=arrayListOf() }
+        val selected=CampaignChoice(campaign[0],campaign[1],campaign[2].toLong(),campaign[3].toLong())
+        BackHandler(onBack=up)
+        CampaignCountPage(selected,up) { CampaignCounts.load(selected,{load(Site.SCHOLARSHIP)}) }
+        return
+    }
     var guide by rememberSaveable(route) { mutableStateOf(arrayListOf<String>()) }
     if(route==Site.SCHOLARSHIP_APPLY && guide.size==3) {
         val back:()->Unit={ guide=arrayListOf() }
@@ -145,6 +153,12 @@ internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)-
                                 Action(tr("আবেদনের আগে যা জানবেন","Before you apply"),
                                     Modifier.fillMaxWidth().testTag("sch-apply-open-"+chosen.url.substringAfterLast('/'))) {
                                     guide=arrayListOf(chosen.url,chosen.title,chosen.seats)
+                                }
+                            }
+                            card.campaign?.takeIf { route==Site.SCHOLARSHIP }?.let { c ->
+                                Action(tr("শিক্ষার্থীর সংখ্যা অনুযায়ী হিসাব দেখুন","Preview shares by learner count"),
+                                    Modifier.fillMaxWidth().testTag("campaign-open-"+c.url.substringAfterLast('/'))) {
+                                    campaign=arrayListOf(c.url,c.title,c.donor.toString(),c.publisher.toString())
                                 }
                             }
                             card.planner?.takeIf { route==Site.SCHOLARSHIP }?.let { offer ->

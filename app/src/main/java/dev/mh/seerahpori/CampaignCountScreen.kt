@@ -1,0 +1,53 @@
+package dev.mh.seerahpori
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import java.text.NumberFormat
+import java.util.Locale
+
+@Composable
+internal fun CampaignCountPage(choice:CampaignChoice,back:()->Unit,read:()->CountPreview) {
+    var generation by remember(choice) { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            IconAction(Glyph.BACK,tr("ফিরুন","Back"),onClick=back)
+            Label(tr("স্কলারশিপের অংশ","Scholarship shares"),21,FontWeight.Bold,modifier=Modifier.weight(1f))
+            IconAction(Glyph.REFRESH,tr("হালনাগাদ","Refresh")) { generation++ }
+        }
+        key(choice,generation) {
+            Online(choice.url,{}, {read().also { require(it.choice==choice) }}) { plan ->
+                // A re-read, including after recreation, must start with the verified initial selection.
+                var count by remember(plan) { mutableIntStateOf(1) }
+                val en=Lang.current
+                val fmt=remember(en) { NumberFormat.getIntegerInstance(if(en) Locale.US else Locale.forLanguageTag("bn-BD")) }
+                fun taka(n:Long)="৳"+fmt.format(n)
+                LazyColumn(Modifier.fillMaxSize().testTag("campaign-preview"),contentPadding=PaddingValues(18.dp),
+                    verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    item { SummaryCard(choice.title) {
+                        Label(tr("প্রতি শিক্ষার্থীর জন্য আপনার অংশ: ","Your share per learner: ")+taka(choice.donor),16)
+                        Label(tr("প্রতি শিক্ষার্থীর জন্য সীরাহ পড়ির অংশ: ","Publisher share per learner: ")+taka(choice.publisher),16)
+                    } }
+                    item { SummaryCard(tr("শিক্ষার্থীর সংখ্যা","Number of learners")) {
+                        plan.counts.chunked(3).forEach { row -> Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            row.forEach { n-> FilterChip(count==n,{count=n},modifier=Modifier.testTag("campaign-count-"+n),
+                                label={Label(fmt.format(n))}) }
+                        } }
+                    } }
+                    plan.totals(count)?.let { (donor,publisher) -> item { SummaryCard(tr("আনুমানিক মোট অংশ","Estimated shares")) {
+                        Label(tr("আপনার অংশ: ","Your share: ")+taka(donor),17,FontWeight.Bold,modifier=Modifier.testTag("campaign-donor"))
+                        Label(tr("সীরাহ পড়ির অংশ: ","Publisher share: ")+taka(publisher),16,modifier=Modifier.testTag("campaign-publisher"))
+                    } } }
+                    item { Label(tr("শুধু প্রকাশিত সংখ্যাগুলোর হিসাব। এগুলো সাধারণ কোর্স ফি নয়। এখানে টাকা পাঠানো বা আসন সংরক্ষণ হয় না।",
+                        "Preview of the published presets only, not an ordinary course fee or a guaranteed charge. No payment or place is reserved."),14,color=Muted) }
+                }
+            }
+        }
+    }
+}

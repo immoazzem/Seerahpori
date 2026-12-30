@@ -1,7 +1,7 @@
-name: Compare original scholarship wait with the synchronized native fixture
+name: Verify native read-only campaign counts from the guest scholarship shelf
 on:
   push:
-    branches: [qa/scholarship-host-sync-witness]
+    branches: [qa/current-campaign-count-preview]
     paths:
       - '.github/workflows/scholarship-shelf-steps.yml'
       - 'app/src/main/**'
@@ -80,7 +80,9 @@ jobs:
           # Ensure both independent host activities were reported, not just one.
           expected_names={"historicalCounterGateWitness","onlyFreshStepsForThisShelfSurviveTabAndSourceChanges"}
           assert {n.get("name") for n in target.findall("testcase")}==expected_names
-          assert totals["tests"]==442
+          campaign=next(s for s in suites if s.get("name")=="dev.mh.seerahpori.CampaignCountsTest")
+          assert int(campaign.get("tests"))==4
+          assert totals["tests"]==446
           assert not any(totals[k] for k in ("failures","errors","skipped"))
           PYCOUNT
           exit "$status"
@@ -149,4 +151,6 @@ jobs:
           # Separate process and assertion chain: a Give failure never masks Receive/Back.
           check_one 'ScholarshipShelfGuestDeviceTest#guestReceiveReadsTheCurrentStepsAndReturnsHomeWithoutRequiringAGiveAction' || result=1
           check_one 'ScholarshipShelfGuestDeviceTest#guestGiveShowsThePublishedInstructionsWithoutInventingACampaignEstimator' || result=1
+          check_one 'CampaignCountDeviceTest#seerahFromGuestHome' || result=1
+          check_one 'CampaignCountDeviceTest#quranFromGuestHome' || result=1
           exit "$result"

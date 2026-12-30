@@ -4,7 +4,7 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
 data class GiftShelfHighlights(val course:GiftCourseLink,val points:List<String>)
-data class DiscoveryCard(val title:String,val summary:String,val price:String="",val previousPrice:String="",val planner:ScholarshipOffer?=null,val gift:PublicGiftChoice?=null,val application:ScholarshipGuideChoice?=null,val giftCourse:GiftCourseLink?=null,val highlights:GiftShelfHighlights?=null)
+data class DiscoveryCard(val title:String,val summary:String,val price:String="",val previousPrice:String="",val planner:ScholarshipOffer?=null,val gift:PublicGiftChoice?=null,val application:ScholarshipGuideChoice?=null,val giftCourse:GiftCourseLink?=null,val highlights:GiftShelfHighlights?=null,val campaign:CampaignChoice?=null)
 data class DiscoveryInfo(val route:String,val title:String,val lead:String,val cards:List<DiscoveryCard>,val notices:List<String>,
     val scholarshipSteps:List<String> = emptyList())
 
@@ -74,11 +74,12 @@ object PublicDiscovery {
                 val destinations=if(receive && doc.location()==Site.SCHOLARSHIP_APPLY) elements.flatMap { card ->
                     card.select("a.sch-card__cta[href]").mapNotNull { ScholarshipApplications.url(it.attr("href")) }
                 }.groupingBy { it }.eachCount() else emptyMap()
+                val campaigns=if(receive) emptyMap() else CampaignCounts.choices(doc,elements)
                 val rows=elements.map {
                     val title=value(it,".gift-card__title")
                     val summary=value(it,if(receive) ".sch-seats" else ".sch-share")
                     val guide=if(receive) ScholarshipApplications.choice(it,title,summary)?.takeIf { c -> destinations[c.url]==1 } else null
-                    DiscoveryCard(title,summary,value(it,".sch-card__price"),planner=if(receive) null else ScholarshipEstimator.offer(it,title),application=guide)
+                    DiscoveryCard(title,summary,value(it,".sch-card__price"),planner=if(receive) null else ScholarshipEstimator.offer(it,title),application=guide,campaign=campaigns[it])
                 }
                 val count=rows.mapNotNull { it.planner?.url }.groupingBy { it }.eachCount()
                 val cards=rows.map { row -> if(row.planner==null || count[row.planner.url]==1) row else row.copy(planner=null) }
