@@ -53,3 +53,12 @@ internal fun List<PublicModule>.searchPublicLessons(raw:String):List<PublicModul
         }
     }
 }
+
+/** Filter already-published rows only. Keep original module identities for disclosure state;
+ * "free" denotes the site's label, not a supported player target or account entitlement. */
+internal fun findPublicOutline(modules:List<PublicModule>,query:String,freeOnly:Boolean,markedOnly:Boolean):
+    List<Pair<Int,PublicModule>> = modules.mapIndexedNotNull { index,original ->
+    val rows=original.lessons.filter { (!freeOnly || it.free) && (!markedOnly || it.advertisesHomework) }
+    if(rows.isEmpty()) null else listOf(if(rows.size==original.lessons.size) original else original.copy(lessons=rows))
+        .searchPublicLessons(query).singleOrNull()?.let { index to it }
+}

@@ -316,10 +316,14 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
     val homeworkCount=remember(info.modules) { info.modules.sumOf { m -> m.lessons.count { it.advertisesHomework } } }
     var markedOnly by rememberSaveable(info.url,homeworkCount>0) { mutableStateOf(false) }
     val onlyMarked=markedOnly && homeworkCount>0
-    // Retain the original module indices for expansion state, including when a module is filtered out.
-    val outline=remember(info.modules,onlyMarked) { info.modules.mapIndexedNotNull { i,module ->
-        module.withHomeworkFilter(onlyMarked)?.let { i to it }
-    } }
+    val freeCount=remember(info.modules) { info.modules.sumOf { m -> m.lessons.count { it.free } } }
+    var query by rememberSaveable(info.url) { mutableStateOf("") }
+    var freeOnly by rememberSaveable(info.url,freeCount>0) { mutableStateOf(false) }
+    val onlyFree=freeOnly && freeCount>0
+    val searching=query.isNotBlank()
+    val outline=remember(info.modules,query,onlyFree,onlyMarked) {
+        findPublicOutline(info.modules,query,onlyFree,onlyMarked)
+    }
     LazyColumn(Modifier.fillMaxSize().testTag("public-course-detail"),
         contentPadding=PaddingValues(18.dp,8.dp,18.dp,24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item {
@@ -415,16 +419,24 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
         if(info.modules.isNotEmpty()) {
             item { Column {
                 Label(tr("কোর্সের পাঠ্যক্রম","Public course outline"),18,FontWeight.Bold)
+                OutlinedTextField(value=query,onValueChange={query=it.take(160)},singleLine=true,
+                    label={Label(tr("ক্লাসের নাম বা নম্বর","Class title or number"),14)},
+                    modifier=Modifier.fillMaxWidth().testTag("catalog-outline-query"))
+                if(freeCount>0) FilterChip(selected=onlyFree,onClick={freeOnly=!onlyFree},
+                    modifier=Modifier.testTag("catalog-outline-free"),
+                    label={Label(tr("শুধু ফ্রি ক্লাস ("+freeCount.bangla()+")","Free classes only ("+freeCount+")"),14)})
                 HomeworkFilterChip(homeworkCount,onlyMarked) { markedOnly=!onlyMarked }
             } }
+            if(outline.isEmpty()) item { Label(tr("কোনো ক্লাস মেলেনি","No matching classes"),14,
+                modifier=Modifier.testTag("catalog-outline-empty")) }
             items(outline,key={"public-module:"+it.first}) { (index,module) ->
                 var expanded by rememberSaveable(info.url,index) { mutableStateOf(false) }
                 SummaryCard(module.title) {
-                    if(!onlyMarked && module.meta.isNotBlank()) Label(module.meta,13,color=Muted)
-                    TextButton(onClick={ expanded=!expanded },modifier=Modifier.testTag("course-module-toggle:"+index)) {
+                    if(!searching && !onlyFree && !onlyMarked && module.meta.isNotBlank()) Label(module.meta,13,color=Muted)
+                    if(!searching) TextButton(onClick={ expanded=!expanded },modifier=Modifier.testTag("course-module-toggle:"+index)) {
                         Label(if(expanded) tr("ক্লাস গুটিয়ে নিন","Collapse lessons") else tr("ক্লাস দেখুন","Show lessons"),14,color=Pine)
                     }
-                    if(expanded) module.lessons.forEach { lesson ->
+                    if(expanded || searching) module.lessons.forEach { lesson ->
                         Column(Modifier.fillMaxWidth().padding(vertical=5.dp)) {
                             Label(listOf(lesson.number,lesson.title).filter { it.isNotBlank() }.joinToString(" · "),14,
                                 modifier=Modifier.testTag("course-lesson:"+lesson.number))
