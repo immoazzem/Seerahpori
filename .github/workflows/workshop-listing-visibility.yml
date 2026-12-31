@@ -1,0 +1,42 @@
+name: Check read-only workshop listing visibility
+on:
+  push:
+    branches: [qa/workshop-listing-visibility]
+    paths:
+      - '.github/workflows/workshop-listing-visibility.yml'
+      - 'app/src/main/**'
+      - 'app/src/test/**'
+permissions:
+  contents: read
+jobs:
+  host:
+    if: github.repository == 'immoazzem/Seerahpori' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify guest Workshops with Robolectric and the parser on the standard host
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+          bash tools/prepare-host-robolectric.sh
+          cat >> "$RUNNER_TEMP/seerah-robolectric.init.gradle" <<'GRADLE'
+          allprojects { tasks.withType(org.gradle.api.tasks.testing.Test).configureEach {
+              systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2'
+          } }
+          GRADLE
+          ./gradlew --init-script "$RUNNER_TEMP/seerah-robolectric.init.gradle" :app:testDebugUnitTest --tests 'dev.mh.seerahpori.WorkshopListing*Test'
+          node --test tools/media-panel.test.cjs tools/lesson-tools.test.cjs
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          reports=[ET.parse(p).getroot() for p in pathlib.Path('app/build/test-results/testDebugUnitTest').glob('TEST-*WorkshopListing*Test.xml')]
+          result={k:sum(int(s.get(k,'0')) for s in reports) for k in ('tests','failures','errors','skipped')}
+          print('Targeted workshop tests:',result,flush=True)
+          assert len(reports)==2 and result=={'tests':4,'failures':0,'errors':0,'skipped':0}
+          PY
+

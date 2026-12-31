@@ -13,9 +13,9 @@ class PublicDiscoveryTest {
         assertEquals(emptyList<DiscoveryCard>(),result.cards)
         assertEquals(listOf("None listed","Check later"),result.notices)
         fixture.selectFirst(".courses")!!.append("<article>Unexpected populated catalog</article>")
-        assertTrue(runCatching { PublicDiscovery.parse(Site.WORKSHOPS,fixture) }.isFailure)
+        assertTrue(PublicDiscovery.parse(Site.WORKSHOPS,fixture).workshopListingUnverified)
         fixture.selectFirst(".courses-empty")!!.remove()
-        assertTrue(runCatching { PublicDiscovery.parse(Site.WORKSHOPS,fixture) }.isFailure)
+        assertTrue(PublicDiscovery.parse(Site.WORKSHOPS,fixture).workshopListingUnverified)
     }
     @Test fun giftShowsPublishedPriceWithoutCheckoutOrRecipientData() {
         val fixture=document("""

@@ -113,6 +113,12 @@ internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)-
                             }
                         }
                     }
+                    if(route==Site.WORKSHOPS && result.workshopListingUnverified) item {
+                        SummaryCard(tr("বর্তমান কর্মশালার তালিকা যাচাই করা যায়নি","Current workshop listings couldn’t be verified")) {
+                            Label(tr("সর্বশেষ তারিখ ও সময় জানতে অফিসিয়াল পৃষ্ঠা দেখুন।",
+                                "Check the official page for the latest dates and times."),15)
+                        }
+                    }
                     if(result.notices.isNotEmpty()) item {
                         SummaryCard(tr("তথ্য","Information")) { result.notices.forEach { Label(it,15) } }
                     }

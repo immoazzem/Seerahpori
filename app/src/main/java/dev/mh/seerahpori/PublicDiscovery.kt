@@ -6,7 +6,8 @@ import org.jsoup.nodes.Element
 data class GiftShelfHighlights(val course:GiftCourseLink,val points:List<String>)
 data class DiscoveryCard(val title:String,val summary:String,val price:String="",val previousPrice:String="",val planner:ScholarshipOffer?=null,val gift:PublicGiftChoice?=null,val application:ScholarshipGuideChoice?=null,val giftCourse:GiftCourseLink?=null,val highlights:GiftShelfHighlights?=null,val campaign:CampaignChoice?=null)
 data class DiscoveryInfo(val route:String,val title:String,val lead:String,val cards:List<DiscoveryCard>,val notices:List<String>,
-    val scholarshipSteps:List<String> = emptyList(),val giftDeliveryNotes:Map<String,String> = emptyMap())
+    val scholarshipSteps:List<String> = emptyList(),val giftDeliveryNotes:Map<String,String> = emptyMap(),
+    val workshopListingUnverified:Boolean = false)
 
 /** Read-only public discovery. No checkout, application, personal data or account state is inferred. */
 object PublicDiscovery {
@@ -17,7 +18,7 @@ object PublicDiscovery {
         require(allowed(url))
         val request=Jsoup.connect(url).userAgent("Seerahpori Study Android (public reader)")
             .followRedirects(false).timeout(15000).maxBodySize(2_000_000)
-        if(url==Site.GIFT || url==Site.SCHOLARSHIP || url==Site.SCHOLARSHIP_APPLY) request.header("Cache-Control","no-cache")
+        request.header("Cache-Control","no-cache")
         val response=request.execute()
         require(response.statusCode()==200 && response.url().toString()==url)
         require(response.contentType()?.startsWith("text/html",true)==true)
@@ -38,13 +39,9 @@ object PublicDiscovery {
         return when(url) {
             Site.WORKSHOPS -> {
                 val hero=required(main,".courses-hero")
-                val catalog=required(main,"section.courses")
-                val empty=required(catalog,".courses-empty")
-                // Only an explicit observed empty state is supported. A novel populated
-                // layout must be mapped rather than masquerade as an empty catalog.
-                require(catalog.children().singleOrNull()==empty)
+                val notice=WorkshopListing.emptyNotice(main,hero)
                 DiscoveryInfo(url,value(hero,".courses-hero__title"),value(hero,".courses-hero__lead"),
-                    emptyList(),listOf(value(empty,".courses-empty__title"),value(empty,".courses-empty__hint")))
+                    emptyList(),notice.orEmpty(),workshopListingUnverified=notice==null)
             }
             Site.GIFT -> {
                 val hero=required(main,".gift-hero")
