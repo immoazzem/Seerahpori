@@ -4,6 +4,30 @@ import org.junit.Test
 import org.junit.Assert.*
 
 class PublicPracticeSetupTest {
+    @Test fun publisherFactsAreOrderedAndNotTheSelectedQuizLength() {
+        val info=PublicServices.practice(PublicPracticeFixture.withFacts())
+        assertEquals(listOf("Fixture question pool","Fixture difficulty range","Fixture repeat policy"),info.publisherFacts)
+        assertEquals("10",info.lengths.single { it.defaultSelected }.title)
+    }
+    @Test fun missingHiddenNestedAmbiguousOrMisplacedFactsDoNotBreakPractice() {
+        val changes=listOf<(org.jsoup.nodes.Document)->Unit>(
+            { it.select(".cq-hero__facts").remove() },
+            { it.select(".cq-hero").attr("hidden","") },
+            { it.select(".cq-hero__inner").attr("style","display:none") },
+            { it.select(".cq-hero__facts li").last()!!.attr("aria-hidden","true") },
+            { it.select(".cq-hero__facts li").last()!!.html("<button>A hidden operation</button>") },
+            { it.select(".cq-hero__inner").append("<ul class='cq-hero__facts'><li>Other</li></ul>") },
+            { it.select(".cq-hero__facts li").last()!!.text("Fixture question pool") },
+            { it.select("form").first()!!.appendChild(it.select(".cq-hero__facts").single()) },
+            { it.select("link[rel=canonical]").attr("href","/quiz/other") })
+        for(change in changes) {
+            val doc=PublicPracticeFixture.withFacts().also(change)
+            val info=PublicServices.practice(doc)
+            assertTrue(info.publisherFacts.isEmpty())
+            assertEquals(4,info.difficulties.size)
+            assertEquals(3,info.lengths.size)
+        }
+    }
     private fun reject(edit:(org.jsoup.nodes.Document)->Unit) {
         val doc=PublicPracticeFixture.doc()
         edit(doc)

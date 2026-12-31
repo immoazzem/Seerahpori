@@ -18,5 +18,11 @@ internal object PublicPracticeFixture {
           <section><label>Account field<input name="example" value="ignored-person"></label><p class="cq-note">An account may be created or linked.</p></section>
           <button type="submit">Start attempt</button></form></main>"""
     }
+    fun withFacts()=doc().apply {
+        head().append("<link rel='canonical' href='/quiz'>")
+        selectFirst("main.cq")!!.prepend("<section class='cq-hero'><div class='cq-hero__inner'>"+
+            "<ul class='cq-hero__facts'><li>Fixture question pool</li><li>Fixture difficulty range</li>"+
+            "<li>Fixture repeat policy</li></ul></div></section>")
+    }
     fun doc(level:Int=0,length:Int=0)=Jsoup.parse(html(level,length),Site.QUIZ)
 }

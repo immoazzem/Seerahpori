@@ -8,7 +8,8 @@ data class PolicySection(val title:String,val lines:List<String>)
 data class PublicPolicy(val url:String,val title:String,val lead:String,val updated:String,val sections:List<PolicySection>,
     val header:PolicyHeader=PolicyHeader())
 data class PracticeOption(val title:String,val description:String,val defaultSelected:Boolean=false)
-data class PracticeInfo(val title:String,val lead:String,val difficulties:List<PracticeOption>,val lengths:List<PracticeOption>,val warning:String)
+data class PracticeInfo(val title:String,val lead:String,val difficulties:List<PracticeOption>,val lengths:List<PracticeOption>,val warning:String,
+    val publisherFacts:List<String> = emptyList())
 
 /** Anonymous public GET only. No cookies, account fields, tokens or form actions are retained or submitted. */
 object PublicServices {
@@ -55,6 +56,24 @@ object PublicServices {
         return PublicPolicy(url,title,value(article,"p.legal__lead"),value(article,"p.legal__updated"),body,
             PolicyNavigation.header(url,doc,article,title))
     }
+    // Optional publisher copy, not a verified quota or a promise about a specific attempt.
+    private fun practiceFacts(doc:Document,main:Element):List<String> {
+        if(doc.location()!=Site.QUIZ ||
+            doc.select("head link[rel=canonical]").singleOrNull()?.absUrl("href")!=Site.QUIZ) return emptyList()
+        val hero=main.children().singleOrNull { it.`is`("section.cq-hero") } ?: return emptyList()
+        val inner=hero.children().singleOrNull { it.`is`("div.cq-hero__inner") } ?: return emptyList()
+        val list=inner.children().singleOrNull { it.hasClass("cq-hero__facts") } ?: return emptyList()
+        if(list.tagName()!="ul" || list.ownText().isNotBlank() || list.childrenSize() !in 1..8) return emptyList()
+        val facts=list.children().map { row ->
+            if(row.tagName()!="li" || row.childrenSize()!=0 ||
+                (sequenceOf(row)+row.parents().asSequence()).any { n ->
+                    n.hasAttr("hidden") || n.hasAttr("inert") || n.hasAttr("style") ||
+                    n.attr("aria-hidden").trim().equals("true",true) || n.tagName() in setOf("template","dialog","form","noscript")
+                }) return emptyList()
+            row.ownText().takeIf { it.isNotBlank() && it.length<=160 } ?: return emptyList()
+        }
+        return facts.takeIf { it.distinct().size==it.size } ?: emptyList()
+    }
     fun practice(doc:Document):PracticeInfo {
         val main=required(doc,"main.cq")
         val form=required(main,"form.cq-setup")
@@ -76,6 +95,6 @@ object PublicServices {
             }
         }
         return PracticeInfo(value(main,".cq-hero__title"),value(main,".cq-hero__lead"),
-            options(".cq-tiles--4",4),options(".cq-tiles--3",3),value(form,".cq-note"))
+            options(".cq-tiles--4",4),options(".cq-tiles--3",3),value(form,".cq-note"),practiceFacts(doc,main))
     }
 }

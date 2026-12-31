@@ -178,6 +178,11 @@ private fun PracticePreview(info:PracticeInfo) {
                     "Choosing here does not start a quiz. Choose again on the official page to continue."),13,color=Muted)
             }
         }
+        if(info.publisherFacts.isNotEmpty()) item {
+            SummaryCard(tr("কুইজ সম্পর্কে সীরাহ পড়ির তথ্য","About the quiz, from Seerahpori")) {
+                info.publisherFacts.forEach { fact -> Label(fact,15) }
+            }
+        }
         item {
             PracticeChoices(tr("কঠিনতার মাত্রা","Difficulty"),"difficulty",info.difficulties,level.title) { localLevel=it }
         }

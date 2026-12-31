@@ -12,7 +12,9 @@ internal fun ComposeContentTestRule.checkPublicPracticeJourney() {
         Shell(emptyList(),null,false,Library(LibraryState.SignedOut),{},{external.add(it)},{},{_,_->},{},
             loadPublicPractice={ route ->
                 reads.add(route)
-                PublicServices.practice(if(reads.size==1) PublicPracticeFixture.doc() else PublicPracticeFixture.doc(1,2))
+                PublicServices.practice(if(reads.size==1) PublicPracticeFixture.withFacts() else PublicPracticeFixture.doc(1,2).apply {
+                    selectFirst(".cq-hero__lead")!!.text("Refreshed introduction")
+                })
             })
     } }
     fun waitTag(tag:String)=waitUntil(15000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
@@ -32,6 +34,10 @@ internal fun ComposeContentTestRule.checkPublicPracticeJourney() {
         throw AssertionError("Practice initial presentation: reads="+reads.size+
             ", service="+onAllNodesWithTag("public-services").fetchSemanticsNodes().size+
             ", preview="+onAllNodesWithTag("public-practice-preview").fetchSemanticsNodes().size,failure)
+    }
+    for(fact in listOf("Fixture question pool","Fixture difficulty range","Fixture repeat policy")) {
+        list.performScrollToNode(hasText(fact))
+        onNodeWithText(fact).assertExists()
     }
     choice("difficulty",0).assertIsSelected()
     choice("length",0).assertIsSelected()
@@ -58,6 +64,10 @@ internal fun ComposeContentTestRule.checkPublicPracticeJourney() {
             ", service="+onAllNodesWithTag("public-services").fetchSemanticsNodes().size+
             ", preview="+onAllNodesWithTag("public-practice-preview").fetchSemanticsNodes().size,failure)
     }
+    list.performScrollToNode(hasText("Refreshed introduction"))
+    onNodeWithText("Refreshed introduction").assertExists()
+    onNodeWithText("Fixture question pool").assertDoesNotExist()
+    onNodeWithText("About the quiz, from Seerahpori").assertDoesNotExist()
     summary("Easy · 50 questions")
     onNodeWithTag("public-services-official").performClick()
     runOnIdle { assertEquals(listOf(Site.QUIZ),external.toList());assertEquals(2,reads.size) }
