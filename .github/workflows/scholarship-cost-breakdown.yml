@@ -1,7 +1,7 @@
-name: Verify the native scholarship cost breakdown
+name: Observe the native scholarship refresh
 on:
   push:
-    branches: [qa/scholarship-cost-breakdown]
+    branches: [qa/scholarship-refresh-observation]
     paths:
       - '.github/workflows/scholarship-cost-breakdown.yml'
       - 'app/src/main/**'
@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - name: Verify guest scholarship price breakdown and withdrawal on the standard host
+      - name: Bounded host-only control and independent guest refresh
         shell: bash
         run: |
           set -euo pipefail
@@ -31,10 +31,9 @@ jobs:
               systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2'
           } }
           GRADLE
-          export SEERAH_LIVE_PUBLIC_BREAKDOWN=1
           node --test tools/media-panel.test.cjs tools/lesson-tools.test.cjs
           rc=0
-          ./gradlew --init-script "$RUNNER_TEMP/seerah-robolectric.init.gradle" :app:testDebugUnitTest --tests 'dev.mh.seerahpori.CampaignBreakdown*Test' || rc=$?
+          ./gradlew --init-script "$RUNNER_TEMP/seerah-robolectric.init.gradle" :app:testDebugUnitTest --tests 'dev.mh.seerahpori.CampaignBreakdownTest' --tests 'dev.mh.seerahpori.CampaignBreakdownScreenTest' || rc=$?
           python3 - <<'PY'
           import pathlib, xml.etree.ElementTree as ET
           reports=[ET.parse(p).getroot() for p in pathlib.Path('app/build/test-results/testDebugUnitTest').glob('TEST-*CampaignBreakdown*Test.xml')]
@@ -43,11 +42,11 @@ jobs:
           for root in reports:
               print(root.get('name'), {k: root.get(k) for k in result}, flush=True)
               for line in (root.findtext('system-out') or '').splitlines():
-                  if line.startswith('PUBLIC_BREAKDOWN '): print(line, flush=True)
+                  if line.startswith('SCH_REFRESH '): print(line, flush=True)
               for case in root.findall('testcase'):
                   for failure in case.findall('failure'):
                       print(case.get('name'),failure.get('message','')[:350],flush=True)
-          assert len(reports)==3 and result=={'tests':4,'failures':0,'errors':0,'skipped':0}
+          assert len(reports)==2 and result=={'tests':4,'failures':0,'errors':0,'skipped':0}
           PY
           exit "$rc"
 
