@@ -19,7 +19,7 @@ internal object BreakdownFixture {
     }
 }
 class CampaignBreakdownTest {
-    val f=BreakdownFixture
+    private val f=BreakdownFixture
     @Test fun twoLayoutsKeepOnlyTheirOwnFivePublishedAmounts() {
         for(q in listOf(false,true)) {
             val d=f.doc(f.block(q),q);val plan=CampaignCounts.parse(f.c.copy(url=d.location()),d)
