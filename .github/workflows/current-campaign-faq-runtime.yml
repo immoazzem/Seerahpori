@@ -1,11 +1,12 @@
-name: Observe the native guest Home window and FAQ expansion across scroll and refresh
+name: Verify the ordinary Seerah launcher and positively identify the withdrawn generation
 on:
   push:
-    branches: [qa/campaign-faq-window-scroll]
+    branches: [qa/seerah-faq-launcher-generations]
     paths:
       - '.github/workflows/current-campaign-faq-runtime.yml'
       - 'app/src/androidTest/**'
-      - 'tools/qa_campaign_home_window.py'
+      - 'tools/qa_seerah_faq_launcher.py'
+      - 'tools/SeerahFaqOracle.java'
 
 permissions:
   contents: read
@@ -14,7 +15,7 @@ jobs:
   reader:
     if: github.repository == 'immoazzem/Seerahpori' && github.event.repository.private == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -29,7 +30,9 @@ jobs:
           actual="$(git rev-parse HEAD:app/src/main)"
           echo "UNCHANGED_PRODUCT_TREE=$actual"
           test "$actual" = "$(git rev-parse "$base":app/src/main)"
-          git diff --exit-code "$base" HEAD -- . ':!.github/workflows/current-campaign-faq-runtime.yml' ':!app/src/androidTest/java/dev/mh/seerahpori/CampaignFaqDeviceTest.kt' ':!app/src/androidTest/java/dev/mh/seerahpori/CampaignFaqWithdrawalDeviceTest.kt' ':!docs/Native-Scholarship-Campaign-FAQ-QA.md' ':!docs/Native-Scholarship-Campaign-FAQ-Runtime-QA.md' ':!tools/qa_campaign_home_window.py'
+          git diff --exit-code 5b00463eafb1015c28467e0c56622e40cf4b6afb HEAD -- . ':!.github/workflows/current-campaign-faq-runtime.yml' ':!app/src/androidTest/java/dev/mh/seerahpori/CampaignFaqWithdrawalDeviceTest.kt' ':!tools/qa_seerah_faq_launcher.py' ':!tools/SeerahFaqOracle.java'
+          git diff --exit-code "$base" HEAD -- app/src/main app/src/test app/src/sharedTest app/build.gradle.kts gradle
+          python3 -m py_compile tools/qa_seerah_faq_launcher.py
       - name: Compile current debug and targeted Android tests
         id: build
         shell: bash
@@ -39,7 +42,7 @@ jobs:
           export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager "platforms;android-36" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
           ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
-      - name: Verify two live campaign FAQ journeys and controlled withdrawal on API 35
+      - name: Verify ordinary launcher and separate third-generation controlled Activity on API 35
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: bash
         run: |
@@ -89,11 +92,14 @@ jobs:
           adb shell wm dismiss-keyguard
           result=0
           adb shell pm clear "$package" | grep -x Success
-          python3 tools/qa_campaign_home_window.py || result=1
-          # Each live run starts with an unseeded disposable app install, never user data.
+          jar="$(find "$HOME/.gradle/caches/modules-2/files-2.1/org.jsoup/jsoup" -name 'jsoup-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | sort | head -1)"
+          test -s "$jar"
+          if java -cp "$jar" tools/SeerahFaqOracle.java > "$RUNNER_TEMP/seerah-public-oracle"; then
+            python3 tools/qa_seerah_faq_launcher.py "$RUNNER_TEMP/seerah-public-oracle" || result=1
+          else
+            echo 'Independent public source not established'
+            result=1
+          fi
           adb shell pm clear "$package" | grep -x Success
-          check_one 'CampaignFaqDeviceTest#seerahFaqFromGuestHome' || result=1
-          adb shell pm clear "$package" | grep -x Success
-          check_one 'CampaignFaqDeviceTest#quranFaqFromGuestHome' || result=1
           check_one 'CampaignFaqWithdrawalDeviceTest#refreshRemovesWithdrawnFaqWithoutRemovingIndependentCountPlan' || result=1
           exit "$result"

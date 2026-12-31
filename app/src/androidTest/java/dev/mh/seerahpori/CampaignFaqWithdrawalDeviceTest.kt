@@ -13,6 +13,8 @@ import org.jsoup.Jsoup
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
@@ -94,6 +96,14 @@ class CampaignFaqWithdrawalDeviceTest {
         val detailReads=AtomicInteger()
         val shelfReads=AtomicInteger()
         val c=CampaignFaqFixture.choice()
+        val thirdParsed=CountDownLatch(1)
+        val releaseThird=CountDownLatch(1)
+        val completed=AtomicInteger()
+        fun counters(n:Int) {
+            assertEquals("shelf reads",n,shelfReads.get())
+            assertEquals("detail reads",n,detailReads.get())
+            assertEquals("parsed plans released",n,completed.get())
+        }
         fun detail():org.jsoup.nodes.Document {
             val m=CampaignFaqFixture.main()
             when(mode.get()) {
@@ -114,30 +124,44 @@ class CampaignFaqWithdrawalDeviceTest {
                 activity.setContent { StudyTheme(true) { CampaignCountPage(c,{}) {
                     CampaignCounts.load(c,
                         {shelfReads.incrementAndGet();DiscoveryInfo(Site.SCHOLARSHIP,"","",listOf(DiscoveryCard(c.title,"",campaign=c)),emptyList())},
-                        {url -> require(url==c.url);detailReads.incrementAndGet();detail()})
+                        {url -> require(url==c.url);detailReads.incrementAndGet();detail()}).also { plan->
+                        if(mode.get()=="withdrawn") {
+                            check(plan.faq==null && plan.totals(1)==(17L to 23L))
+                            check(Looper.myLooper()!=Looper.getMainLooper())
+                            thirdParsed.countDown()
+                            check(releaseThird.await(25,TimeUnit.SECONDS))
+                        }
+                        completed.incrementAndGet()
+                    }
                 } } }
             }
             await("Scholarship shares");await("Sample");seek("Your share: ৳17")
-            seek("Sample answer A")
-            seek("Sample question B +");click("Sample question B +")
-            witness("after accepted click, before scroll")
-            seek("Sample question B −");witness("observed B expanded")
-            seek("Sample answer B");witness("scrolled to exact B answer")
-            seek("Sample question A +")
-            verifyAbsentThroughout("Sample answer A")
-            log("FAQ_CONTROL B expanded, exact B answer reached by intentional scroll; A closed")
-
-            assertEquals(1,detailReads.get());assertEquals(1,shelfReads.get())
+            seek("Sample answer A");counters(1)
             mode.set("changed");click("Refresh")
-            await("Sample");seek("Your share: ৳17")
-            seek("Sample question A −");seek("Revised public answer A");witness("revised generation")
-            verifyAbsentThroughout("Sample answer A","Sample answer B","Sample question B +","Sample question B −")
-            assertEquals(2,detailReads.get());assertEquals(2,shelfReads.get())
-            log("FAQ_CONTROL revised response: updated first answer, removed second row, donor count intact; exactly two shelf/detail reads")
+            seek("Revised public answer A");counters(2)
+            seek("5");click("5");seek("Your share: ৳85")
+            log("GEN_2 distinct pre-refresh user selection: five learners, ৳85; reads 2/2")
             mode.set("withdrawn");click("Refresh")
-            await("Sample");seek("Your share: ৳17")
-            verifyAbsentThroughout("দাতাদের সাধারণ প্রশ্ন","Sample question A +","Sample question A −","Revised public answer A","Sample question B +","Sample answer B")
-            assertEquals(3,detailReads.get());assertEquals(3,shelfReads.get())
+            try {
+                assertTrue("third parse completed",thirdParsed.await(15,TimeUnit.SECONDS))
+                assertEquals(3,detailReads.get());assertEquals(3,shelfReads.get())
+                assertEquals(2,completed.get())
+                val until=SystemClock.elapsedRealtime()+10000
+                var loading=false
+                while(SystemClock.elapsedRealtime()<until) {
+                    val nodes=visible()
+                    loading=find("Scholarship shares")!=null && find("Refresh")!=null && nodes.none {it.isScrollable} &&
+                        find("Sample")==null && find("Your share: ৳85")==null
+                    if(loading) break
+                    SystemClock.sleep(100)
+                }
+                assertTrue("A real loading window replaced the old list while only third parsed plan was held",loading)
+                log("GEN_3 held identified parsed result, FAQ=null and total=17; reads 3/3; visible native loading frame replaced generation 2")
+            } finally { releaseThird.countDown() }
+            await("Sample");seek("Your share: ৳17");counters(3)
+            log("GEN_3 completed; visible reset 85 -> 17, scrollable list restored, reads=3/3; scanning only now")
+            verifyAbsentThroughout("দাতাদের সাধারণ প্রশ্ন","Sample question A +","Sample question A −","Sample answer A","Revised public answer A","Sample question B +","Sample question B −","Sample answer B","Your share: ৳85")
+            seek("Your share: ৳17");counters(3)
             log("FAQ_CONTROL withdrawn response: complete list scan found no FAQ; count still present; exactly three shelf/detail reads")
         }
     }
