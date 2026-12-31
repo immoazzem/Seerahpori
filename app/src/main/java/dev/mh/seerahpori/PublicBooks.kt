@@ -30,7 +30,7 @@ object PublicBookRoutes {
 data class PublicBook(val url:String,val title:String,val author:String,val formats:List<String>,
                       val price:String,val original:String,val discount:String,val subtitle:String="")
 data class BookPrice(val label:String,val price:String,val original:String,
-                     val savings:String="",val accessNote:String="")
+                     val savings:String="",val accessNote:String="",val couponPrompt:Boolean=false)
 data class BookOfferNotice(val formats:List<String>,val lines:List<String>)
 data class BookFact(val label:String,val value:String)
 data class BookInfoSection(val id:String,val heading:String,val lines:List<String>,val facts:List<BookFact>)
@@ -65,6 +65,18 @@ private fun Element?.offerText():String {
     return clone().also { it.select(nonOfferText).remove() }.text().trim()
 }
 private fun Element.directOffer(css:String)=children().filter { it.`is`(css) && it.offerVisible() }.singleOrNull()
+// Only the published closed coupon question for THIS format, not a coupon, code or discount.
+private fun bookCouponPrompt(group:Element):Boolean {
+    if(!group.`is`("div.book-buy")) return false
+    val coupon=group.directOffer("div.enroll")?.directOffer("div.enroll__coupon") ?: return false
+    val button=coupon.children().singleOrNull() ?: return false
+    if(!button.`is`("button.coupon__toggle[type=button]") ||
+        button.`is`("[hidden], [disabled], [aria-disabled=true], [aria-hidden=true], [inert]") ||
+        button.parents().any { it.`is`("[aria-disabled=true], fieldset[disabled]") }) return false
+    val visible=button.clone().also { copy -> copy.select(nonOfferText).filter { it !== copy }.forEach { it.remove() } }
+    return visible.text().trim()=="কুপন কোড আছে?"
+}
+
 private fun publicOffers(layout:Element):Pair<List<BookPrice>,List<BookOfferNotice>> {
     val prices=mutableListOf<BookPrice>()
     val notices=mutableListOf<BookOfferNotice>()
@@ -77,7 +89,7 @@ private fun publicOffers(layout:Element):Pair<List<BookPrice>,List<BookOfferNoti
             if(current.isBlank()) return@mapNotNull null
             val note=group.directOffer("div.enroll")?.directOffer("p.enroll__note").offerText()
             BookPrice(group.directOffer(".price-card__label").offerText(),current,
-                row.directOffer(".price-card__original").offerText(), group.directOffer("p.price-card__save").offerText(),note)
+                row.directOffer(".price-card__original").offerText(), group.directOffer("p.price-card__save").offerText(),note,bookCouponPrompt(group))
         }
         prices+=cardPrices
         val lines=card.directOffer("ul.book-trust")?.children().orEmpty().filter { it.normalName()=="li" }

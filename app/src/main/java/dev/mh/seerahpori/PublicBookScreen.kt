@@ -147,6 +147,10 @@ internal fun PublicBookDetails(book:PublicBookDetail,listed:(String)->Boolean={f
                 Label(price.price,22,FontWeight.Bold,Pine)
                 if(price.original.isNotBlank()) Label(tr("আগের মূল্য · ","Previous price · ")+price.original,13,color=Muted)
                 if(price.savings.isNotBlank()) Label(price.savings,14,FontWeight.SemiBold,Pine)
+                if(price.couponPrompt) {
+                    Label(tr("বইয়ের সাইটে এই সংস্করণের জন্য কুপন কোড দেওয়ার সুযোগ দেখানো হয়েছে।",
+                        "The bookstore shows a coupon-code option for this edition."),14,color=Muted)
+                }
                 if(price.accessNote.isNotBlank()) {
                     Label(tr("এই সংস্করণ সম্পর্কে সাইটে বলা হয়েছে","What the bookstore says about this format"),13,FontWeight.SemiBold)
                     Label(price.accessNote,14)
