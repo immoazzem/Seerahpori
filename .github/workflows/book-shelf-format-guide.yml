@@ -1,7 +1,7 @@
-name: Check native catalog-wide book format guide
+name: Observe Home to Books shelf Refresh without changing the app
 on:
   push:
-    branches: [qa/book-shelf-format-guide]
+    branches: [qa/book-shelf-refresh-observation]
     paths:
       - '.github/workflows/book-shelf-format-guide.yml'
       - 'app/src/main/**'
@@ -18,7 +18,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      - name: Check the baseline gap and native shelf refresh on the standard host
+      - name: Observe the counter-first control and a fresh tree-first guest journey
         shell: bash
         run: |
           set -euo pipefail
@@ -31,31 +31,23 @@ jobs:
               systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2'
           } }
           GRADLE
-          # Exercise precisely the same Home → Books entry against the prior tree.
-          test "$(git rev-parse HEAD^)" = 6e0167c18387d6d19947c2983bfc4ab0aff12f6e
-          green="$RUNNER_TEMP/new-app-src"
-          cp -a app/src "$green"
-          git restore --source=HEAD^ --worktree -- app/src
-          # New files absent in the baseline are supplied solely for this negative control.
-          rm -f app/src/test/java/dev/mh/seerahpori/BookShelfGuideTest.kt
-          sed 's/PublicBooks.shelf(d)/PublicBooks.list(d)/' "$green/test/java/dev/mh/seerahpori/BookShelfGuideScreenTest.kt" > app/src/test/java/dev/mh/seerahpori/BookShelfGuideScreenTest.kt
-          if ./gradlew --init-script "$RUNNER_TEMP/seerah-robolectric.init.gradle" :app:testDebugUnitTest --tests 'dev.mh.seerahpori.BookShelfGuideScreenTest'; then
-            echo "Baseline unexpectedly rendered the guide"; exit 1
-          fi
-          python3 - <<'RED'
-          import xml.etree.ElementTree as ET
-          s=ET.parse('app/build/test-results/testDebugUnitTest/TEST-dev.mh.seerahpori.BookShelfGuideScreenTest.xml')
-          fs=s.findall('testcase/failure')
-          assert len(fs)==1 and 'expected one current catalog-wide guide' in fs[0].get('message',''), [(f.attrib) for f in fs]
-          print('Baseline: native shelf loaded; expected one current catalog-wide guide, found zero.')
-          RED
-          cp -a "$green/." app/src/
+          test "$(git rev-parse HEAD:app/src/main)" = 27203b12f0b4f28392efbecad750cfaad5ec38d6
+          set +e
           ./gradlew --init-script "$RUNNER_TEMP/seerah-robolectric.init.gradle" :app:testDebugUnitTest --tests 'dev.mh.seerahpori.BookShelfGuide*Test'
-          node --test tools/media-panel.test.cjs tools/lesson-tools.test.cjs
+          status=$?
+          set -e
           python3 - <<'PY'
           import pathlib, xml.etree.ElementTree as ET
           reports=[ET.parse(p).getroot() for p in pathlib.Path('app/build/test-results/testDebugUnitTest').glob('TEST-*BookShelfGuide*Test.xml')]
+          for s in reports:
+              for line in (s.findtext('system-out') or '').splitlines():
+                  if 'BOOK_REFRESH ' in line: print(line,flush=True)
+              for tc in s.findall('testcase'):
+                  for f in tc.findall('failure'): print(tc.get('name'), f.get('message','')[:300],flush=True)
           result={k:sum(int(s.get(k,'0')) for s in reports) for k in ('tests','failures','errors','skipped')}
-          print('Native catalog guide tests:',result,flush=True)
-          assert len(reports)==2 and result=={'tests':4,'failures':0,'errors':0,'skipped':0}
+          print('Targeted native guide tests:',result,flush=True)
+          assert {s.get('name').split('.')[-1]:int(s.get('tests')) for s in reports}=={'BookShelfGuideTest':3,'BookShelfGuideScreenTest':2}
+          assert result=={'tests':5,'failures':0,'errors':0,'skipped':0}
           PY
+          test "$status" = 0
+          node --test tools/media-panel.test.cjs tools/lesson-tools.test.cjs
