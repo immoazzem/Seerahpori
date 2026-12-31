@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)->Unit,openOfficial:(String)->Unit,
     loadCourseIndex:(String)->PublicCourseIndex=PublicCourseCategories::load,
     loadCourseDetail:(String)->PublicCourseDetail=PublicCourseDetails::load,
+    readCampaignDocument:(String)->org.jsoup.nodes.Document=CampaignCounts::fetch,
     load:(String)->DiscoveryInfo=PublicDiscovery::load) {
     var refresh by remember(route) { mutableIntStateOf(0) }
     if(!PublicDiscovery.allowed(route)) return
@@ -48,7 +49,7 @@ internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)-
         val up:()->Unit={ campaign=arrayListOf() }
         val selected=CampaignChoice(campaign[0],campaign[1],campaign[2].toLong(),campaign[3].toLong())
         BackHandler(onBack=up)
-        CampaignCountPage(selected,up) { CampaignCounts.load(selected,{load(Site.SCHOLARSHIP)}) }
+        CampaignCountPage(selected,up) { CampaignCounts.load(selected,{load(Site.SCHOLARSHIP)},readCampaignDocument) }
         return
     }
     var guide by rememberSaveable(route) { mutableStateOf(arrayListOf<String>()) }

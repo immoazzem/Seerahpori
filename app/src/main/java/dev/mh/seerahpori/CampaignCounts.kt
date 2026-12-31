@@ -6,7 +6,8 @@ import org.jsoup.nodes.Element
 
 /** Holds a shelf identity, never a reservation, ordinary course fee, or payment request. */
 data class CampaignChoice(val url:String,val title:String,val donor:Long,val publisher:Long)
-internal data class CountPreview(val choice:CampaignChoice,val counts:List<Int>,val faq:CampaignFaq?=null) {
+internal data class CampaignCost(val regular:Long,val scholarship:Long,val learner:Long)
+internal data class CountPreview(val choice:CampaignChoice,val counts:List<Int>,val faq:CampaignFaq?=null,val cost:CampaignCost?=null) {
     fun totals(count:Int):Pair<Long,Long>? {
         if(count<=0 || count !in counts || choice.donor<=0 || choice.publisher<=0) return null
         return try { Math.multiplyExact(choice.donor,count.toLong()) to Math.multiplyExact(choice.publisher,count.toLong()) }
@@ -35,6 +36,37 @@ internal object CampaignCounts {
         require(n.matches(Regex("[1-9][0-9]*")));return n.toInt()
     }
 
+    // Compare only the one-learner breakdown. Never supply zero from a missing field,
+    // or use a price from the hero, ordinary course page or checkout.
+    private fun cost(choice:CampaignChoice,main:Element):CampaignCost?=runCatching {
+        val q=choice.url.endsWith("/quran-shikhi")
+        val regular=if(q) "কোর্সের নিয়মিত দাম" else "কোর্সের নিয়মিত মূল্য"
+        val scholarship="স্কলারশিপে একজনের খরচ"
+        val donor=if(q) "আপনার অংশ" else "আপনি দেবেন"
+        val publisher=if(q) "সীরাহ পড়ির অংশ" else "সীরাহ পড়ি দেবে"
+        val learner=if(q) "শিক্ষার্থীর খরচ" else "শিক্ষার্থী দেবেন"
+        val h=main.select("h2").single { it.text()=="একজনের স্কলারশিপের হিসাব" }
+        require(h.visible())
+        val dl=main.select("dl").single { d->d.select("dt").any { it.text()==regular } }
+        val section=h.closest("section") ?: error("Missing comparison section")
+        require(section==dl.closest("section") && dl.visible())
+        val rows=dl.children()
+        require(rows.size==5)
+        val amounts=rows.map { row->
+            require(row.normalName()=="div" && row.children().map { it.normalName() }==listOf("dt","dd"))
+            val term=row.child(0);val value=row.child(1)
+            require(listOf(term,value).all { cell -> cell.getAllElements().all { it.visible() &&
+                it.normalName() in setOf("dt","dd","span","s","del","strong","b") } })
+            val raw=value.text()
+            term.text() to if(latin(raw)=="৳0") 0L else money(raw)
+        }.toMap()
+        require(amounts.keys==setOf(regular,scholarship,donor,publisher,learner))
+        val student=amounts.getValue(learner)
+        require(amounts.getValue(donor)==choice.donor && amounts.getValue(publisher)==choice.publisher &&
+            amounts.getValue(scholarship)==Math.addExact(Math.addExact(choice.donor,choice.publisher),student))
+        CampaignCost(amounts.getValue(regular),amounts.getValue(scholarship),student)
+    }.getOrNull()
+
     fun choices(doc:Document,cards:List<Element>):Map<Element,CampaignChoice> {
         if(doc.location()!=Site.SCHOLARSHIP) return emptyMap()
         val all=cards.flatMap { it.select("a.sch-card__cta[href]").mapNotNull { a->url(a.attr("href")) } }.groupingBy { it }.eachCount()
@@ -56,7 +88,7 @@ internal object CampaignCounts {
         val fresh=shelf();require(fresh.route==Site.SCHOLARSHIP && fresh.cards.mapNotNull { it.campaign }.singleOrNull { it.url==choice.url }==choice)
         return parse(choice,read(choice.url))
     }
-    private fun fetch(url:String):Document {
+    internal fun fetch(url:String):Document {
         require(CampaignCounts.url(url)==url)
         val r=Jsoup.connect(url).header("Cache-Control","no-cache").userAgent("Seerahpori Study Android (public reader)")
             .timeout(15000).maxBodySize(2_000_000).followRedirects(false).execute()
@@ -86,6 +118,6 @@ internal object CampaignCounts {
             money(rows[2].one("dd").plain())==choice.publisher && rows[3].hasClass("pkg-sum__total"))
         val total=rows[3].one("dd")
         require(total.children().all { it.normalName()=="small" && it.plain().startsWith("≈ $") } && money(total.ownText())==choice.donor)
-        return plan.copy(faq=CampaignQuestions.read(choice,main))
+        return plan.copy(faq=CampaignQuestions.read(choice,main),cost=cost(choice,main))
     }
 }

@@ -138,6 +138,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                   loadPublicBookDetail:(String)->PublicBookDetail = {PublicBooks.detail(it,PublicBooks.fetch(it))},
                   loadPublicCourseList:(String)->PublicCourseIndex = PublicCourseCategories::load,
                   loadPublicCourseDetail:(String)->PublicCourseDetail = PublicCourseDetails::load,
+                  readCampaignDocument:(String)->org.jsoup.nodes.Document=CampaignCounts::fetch,
                   loadLearning: () -> LearningGuide = PublicLearning::fetch) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var detail by rememberSaveable { mutableIntStateOf(-1) }
@@ -214,7 +215,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
         Column(Modifier.safeDrawingPadding().fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth()) {
                 when {
-                    PublicDiscovery.allowed(publicService) -> PublicDiscoveryPage(publicService,back,open,launch,loadPublicCourseList,loadPublicCourseDetail,loadDiscovery)
+                    PublicDiscovery.allowed(publicService) -> PublicDiscoveryPage(publicService,back,open,launch,loadPublicCourseList,loadPublicCourseDetail,readCampaignDocument,loadDiscovery)
                     publicService.isNotEmpty() -> PublicServicesPage(publicService,back,launch,loadPractice=loadPublicPractice)
                     publicHelp -> PublicHelpPage(back,launch)
                     publicCourses -> PublicCourseCatalog(back,launch,loadPublicCourseList,loadPublicCourseDetail,

@@ -35,6 +35,12 @@ internal fun CampaignCountPage(choice:CampaignChoice,back:()->Unit,read:()->Coun
                     item { SummaryCard(choice.title) {
                         Label(tr("প্রতি শিক্ষার্থীর জন্য আপনার অংশ: ","Your share per learner: ")+taka(choice.donor),16)
                         Label(tr("প্রতি শিক্ষার্থীর জন্য সীরাহ পড়ির অংশ: ","Publisher share per learner: ")+taka(choice.publisher),16)
+                        plan.cost?.let { cost->
+                            Label(tr("একজনের স্কলারশিপের হিসাব","Cost for one learner"),16,FontWeight.Bold)
+                            Label(tr("কোর্সের নিয়মিত মূল্য: ","Regular course price: ")+taka(cost.regular),15,modifier=Modifier.testTag("campaign-regular-cost"))
+                            Label(tr("স্কলারশিপের খরচ: ","Scholarship cost: ")+taka(cost.scholarship),15,modifier=Modifier.testTag("campaign-scholarship-cost"))
+                            Label(tr("শিক্ষার্থীর অংশ: ","Learner pays: ")+taka(cost.learner),16,FontWeight.Bold,modifier=Modifier.testTag("campaign-learner-cost"))
+                        }
                     } }
                     item { SummaryCard(tr("শিক্ষার্থীর সংখ্যা","Number of learners")) {
                         plan.counts.chunked(3).forEach { row -> Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
