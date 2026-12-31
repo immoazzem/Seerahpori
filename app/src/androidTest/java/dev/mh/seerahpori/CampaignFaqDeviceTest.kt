@@ -1,8 +1,6 @@
 package dev.mh.seerahpori
 
 import android.os.Bundle
-import android.os.SystemClock
-import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -22,32 +20,22 @@ class CampaignFaqDeviceTest {
     private fun note(message:String) {
         InstrumentationRegistry.getInstrumentation().sendStatus(2,Bundle().apply {putString("stream",message+"\n")})
     }
-    // Independent Android accessibility read, not Compose's selector or the app's language preference.
-    private fun visibleExact(label:String):List<AccessibilityNodeInfo> {
-        val root=InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow ?: return emptyList()
-        if(root.packageName?.toString()!="dev.mh.seerahpori") return emptyList()
-        return root.findAccessibilityNodeInfosByText(label).filter { it.isVisibleToUser && it.text?.toString()==label }
-    }
+    // The repeatable independent device-window witness runs outside instrumentation
+    // (tools/qa_campaign_home_window.py), before either fresh-install Compose journey.
     private fun freshHome() {
         await("home-list")
         ui.onNodeWithText("সীরাহ পড়ি").assertIsDisplayed()
-        ui.onNodeWithText("EN").assertIsDisplayed()
-        var end=SystemClock.elapsedRealtime()+10000
-        while(SystemClock.elapsedRealtime()<end && (visibleExact("সীরাহ পড়ি").isEmpty() || visibleExact("EN").isEmpty())) SystemClock.sleep(100)
-        assertTrue("Independent native package/title proof",visibleExact("সীরাহ পড়ি").isNotEmpty())
-        assertTrue("Independent native language toggle proof",visibleExact("EN").isNotEmpty())
-        val packageName=InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow?.packageName?.toString()
-        assertEquals("dev.mh.seerahpori",packageName)
-        ui.activityRule.scenario.onActivity { assertFalse("Unseeded fresh install",StudyStore(it).english) }
-        val initial=visibleExact("বৃত্তি").size
-        note("FAQ_HOME package="+packageName+"; locale=bn; visible title and EN switch; initial visible Bengali scholarship nodes="+initial)
-        n("home-list").performScrollToNode(hasText("বৃত্তি"))
-        ui.onNodeWithText("বৃত্তি").assertIsDisplayed().assertHasClickAction()
-        end=SystemClock.elapsedRealtime()+10000
-        while(SystemClock.elapsedRealtime()<end && visibleExact("বৃত্তি").isEmpty()) SystemClock.sleep(100)
-        assertTrue("Independent visible Bengali scholarship control",visibleExact("বৃত্তি").isNotEmpty())
-        note("FAQ_HOME exact Bengali scholarship control visible before click, confirmed independently")
-        ui.onNodeWithText("বৃত্তি").performClick()
+        ui.onNodeWithText("EN").assertIsDisplayed().assertHasClickAction()
+        ui.activityRule.scenario.onActivity {
+            assertFalse("Unseeded Bengali fresh install",StudyStore(it).english)
+            note("FAQ_HOME Compose clean activity="+it.componentName.flattenToShortString()+" windowFocus="+it.hasWindowFocus())
+        }
+        ui.onNodeWithText("EN").performClick()
+        ui.onNodeWithText("Seerahpori").assertIsDisplayed();ui.onNodeWithText("বাংলা").assertIsDisplayed()
+        ui.activityRule.scenario.onActivity { assertTrue("User-facing language switch persisted",StudyStore(it).english) }
+        n("home-list").performScrollToNode(hasText("Scholarships"))
+        ui.onNodeWithText("Scholarships").performScrollTo().assertIsDisplayed().assertHasClickAction().performClick()
+        note("FAQ_HOME switched via visible EN; English title, reverse toggle, and clickable Scholarships row verified")
     }
     private fun check(slug:String) {
         val path="/scholarship/course/"+slug
@@ -63,17 +51,18 @@ class CampaignFaqDeviceTest {
         await("public-discovery-list")
         val button="campaign-open-"+slug
         n("public-discovery-list").performScrollToNode(hasTestTag(button))
+        n(button).performScrollTo().assertIsDisplayed()
         val before=n(button).fetchSemanticsNode().boundsInRoot.top
         n(button).performClick();await("campaign-preview")
         val list=n("campaign-preview")
-        fun scroll(tag:String){list.performScrollToNode(hasTestTag(tag))}
+        fun scroll(tag:String){list.performScrollToNode(hasTestTag(tag));n(tag).performScrollTo().assertIsDisplayed()}
         fun q(i:Int)="campaign-faq-question-"+i
         fun a(i:Int)="campaign-faq-answer-"+i
         scroll(a(0));n(a(0)).assertTextEquals(answers[0]);note("CAMPAIGN_FAQ_ROW "+slug+" 0 source answer matched")
         scroll(q(0));n(q(0)).assertTextEquals(questions[0]+"  −").performClick();n(a(0)).assertDoesNotExist()
         for(i in 1..5) {
             scroll(q(i));n(q(i)).assertTextEquals(questions[i]+"  +").performClick()
-            scroll(a(i));n(a(i)).assertTextEquals(answers[i]);note("CAMPAIGN_FAQ_ROW "+slug+" "+i+" source answer matched")
+            scroll(q(i));n(q(i)).assertTextEquals(questions[i]+"  −");scroll(a(i));n(a(i)).assertTextEquals(answers[i]);note("CAMPAIGN_FAQ_ROW "+slug+" "+i+" source answer matched")
             if(i>1) {scroll(q(i-1));n(q(i-1)).assertTextEquals(questions[i-1]+"  +");n(a(i-1)).assertDoesNotExist()}
         }
         ui.onAllNodes(hasSetTextAction()).assertCountEquals(0)

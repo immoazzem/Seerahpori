@@ -1,10 +1,11 @@
-name: Qualify fresh-install Bengali campaign FAQ and ordinary Activity refresh
+name: Observe the native guest Home window and FAQ expansion across scroll and refresh
 on:
   push:
-    branches: [qa/current-campaign-faq-runtime]
+    branches: [qa/campaign-faq-window-scroll]
     paths:
       - '.github/workflows/current-campaign-faq-runtime.yml'
       - 'app/src/androidTest/**'
+      - 'tools/qa_campaign_home_window.py'
 
 permissions:
   contents: read
@@ -17,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          fetch-depth: 6
+          fetch-depth: 0
           persist-credentials: false
       - name: Verify identical product, build inputs and existing host tests
         shell: bash
@@ -28,7 +29,7 @@ jobs:
           actual="$(git rev-parse HEAD:app/src/main)"
           echo "UNCHANGED_PRODUCT_TREE=$actual"
           test "$actual" = "$(git rev-parse "$base":app/src/main)"
-          git diff --exit-code "$base" HEAD -- . ':!.github/workflows/current-campaign-faq-runtime.yml' ':!app/src/androidTest/java/dev/mh/seerahpori/CampaignFaqDeviceTest.kt' ':!app/src/androidTest/java/dev/mh/seerahpori/CampaignFaqWithdrawalDeviceTest.kt' ':!docs/Native-Scholarship-Campaign-FAQ-QA.md'
+          git diff --exit-code "$base" HEAD -- . ':!.github/workflows/current-campaign-faq-runtime.yml' ':!app/src/androidTest/java/dev/mh/seerahpori/CampaignFaqDeviceTest.kt' ':!app/src/androidTest/java/dev/mh/seerahpori/CampaignFaqWithdrawalDeviceTest.kt' ':!docs/Native-Scholarship-Campaign-FAQ-QA.md' ':!docs/Native-Scholarship-Campaign-FAQ-Runtime-QA.md' ':!tools/qa_campaign_home_window.py'
       - name: Compile current debug and targeted Android tests
         id: build
         shell: bash
@@ -87,6 +88,8 @@ jobs:
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
           result=0
+          adb shell pm clear "$package" | grep -x Success
+          python3 tools/qa_campaign_home_window.py || result=1
           # Each live run starts with an unseeded disposable app install, never user data.
           adb shell pm clear "$package" | grep -x Success
           check_one 'CampaignFaqDeviceTest#seerahFaqFromGuestHome' || result=1

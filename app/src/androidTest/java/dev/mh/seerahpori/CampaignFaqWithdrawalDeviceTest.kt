@@ -60,6 +60,12 @@ class CampaignFaqWithdrawalDeviceTest {
         if(did) SystemClock.sleep(400)
         return did
     }
+    private fun witness(phase:String) {
+        val root=inst.uiAutomation.rootInActiveWindow
+        val nodes=visible();val labels=nodes.flatMap { listOfNotNull(it.text?.toString(),it.contentDescription?.toString()) }
+        log("FAQ_FIXTURE phase="+phase+" root="+root?.packageName+" nodes="+nodes.size+" marks="+
+            labels.filter {it.startsWith("Sample question") || it.startsWith("Sample answer") || it.startsWith("Revised public")}.joinToString("|"))
+    }
     private fun beginning() {
         repeat(16) {if(!scroll(false))return}
         throw AssertionError("Scrollable did not reach beginning")
@@ -114,11 +120,17 @@ class CampaignFaqWithdrawalDeviceTest {
             await("Scholarship shares");await("Sample");seek("Your share: ৳17")
             seek("Sample answer A")
             seek("Sample question B +");click("Sample question B +")
-            await("Sample answer B")
+            witness("after accepted click, before scroll")
+            seek("Sample question B −");witness("observed B expanded")
+            seek("Sample answer B");witness("scrolled to exact B answer")
+            seek("Sample question A +")
+            verifyAbsentThroughout("Sample answer A")
+            log("FAQ_CONTROL B expanded, exact B answer reached by intentional scroll; A closed")
+
             assertEquals(1,detailReads.get());assertEquals(1,shelfReads.get())
             mode.set("changed");click("Refresh")
             await("Sample");seek("Your share: ৳17")
-            seek("Revised public answer A")
+            seek("Sample question A −");seek("Revised public answer A");witness("revised generation")
             verifyAbsentThroughout("Sample answer A","Sample answer B","Sample question B +","Sample question B −")
             assertEquals(2,detailReads.get());assertEquals(2,shelfReads.get())
             log("FAQ_CONTROL revised response: updated first answer, removed second row, donor count intact; exactly two shelf/detail reads")
