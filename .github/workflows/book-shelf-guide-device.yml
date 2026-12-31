@@ -1,0 +1,97 @@
+name: Controlled book shelf withdrawal on Android API 35
+on:
+  push:
+    branches: [qa/book-shelf-guide-api35]
+    paths:
+      - '.github/workflows/book-shelf-guide-device.yml'
+      - 'app/src/androidTest/java/dev/mh/seerahpori/BookShelfGuideDeviceTest.kt'
+permissions:
+  contents: read
+jobs:
+  reader:
+    if: github.repository == 'immoazzem/Seerahpori' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify scope and usable KVM before downloading the image
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = e0e64923c6dde4004236512f20df45d71b52ee31
+          test "$(git rev-parse HEAD:app/src/main)" = 27203b12f0b4f28392efbecad750cfaad5ec38d6
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/book-shelf-guide-device.yml' ':!app/src/androidTest/java/dev/mh/seerahpori/BookShelfGuideDeviceTest.kt'
+          test -c /dev/kvm
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          fi
+          python3 - <<'PY'
+          import os,fcntl
+          fd=os.open('/dev/kvm',os.O_RDWR)
+          try:
+              version=fcntl.ioctl(fd,0xae00,0)
+              print('KVM API',version)
+              assert version==12
+          finally: os.close(fd)
+          PY
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          sdkmanager "emulator" "platform-tools"
+          if ! dpkg-query -W -f='${Status}' libpulse0 2>/dev/null | grep -Fq 'install ok installed'; then
+            sudo apt-get -q update
+            sudo apt-get -q install --no-install-recommends -y libpulse0
+          fi
+          emulator -version
+          emulator -accel-check
+          adb version
+      - name: Compile the current app and test and verify local media and lesson controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+          node --test tools/media-panel.test.cjs tools/lesson-tools.test.cjs
+      - name: Boot once and instrument the filtered guest shelf on API 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          image='system-images;android-35;google_apis;x86_64'
+          sdkmanager "$image"
+          export ANDROID_USER_HOME="$HOME/.android" ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --name reader --device pixel_6 --force --path "$ANDROID_AVD_HOME/reader.avd" --package "$image" <<<no
+          test -s "$ANDROID_AVD_HOME/reader.avd/config.ini"
+          if [[ ! -s "$ANDROID_AVD_HOME/reader.ini" ]]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/reader.avd" > "$ANDROID_AVD_HOME/reader.ini"
+          fi
+          emulator -list-avds | grep -x reader
+          adb start-server
+          emulator -avd reader -accel on -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -cores 2 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          pid=$!
+          trap 'adb emu kill || true' EXIT
+          booted=0
+          for attempt in {1..120}; do
+            kill -0 "$pid" 2>/dev/null || break
+            if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then booted=1; break; fi
+            sleep 2
+          done
+          if [[ "$booted" != 1 ]]; then tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; fi
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          adb shell getprop ro.product.cpu.abi
+          adb install -t app/build/outputs/apk/debug/app-debug.apk
+          adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell pm clear dev.mh.seerahpori | grep -F Success
+          adb shell am instrument -w -r -e class dev.mh.seerahpori.BookShelfGuideDeviceTest dev.mh.seerahpori.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/shelf-device.log"
+          grep -q 'INSTRUMENTATION_STATUS_CODE: 0' "$RUNNER_TEMP/shelf-device.log"
+          ! grep -Eq 'INSTRUMENTATION_(FAILED|ABORTED)|INSTRUMENTATION_STATUS_CODE: -[1234]|FAILURES!!!' "$RUNNER_TEMP/shelf-device.log" || exit 1
+          grep -Eq 'OK \(1 tests?\)' "$RUNNER_TEMP/shelf-device.log"
+          adb logcat -d -s SHELF_GATE:I '*:S' | grep -F 'DEVICE_REFRESH'
