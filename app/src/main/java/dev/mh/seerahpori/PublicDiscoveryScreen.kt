@@ -169,6 +169,14 @@ internal fun PublicDiscoveryPage(route:String,close:()->Unit,openRoute:(String)-
                             }
                         }
                     }
+                    if(route==Site.GIFT && result.giftDeliveryNotes.isNotEmpty()) item {
+                        SummaryCard(tr("প্রকাশকের তথ্য: উপহার যেভাবে পৌঁছায়","Publisher’s gift delivery information")) {
+                            result.giftDeliveryNotes.forEach { (title,body) ->
+                                Label(title,15,FontWeight.Bold)
+                                Label(body,14)
+                            }
+                        }
+                    }
                 }
             }
         }

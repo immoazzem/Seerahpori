@@ -6,7 +6,7 @@ import org.jsoup.nodes.Element
 data class GiftShelfHighlights(val course:GiftCourseLink,val points:List<String>)
 data class DiscoveryCard(val title:String,val summary:String,val price:String="",val previousPrice:String="",val planner:ScholarshipOffer?=null,val gift:PublicGiftChoice?=null,val application:ScholarshipGuideChoice?=null,val giftCourse:GiftCourseLink?=null,val highlights:GiftShelfHighlights?=null,val campaign:CampaignChoice?=null)
 data class DiscoveryInfo(val route:String,val title:String,val lead:String,val cards:List<DiscoveryCard>,val notices:List<String>,
-    val scholarshipSteps:List<String> = emptyList())
+    val scholarshipSteps:List<String> = emptyList(),val giftDeliveryNotes:Map<String,String> = emptyMap())
 
 /** Read-only public discovery. No checkout, application, personal data or account state is inferred. */
 object PublicDiscovery {
@@ -62,7 +62,8 @@ object PublicDiscovery {
                         highlights=highlights)
                 }
                 require(cards.size in 1..100)
-                DiscoveryInfo(url,value(hero,".courses-hero__title"),value(hero,".courses-hero__lead"),cards,emptyList())
+                DiscoveryInfo(url,value(hero,".courses-hero__title"),value(hero,".courses-hero__lead"),cards,emptyList(),
+                    giftDeliveryNotes=GiftDeliveryNotes.read(doc,Site.GIFT))
             }
             else -> {
                 val hero=required(main,".sch-hero")
