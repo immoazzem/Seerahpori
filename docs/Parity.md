@@ -31,6 +31,10 @@ Native read-only previews cover the current public privacy, terms and refund pol
 
 The native Home now opens four exact public routes: workshops, gifts, and scholarship give/receive. Workshop currently has an explicit live empty state; unfamiliar populated layouts fail closed. Gift cards retain current published offers/prices without checkout identifiers. Scholarship tabs read the published choices/share/seat/price metadata. No eligibility is inferred and no application, gift checkout, financial transaction or enrollment is submitted. PUB-09, BUY-07, SVC-01 and SVC-03 move to Partial. See [discovery QA](Public-Discovery-QA.md).
 
+## Per-learner scholarship cost breakdown (31 December 2026; QA only)
+
+The [native scholarship comparison](Native-Scholarship-Cost-Breakdown-QA.md) distinguishes regular price, scholarship cost and the learner’s explicit contribution. Both anonymous live campaigns and the initial controlled Home-to-preview journey matched. The post-Refresh guest witness timed out and is not qualified; SVC-02 stays Partial.
+
 ## Next checks
 
 1. On a test account, verify the account note survives a reload, the device note stays local and the correct lesson receives the note.
