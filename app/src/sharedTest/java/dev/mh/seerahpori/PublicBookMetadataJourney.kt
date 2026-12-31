@@ -12,7 +12,7 @@ internal fun ComposeContentTestRule.checkPublicBookMetadataJourney() {
     val external=CopyOnWriteArrayList<String>()
     setContent { StudyTheme(true) {
         Shell(emptyList(),null,false,Library(LibraryState.SignedOut),{},{external.add(it)},{},{_,_->},{},
-            loadPublicBookList={url -> check(url==Site.BOOKS); reads.add(url); PublicBooks.list(f.shelf())},
+            loadPublicBookList={url -> check(url==Site.BOOKS); reads.add(url); PublicBooks.shelf(f.shelf())},
             loadPublicBookDetail={url -> check(url==f.url); reads.add(url); PublicBooks.detail(url,f.detail())})
     } }
     fun waitTag(tag:String)=waitUntil(15000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }

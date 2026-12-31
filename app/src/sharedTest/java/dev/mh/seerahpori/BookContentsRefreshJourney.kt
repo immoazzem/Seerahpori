@@ -26,7 +26,7 @@ internal fun ComposeContentTestRule.checkBookContentsWithdrawal() {
     val links=CopyOnWriteArrayList<String>()
     setContent { StudyTheme(true) {
         Shell(emptyList(),null,false,Library(LibraryState.SignedOut),{},{links.add(it)},{},{_,_->},{},
-            loadPublicBookList={url -> check(url==Site.BOOKS);reads.add(url);PublicBooks.list(f.shelf())},
+            loadPublicBookList={url -> check(url==Site.BOOKS);reads.add(url);PublicBooks.shelf(f.shelf())},
             loadPublicBookDetail={url ->
                 check(url==f.url);reads.add(url)
                 val doc=BookContentsFixture.page()

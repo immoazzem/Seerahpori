@@ -24,7 +24,7 @@ private val catalogSpacing=Arrangement.spacedBy(12.dp)
 /** Native read-only browse/detail screens. No checkout or entitlement data is fetched here. */
 @Composable
 internal fun PublicBookCatalog(close:()->Unit,openPage:(String)->Unit,
-    loadList:(String)->List<PublicBook> = {PublicBooks.list(PublicBooks.fetch(it))},
+    loadList:(String)->PublicBookShelf = {PublicBooks.shelf(PublicBooks.fetch(it))},
     loadDetail:(String)->PublicBookDetail = {PublicBooks.detail(it,PublicBooks.fetch(it))},
     fromBundle:String?=null) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -60,10 +60,11 @@ internal fun PublicBookCatalog(close:()->Unit,openPage:(String)->Unit,
             }
         }
         key(shelfRefresh) {
-            Online(Site.BOOKS,{},loadList,errorAction=fallback) { books ->
+            Online(Site.BOOKS,{},loadList,errorAction=fallback) { shelf ->
+                val books=shelf.books
                 if(selected.isBlank()) {
                     states.SaveableStateProvider("catalog") {
-                        PublicBookList(books,query,{query=it}) { trail=arrayListOf(it); detailRefresh=0 }
+                        PublicBookList(shelf,query,{query=it}) { trail=arrayListOf(it); detailRefresh=0 }
                     }
                 } else if(books.none{it.url==selected}) {
                     SummaryCard(tr("বইটি আর তালিকায় নেই","This book is no longer listed")) {
@@ -88,8 +89,8 @@ internal fun PublicBookCatalog(close:()->Unit,openPage:(String)->Unit,
 }
 
 @Composable
-internal fun PublicBookList(books:List<PublicBook>,query:String,filter:(String)->Unit,select:(String)->Unit) {
-    val results=PublicBooks.search(books,query)
+internal fun PublicBookList(shelf:PublicBookShelf,query:String,filter:(String)->Unit,select:(String)->Unit) {
+    val results=PublicBooks.search(shelf.books,query)
     val scroll=key(query) { rememberLazyListState() }
     LazyColumn(Modifier.fillMaxSize().testTag("public-book-list"),state=scroll,
         contentPadding=catalogInsets,verticalArrangement=catalogSpacing) {
@@ -97,6 +98,12 @@ internal fun PublicBookList(books:List<PublicBook>,query:String,filter:(String)-
             Label(tr("সবার জন্য বইয়ের তালিকা","Public bookstore"),18,FontWeight.Bold,Pine)
             Label(tr("এই তালিকাটি আপনার নিজের বইয়ের তালিকা নয়।","This is the public catalog, not your owned library."),
                 13,color=Muted)
+            shelf.intro?.let { note ->
+                Label(tr("বইয়ের ধরন ও সরবরাহ সম্পর্কে","About book formats and delivery"),15,FontWeight.SemiBold,Pine)
+                Label(note,14)
+                Label(tr("কোন বই কোন সংস্করণে পাওয়া যায়, তা বইটির পাশে দেখুন।",
+                    "Check each listing for its available formats."),13,color=Muted)
+            }
             OutlinedTextField(query,{filter(it.take(100))},singleLine=true,shape=RoundedCornerShape(16.dp),
                 modifier=Modifier.fillMaxWidth().testTag("public-book-search"),
                 placeholder={Label(tr("নাম, উপশিরোনাম বা লেখক খুঁজুন","Search title, subtitle or author"),14,color=Muted)})

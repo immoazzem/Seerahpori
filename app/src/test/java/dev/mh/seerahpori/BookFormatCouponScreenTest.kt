@@ -23,7 +23,7 @@ class BookFormatCouponScreenTest {
         val f=PublicBookMetadataFixture
         ui.setContent { StudyTheme(true) {
             Shell(emptyList(),null,false,Library(LibraryState.SignedOut),{},{external.incrementAndGet()},{},{_,_->},{},
-                loadPublicBookList={ url->check(url==Site.BOOKS); PublicBooks.list(f.shelf()) },
+                loadPublicBookList={ url->check(url==Site.BOOKS); PublicBooks.shelf(f.shelf()) },
                 loadPublicBookDetail={ url->
                     check(url==f.url)
                     val q=if(reads.incrementAndGet()==1) BookFormatCouponTest.box(BookFormatCouponTest.toggle) else ""

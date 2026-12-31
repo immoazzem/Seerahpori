@@ -42,7 +42,7 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
     load:(String)->PublicCourseIndex = PublicCourseCategories::load,
     loadDetail:(String)->PublicCourseDetail = PublicCourseDetails::load,
     loadCampaign:()->CampaignInfo = PublicCampaign::fetch,
-    loadBookList:(String)->List<PublicBook> = {PublicBooks.list(PublicBooks.fetch(it))},
+    loadBookList:(String)->PublicBookShelf = {PublicBooks.shelf(PublicBooks.fetch(it))},
     loadBookDetail:(String)->PublicBookDetail = {PublicBooks.detail(it,PublicBooks.fetch(it))},
     fromGift:GiftCourseLink?=null,loadGifts:()->DiscoveryInfo={ PublicDiscovery.load(Site.GIFT) },
     loadPolicy:(String)->PublicPolicy={ PublicServices.policy(it,PublicServices.fetch(it)) },fromGuide:String?=null) {
@@ -69,7 +69,7 @@ internal fun PublicCourseCatalog(close:()->Unit,openPage:(String)->Unit,
 @Composable
 private fun CourseBrowserPane(entry:CourseCategoryVisit?,close:()->Unit,openPage:(String)->Unit,
     load:(String)->PublicCourseIndex,loadDetail:(String)->PublicCourseDetail,loadCampaign:()->CampaignInfo,
-    loadBookList:(String)->List<PublicBook>,loadBookDetail:(String)->PublicBookDetail,
+    loadBookList:(String)->PublicBookShelf,loadBookDetail:(String)->PublicBookDetail,
     fromGift:GiftCourseLink?,fromGuide:String?,loadGifts:()->DiscoveryInfo,loadPolicy:(String)->PublicPolicy,openCategory:(CourseCategoryVisit)->Unit) {
     val initial=entry?.category?.url ?: Site.CATALOG
     var catalogUrl by rememberSaveable { mutableStateOf(initial) }

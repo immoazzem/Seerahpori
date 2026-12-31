@@ -132,7 +132,7 @@ class DashboardTest {
             listOf("E-book"),listOf("24 pages"),listOf(BookPrice("E-book","৳100","৳200")),
             listOf("Introduction"))
         ui.setContent { StudyTheme(true) {
-            PublicBookCatalog({}, {launches.add(it)}, {items}, {url->
+            PublicBookCatalog({}, {launches.add(it)}, {PublicBookShelf(items,null)}, {url->
                 Assert.assertEquals(first,url)
                 detail
             })

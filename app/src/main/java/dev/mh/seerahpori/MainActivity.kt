@@ -134,7 +134,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                   readQuizDocument:(String)->org.jsoup.nodes.Document=Student::fetch,
                   readProfileDocument:(String)->org.jsoup.nodes.Document=Student::fetch,
                   loadPublicPractice:(String)->PracticeInfo={ PublicServices.practice(PublicServices.fetch(it)) },
-                  loadPublicBookList:(String)->List<PublicBook> = {PublicBooks.list(PublicBooks.fetch(it))},
+                  loadPublicBookList:(String)->PublicBookShelf = {PublicBooks.shelf(PublicBooks.fetch(it))},
                   loadPublicBookDetail:(String)->PublicBookDetail = {PublicBooks.detail(it,PublicBooks.fetch(it))},
                   loadPublicCourseList:(String)->PublicCourseIndex = PublicCourseCategories::load,
                   loadPublicCourseDetail:(String)->PublicCourseDetail = PublicCourseDetails::load,

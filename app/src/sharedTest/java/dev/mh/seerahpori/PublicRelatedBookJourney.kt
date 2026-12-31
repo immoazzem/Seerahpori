@@ -13,7 +13,7 @@ internal fun ComposeContentTestRule.checkPublicRelatedBookJourney(checkpoint:(St
     val external=CopyOnWriteArrayList<String>()
     setContent { StudyTheme(true) {
         Shell(emptyList(),null,false,Library(LibraryState.SignedOut),{},{external.add(it)},{},{_,_->},{},
-            loadPublicBookList={url -> check(url==Site.BOOKS); reads.add(url); PublicBooks.list(PublicBookMetadataFixture.shelf())},
+            loadPublicBookList={url -> check(url==Site.BOOKS); reads.add(url); PublicBooks.shelf(PublicBookMetadataFixture.shelf())},
             loadPublicBookDetail={url -> reads.add(url); PublicBooks.detail(url,when(url){
                 f.source->f.sourceDetail(); f.next->f.moreDetail(); else-> error("Unexpected destination") })})
     } }

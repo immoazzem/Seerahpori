@@ -29,6 +29,7 @@ object PublicBookRoutes {
 
 data class PublicBook(val url:String,val title:String,val author:String,val formats:List<String>,
                       val price:String,val original:String,val discount:String,val subtitle:String="")
+data class PublicBookShelf(val books:List<PublicBook>,val intro:String?)
 data class BookPrice(val label:String,val price:String,val original:String,
                      val savings:String="",val accessNote:String="",val couponPrompt:Boolean=false)
 data class BookOfferNotice(val formats:List<String>,val lines:List<String>)
@@ -164,6 +165,19 @@ object PublicBooks {
         check(response.statusCode()==200 && response.url().toExternalForm()==url)
         check(response.contentType()?.startsWith("text/html",ignoreCase=true)==true)
         return response.parse()
+    }
+
+    /** Both parts of the shelf are read from the same anonymous response. The general
+     * publisher introduction never supplies a format, availability, or term for a title. */
+    fun shelf(doc:Document):PublicBookShelf {
+        val books=list(doc)
+        val hero=doc.select("main > section.courses-hero").singleOrNull()
+        val inner=hero?.directOffer("div.container.courses-hero__inner")
+        val title=inner?.directOffer("h1.courses-hero__title").offerText()
+        val paragraph=inner?.directOffer("p.courses-hero__lead")
+        val intro=if(title=="আমাদের বই" && paragraph!=null && paragraph.select("a,button,form,input,select,textarea").isEmpty())
+            paragraph.offerText().takeIf { it.isNotBlank() && it.length<=700 } else null
+        return PublicBookShelf(books,intro)
     }
 
     fun list(doc:Document):List<PublicBook> {

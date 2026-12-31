@@ -25,8 +25,8 @@ internal fun ComposeContentTestRule.checkPublicBundleBookJourney(systemBack:()->
                 included=(1..7).map { BundleEntry("Other bundle item "+it,"","",null) }+listOf(
                     BundleEntry("Listed on bundle","","",f.url), BundleEntry("Unlisted on shelf","","",removed),
                     BundleEntry("An included course","","",unsupported))) },
-            loadPublicBookList={ url -> check(url==Site.BOOKS); PublicBooks.list(f.shelf())+
-                if(relisted.get()) listOf(PublicBook(removed,"Relisted public book","",emptyList(),"","","")) else emptyList() },
+            loadPublicBookList={ url -> check(url==Site.BOOKS); PublicBookShelf(PublicBooks.list(f.shelf())+
+                if(relisted.get()) listOf(PublicBook(removed,"Relisted public book","",emptyList(),"","","")) else emptyList(),null) },
             loadPublicBookDetail={ url -> detailsRead.add(url)
                 when(url) {
                     f.url -> PublicBooks.detail(url,f.detail())
