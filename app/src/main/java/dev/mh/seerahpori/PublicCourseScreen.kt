@@ -185,7 +185,7 @@ private fun CourseBrowserPane(entry:CourseCategoryVisit?,close:()->Unit,openPage
                             if(origin.url==selected) {
                                 val show:@Composable (PublicCourseDetail,PublicCourse?)->Unit={ details,listing ->
                                     detailStates.SaveableStateProvider(details.url) {
-                                        PublicCourseDetailsPage(details,openPage,reloadIntro=loadDetail,listing=listing,openBook={ url ->
+                                        PublicCourseDetailsPage(details,openPage,reloadIntro=loadDetail,listing=listing,allowAccessGuide=!linked && relatedBundle.isEmpty(),openBook={ url ->
                                             if(details.bundle && details.url==PublicCampaign.BUNDLE &&
                                                 PublicBookRoutes.detail(url)==url && details.included.any { it.url==url }) {
                                                 includedBook=url
@@ -308,8 +308,12 @@ private fun PublicRelatedBundle(origin:PublicCourseDetail,target:String,loadCata
 internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->Unit,
     openBook:((String)->Unit)?=null,openRelated:((String)->Unit)?=null,openCampaign:(()->Unit)?=null,openCategory:(()->Unit)?=null,
     reloadIntro:(String)->PublicCourseDetail={PublicCourseDetails.parse(it,PublicCourseDetails.fetch(it))},
-    offerMedia:Boolean=true,openRefund:(()->Unit)?=null,listing:PublicCourse?=null) {
+    offerMedia:Boolean=true,openRefund:(()->Unit)?=null,listing:PublicCourse?=null,allowAccessGuide:Boolean=false) {
     val intro=info.introduction?.takeIf { offerMedia && !info.bundle && it.course==info.url }
+    val showAccessEntry=allowAccessGuide && info.advertisesAccessGuide && !info.bundle &&
+        listing?.let { !it.bundle && it.url==info.url && it.title==info.title }==true
+    var accessOpen by remember(info) { mutableStateOf(false) }
+    if(accessOpen && showAccessEntry) EnrollmentAccessDialog(info,reloadIntro) { accessOpen=false }
     var showIntro by remember(info.url,intro) { mutableStateOf(false) }
     if(showIntro && intro!=null) CourseIntroductionPlayer(intro,reloadIntro,openPage) { showIntro=false }
     var overviewExpanded by rememberSaveable(info.url) { mutableStateOf(false) }
@@ -382,6 +386,11 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
                 if(canonical && coursePage && openRefund!=null && info.refundPolicy?.url==Site.REFUND) {
                     TextButton(onClick=openRefund,modifier=Modifier.testTag("course-refund-policy")) {
                         Label(tr("রিফান্ড নীতি পড়ুন","Read refund policy"),14,color=Pine)
+                    }
+                }
+                if(canonical && coursePage && showAccessEntry) {
+                    TextButton(onClick={accessOpen=true},modifier=Modifier.testTag("course-access-guide")) {
+                        Label(tr("ভর্তির পরে কোন অ্যাকাউন্টে কোর্স পাব?", "Which account will get the course?"),14,color=Pine)
                     }
                 }
                 val coupon=canonical && info.hasPublishedCouponEntry && (bundlePage || coursePage)
