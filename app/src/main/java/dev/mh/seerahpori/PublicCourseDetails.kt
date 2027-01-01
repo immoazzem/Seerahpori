@@ -12,7 +12,7 @@ data class BundleEntry(val title:String,val price:String,val meta:String,val url
 data class PublicBundleIntro(val title:String,val paragraphs:List<String>,val introducesItems:Boolean)
 data class PublicInstructor(val name:String,val designation:String="",val biography:List<String> = emptyList())
 data class PublicCourseCategoryLink(val url:String,val title:String)
-data class PublicCourseDetail(val url:String,val title:String,val bundle:Boolean,val category:String="",val overview:List<String> = emptyList(),val instructors:List<PublicInstructor> = emptyList(),val stats:List<String> = emptyList(),val points:List<PointSection> = emptyList(),val modules:List<PublicModule> = emptyList(),val included:List<BundleEntry> = emptyList(),val faq:List<PublicFaq> = emptyList(),val price:String="",val original:String="",val savings:String="",val bonus:List<String> = emptyList(),val relatedBundle:String?=null,val bundleIntros:List<PublicBundleIntro> = emptyList(),val hasPublishedCouponEntry:Boolean=false,val primaryFreePreview:String?=null,val headerCategory:PublicCourseCategoryLink?=null,val introduction:PublicCourseIntroduction?=null,val paymentNotice:String?=null,val offerWindow:PublicCourseOfferWindow?=null,val refundPolicy:PolicyTab?=null,val bundleComparison:PublicBundleComparison?=null,val advertisesAccessGuide:Boolean=false)
+data class PublicCourseDetail(val url:String,val title:String,val bundle:Boolean,val category:String="",val overview:List<String> = emptyList(),val instructors:List<PublicInstructor> = emptyList(),val stats:List<String> = emptyList(),val points:List<PointSection> = emptyList(),val modules:List<PublicModule> = emptyList(),val included:List<BundleEntry> = emptyList(),val faq:List<PublicFaq> = emptyList(),val price:String="",val original:String="",val savings:String="",val bonus:List<String> = emptyList(),val relatedBundle:String?=null,val bundleIntros:List<PublicBundleIntro> = emptyList(),val hasPublishedCouponEntry:Boolean=false,val primaryFreePreview:String?=null,val headerCategory:PublicCourseCategoryLink?=null,val introduction:PublicCourseIntroduction?=null,val paymentNotice:String?=null,val offerWindow:PublicCourseOfferWindow?=null,val refundPolicy:PolicyTab?=null,val bundleComparison:PublicBundleComparison?=null,val advertisesAccessGuide:Boolean=false,val advertisesBundleSummary:Boolean=false)
 data class PublicHelpInfo(val faq:List<PublicFaq>,val phone:String,val address:String, val support:List<PublicSupportAction> = emptyList())
 
 private fun Element.readText(css:String,limit:Int=240)=selectFirst(css)?.text()?.trim()?.take(limit).orEmpty()
@@ -43,6 +43,11 @@ object PublicCourseDetails {
     internal fun guestEnrollmentPage(course:PublicCourseDetail):Document {
         require(!course.bundle && course.advertisesAccessGuide && PublicCourseRoutes.detail(course.url)==course.url && course.url.startsWith(Site.CATALOG+"/"))
         return publicGet(course.url+"/checkout")
+    }
+
+    internal fun bundleOrderPage(bundle:PublicCourseDetail):Document {
+        require(bundle.bundle && bundle.advertisesBundleSummary && bundle.url==PublicCampaign.BUNDLE)
+        return publicGet(bundle.url+"/checkout")
     }
 
     fun fetch(url:String):Document {
@@ -267,7 +272,8 @@ object PublicCourseDetails {
             offerWindow=if(bundle) null else OrdinaryCourseOffers.read(url,doc,card,clock),
             refundPolicy=if(bundle) null else CourseRefundSource.link(url,doc),
             bundleComparison=if(bundle) PublicBundleComparison.read(url,doc,title) else null,
-            advertisesAccessGuide=!bundle && CourseEnrollmentGuide.advertised(url,doc))
+            advertisesAccessGuide=!bundle && CourseEnrollmentGuide.advertised(url,doc),
+            advertisesBundleSummary=bundle && BundleOrderSummary.advertised(url,doc))
     }
 }
 

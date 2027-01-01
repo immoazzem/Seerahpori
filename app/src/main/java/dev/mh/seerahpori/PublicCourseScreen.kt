@@ -312,6 +312,10 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
     val intro=info.introduction?.takeIf { offerMedia && !info.bundle && it.course==info.url }
     val showAccessEntry=allowAccessGuide && info.advertisesAccessGuide && !info.bundle &&
         listing?.let { !it.bundle && it.url==info.url && it.title==info.title }==true
+    val showSummaryEntry=allowAccessGuide && info.bundle && info.advertisesBundleSummary && info.url==PublicCampaign.BUNDLE &&
+        listing?.let { it.bundle && it.url==info.url && it.title==info.title }==true
+    var summaryOpen by remember(info) { mutableStateOf(false) }
+    if(summaryOpen && showSummaryEntry) BundleOrderDialog(info,reloadIntro) { summaryOpen=false }
     var accessOpen by remember(info) { mutableStateOf(false) }
     if(accessOpen && showAccessEntry) EnrollmentAccessDialog(info,reloadIntro) { accessOpen=false }
     var showIntro by remember(info.url,intro) { mutableStateOf(false) }
@@ -391,6 +395,11 @@ internal fun PublicCourseDetailsPage(info:PublicCourseDetail,openPage:(String)->
                 if(canonical && coursePage && showAccessEntry) {
                     TextButton(onClick={accessOpen=true},modifier=Modifier.testTag("course-access-guide")) {
                         Label(tr("ভর্তির পরে কোন অ্যাকাউন্টে কোর্স পাব?", "Which account will get the course?"),14,color=Pine)
+                    }
+                }
+                if(showSummaryEntry) {
+                    TextButton(onClick={summaryOpen=true},modifier=Modifier.testTag("bundle-order-summary")) {
+                        Label(tr("অর্ডার সারাংশে মূল্য দেখুন","Check the bundle order summary"),14,color=Pine)
                     }
                 }
                 val coupon=canonical && info.hasPublishedCouponEntry && (bundlePage || coursePage)

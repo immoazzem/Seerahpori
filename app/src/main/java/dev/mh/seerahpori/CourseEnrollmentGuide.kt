@@ -11,23 +11,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jsoup.nodes.Document
-import org.jsoup.nodes.Element
+import dev.mh.seerahpori.GuestPriceMarkup.visible
+import dev.mh.seerahpori.GuestPriceMarkup.child
+import dev.mh.seerahpori.GuestPriceMarkup.plain
+import dev.mh.seerahpori.GuestPriceMarkup.anchor
 
 /** Strictly a reader: never inspect form values, contact details, payment totals or form targets. */
 internal object CourseEnrollmentGuide {
     const val phone="এই নম্বর দিয়েই পরে লগইন করে কোর্সটি পাবেন। এই নম্বরে আগে থেকে অ্যাকাউন্ট থাকলে কোর্সটি সেখানেই যোগ হবে।"
     const val abroad="প্রবাসী বা বাংলাদেশের বাইরে থাকলে ইমেইলটি অবশ্যই দিন, ওটা দিয়েই লগইন করবেন।"
-
-    private fun visible(e:Element)=(sequenceOf(e)+e.parents().asSequence()).none { n ->
-        val style=n.attr("style").lowercase().replace(Regex("\\s+"),"")
-        n.normalName() in setOf("template","script","noscript","style") || n.hasAttr("hidden") || n.hasAttr("disabled") ||
-            n.hasAttr("inert") || n.attr("aria-hidden").equals("true",true) || n.attr("aria-disabled").equals("true",true) ||
-            "display:none" in style || "visibility:hidden" in style
-    }
-    private fun child(e:Element,css:String)=e.children().filter { it.`is`(css) }.singleOrNull()?.takeIf(::visible)
-    private fun plain(e:Element?)=e?.takeIf { it.childrenSize()==0 && visible(it) }?.ownText()?.trim()
-    private fun anchor(e:Element,expected:String)=e.hasAttr("href") && !e.hasAttr("onclick") && !e.hasAttr("download") &&
-        e.attr("href") in setOf(expected,expected.removePrefix(Site.ROOT))
 
     fun advertised(url:String,d:Document):Boolean {
         if(PublicCourseRoutes.detail(url)!=url || !url.startsWith(Site.CATALOG+"/") || d.location()!=url) return false
