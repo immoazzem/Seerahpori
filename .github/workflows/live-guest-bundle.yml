@@ -1,0 +1,83 @@
+name: Live anonymous Android bundle gate
+on:
+  push:
+    branches: [qa/bundle-live-android-prerequisites]
+    paths: ['.github/workflows/live-guest-bundle.yml']
+permissions:
+  contents: read
+jobs:
+  device:
+    if: github.repository == 'immoazzem/Seerahpori' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 23
+    steps:
+      - name: Read-only runner and device preflight before downloads
+        shell: bash
+        run: |
+          set -uo pipefail
+          id; uname -sr; printf 'Image %s %s\n' "$ImageOS" "$ImageVersion"
+          stat -c 'KVM %F owner=%u:%g mode=%a' /dev/kvm || :
+          python3 - <<'PY'
+          import os,fcntl,errno
+          try:
+              fd=os.open('/dev/kvm',os.O_RDWR|os.O_NOFOLLOW|os.O_CLOEXEC)
+              try: api=fcntl.ioctl(fd,0xAE00,0)
+              finally: os.close(fd)
+              print('Direct KVM API version:',api); assert api==12
+          except OSError as e:
+              print('Direct KVM open/ioctl failed:',e.errno,errno.errorcode.get(e.errno),flush=True); raise SystemExit(77)
+          PY
+          kvm=$?
+          em="$ANDROID_HOME/emulator/emulator"
+          adb="$ANDROID_HOME/platform-tools/adb"
+          libs="$(ldconfig -p | grep -F libpulse.so.0 || true)"
+          printf 'System libpulse: %s\n' "${libs:-unresolved}"
+          if [[ -x "$em" ]]; then timeout 12 "$em" -version; v=$?; else echo 'Preinstalled emulator not available'; v=127; fi
+          if [[ -x "$adb" ]]; then timeout 8 "$adb" version; a=$?; else echo 'Preinstalled adb not available'; a=127; fi
+          printf 'Preflight KVM=%s emulator=%s adb=%s\n' "$kvm" "$v" "$a"
+          if (( kvm != 0 )); then echo 'STOP: no authorized KVM access. No system image or build.'; exit "$kvm"; fi
+          if (( v != 0 || a != 0 )); then echo 'STOP: preinstalled tooling not qualified'; exit 78; fi
+          timeout 12 "$em" -accel-check
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Assemble untouched product and isolated Android guest test
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:app/src/main)" = 771896bb6b133329a21e237fde70f486b6b6ac6a
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "platforms;android-36" "build-tools;35.0.0" "system-images;android-35;google_apis;x86_64"
+          cp tools/qa/LiveAnonymousBundleGate.kt app/src/androidTest/java/dev/mh/seerahpori/
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Boot API 35, install, and check two public guest paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/guest-android" ANDROID_SERIAL=emulator-5554
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --name reader --device pixel_6 --path "$ANDROID_AVD_HOME/reader.avd" --package "system-images;android-35;google_apis;x86_64" <<<no
+          test -s "$ANDROID_AVD_HOME/reader.avd/config.ini"
+          test -s "$ANDROID_AVD_HOME/reader.ini" || printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/reader.avd" > "$ANDROID_AVD_HOME/reader.ini"
+          emulator -list-avds | grep -x reader
+          adb start-server
+          emulator -avd reader -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -cores 2 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          pid=$!
+          trap 'timeout 5 adb emu kill >/dev/null 2>&1 || true' EXIT
+          deadline=$((SECONDS+240))
+          while ! timeout 4 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx 1; do
+            if ! kill -0 "$pid" || (( SECONDS >= deadline )); then tail -40 "$RUNNER_TEMP/emulator.log"; exit 79; fi
+            sleep 2
+          done
+          adb shell getprop ro.build.version.sdk | tr -d '\r' | grep -qx 35
+          adb shell getprop ro.product.cpu.abi | tr -d '\r' | grep -qx x86_64
+          timeout 60 adb install -t app/build/outputs/apk/debug/app-debug.apk
+          timeout 60 adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard
+          timeout 240 adb shell am instrument -w -r -e class dev.mh.seerahpori.LiveAnonymousBundleGate dev.mh.seerahpori.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/guest.out"
+          adb logcat -d -s 'LiveBundleGate:I' '*:S'
+          grep -Fq 'OK (1 test)' "$RUNNER_TEMP/guest.out"
