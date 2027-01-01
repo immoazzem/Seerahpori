@@ -31,7 +31,7 @@ data class PublicBook(val url:String,val title:String,val author:String,val form
                       val price:String,val original:String,val discount:String,val subtitle:String="")
 data class PublicBookShelf(val books:List<PublicBook>,val intro:String?)
 data class BookPrice(val label:String,val price:String,val original:String,
-                     val savings:String="",val accessNote:String="",val couponPrompt:Boolean=false)
+                     val savings:String="",val accessNote:String="",val couponPrompt:Boolean=false,val freeSummary:Boolean=false)
 data class BookOfferNotice(val formats:List<String>,val lines:List<String>)
 data class BookFact(val label:String,val value:String)
 data class BookInfoSection(val id:String,val heading:String,val lines:List<String>,val facts:List<BookFact>)
@@ -78,7 +78,7 @@ private fun bookCouponPrompt(group:Element):Boolean {
     return visible.text().trim()=="কুপন কোড আছে?"
 }
 
-private fun publicOffers(layout:Element):Pair<List<BookPrice>,List<BookOfferNotice>> {
+private fun publicOffers(url:String,layout:Element):Pair<List<BookPrice>,List<BookOfferNotice>> {
     val prices=mutableListOf<BookPrice>()
     val notices=mutableListOf<BookOfferNotice>()
     val side=layout.directOffer("aside.book-layout__side") ?: return prices to notices
@@ -90,7 +90,8 @@ private fun publicOffers(layout:Element):Pair<List<BookPrice>,List<BookOfferNoti
             if(current.isBlank()) return@mapNotNull null
             val note=group.directOffer("div.enroll")?.directOffer("p.enroll__note").offerText()
             BookPrice(group.directOffer(".price-card__label").offerText(),current,
-                row.directOffer(".price-card__original").offerText(), group.directOffer("p.price-card__save").offerText(),note,bookCouponPrompt(group))
+                row.directOffer(".price-card__original").offerText(), group.directOffer("p.price-card__save").offerText(),note,bookCouponPrompt(group),
+                FreeBookSummary.advertised(url,group,current))
         }
         prices+=cardPrices
         val lines=card.directOffer("ul.book-trust")?.children().orEmpty().filter { it.normalName()=="li" }
@@ -205,7 +206,7 @@ object PublicBooks {
         val title=top.publicText(".book-top__title")
         check(title.isNotBlank())
         val names=top.publicTexts(".book-byline__name")
-        val (offers,notices)=publicOffers(layout)
+        val (offers,notices)=publicOffers(url,layout)
         val (preview,more)=publicBookContents(layout)
         return PublicBookDetail(url,title,names.getOrElse(0){""},names.getOrElse(1){""},
             top.publicTexts(".book-format").distinct(),top.publicTexts(".book-meta li"),offers,

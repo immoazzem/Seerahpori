@@ -74,7 +74,7 @@ internal fun PublicBookCatalog(close:()->Unit,openPage:(String)->Unit,
                 } else key(selected,detailRefresh) {
                     Online(selected,{},loadDetail,errorAction=fallback) { book ->
                         if(book.url==selected) states.SaveableStateProvider(pageKey) {
-                            PublicBookDetails(book,listed={target->books.any { it.url==target }},openRelated={target->
+                            PublicCatalogBookDetails(book,allowFreePreview=true,listed={target->books.any { it.url==target }},openRelated={target->
                                 if(PublicBookRoutes.detail(target)==target && book.related?.books?.any { it.url==target }==true &&
                                     books.any { it.url==target }) {
                                     trail=ArrayList(trail+target); detailRefresh=0
@@ -134,7 +134,13 @@ internal fun PublicBookList(shelf:PublicBookShelf,query:String,filter:(String)->
 
 @Composable
 internal fun PublicBookDetails(book:PublicBookDetail,listed:(String)->Boolean={false},openRelated:((String)->Unit)?=null,
-    openPage:()->Unit) {
+    openPage:()->Unit) = PublicCatalogBookDetails(book,listed,openRelated,false,openPage)
+
+@Composable
+private fun PublicCatalogBookDetails(book:PublicBookDetail,listed:(String)->Boolean,openRelated:((String)->Unit)?,
+    allowFreePreview:Boolean,openPage:()->Unit) {
+    var showFree by remember(book) { mutableStateOf(false) }
+    if(showFree && allowFreePreview && book.prices.count { it.freeSummary }==1) FreeBookSummaryDialog(book) { showFree=false }
     val more=book.contentsDisclosure
     // Navigation may restore this exact visit. A different book, rows or source default starts fresh.
     var expanded by key(book.url,book.contents,more) { rememberSaveable { mutableStateOf(more?.initiallyOpen==true) } }
@@ -157,6 +163,11 @@ internal fun PublicBookDetails(book:PublicBookDetail,listed:(String)->Boolean={f
                 if(price.couponPrompt) {
                     Label(tr("বইয়ের সাইটে এই সংস্করণের জন্য কুপন কোড দেওয়ার সুযোগ দেখানো হয়েছে।",
                         "The bookstore shows a coupon-code option for this edition."),14,color=Muted)
+                }
+                if(allowFreePreview && price.freeSummary && book.prices.count { it.freeSummary }==1) {
+                    TextButton(onClick={showFree=true},modifier=Modifier.testTag("free-book-summary")) {
+                        Label(tr("বিনামূল্যের ই-বুকের মূল্যবিবরণী দেখুন","Review free e-book price breakdown"),14,color=Pine)
+                    }
                 }
                 if(price.accessNote.isNotBlank()) {
                     Label(tr("এই সংস্করণ সম্পর্কে সাইটে বলা হয়েছে","What the bookstore says about this format"),13,FontWeight.SemiBold)
