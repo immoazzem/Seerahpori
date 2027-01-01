@@ -1,0 +1,50 @@
+name: Identify native Seerah FAQ refresh generations on the host
+on:
+  push:
+    branches: [qa/seerah-faq-withdrawal-host]
+    paths:
+      - '.github/workflows/seerah-faq-withdrawal-host.yml'
+      - 'app/src/test/java/dev/mh/seerahpori/SeerahFaqGenerationJourneyTest.kt'
+permissions:
+  contents: read
+jobs:
+  host:
+    if: github.repository == 'immoazzem/Seerahpori' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Three identified responses through the native guest route
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:app/src/main)" = e5e2499033893e1603d32d6e17f6eea727ee86fd
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+          node --test tools/media-panel.test.cjs tools/lesson-tools.test.cjs
+          cat > "$RUNNER_TEMP/central.gradle" <<'GRADLE'
+          allprojects { tasks.withType(org.gradle.api.tasks.testing.Test).configureEach {
+              systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+          } }
+          GRADLE
+          rc=0
+          ./gradlew --init-script "$RUNNER_TEMP/central.gradle" :app:testDebugUnitTest --tests 'dev.mh.seerahpori.CampaignQuestionsTest' --tests 'dev.mh.seerahpori.SeerahFaqGenerationJourneyTest' || rc=$?
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+          suites=[ET.parse(p).getroot() for p in Path('app/build/test-results/testDebugUnitTest').glob('TEST-*.xml')]
+          fields=('tests','failures','errors','skipped')
+          counts=[sum(int(s.get(k,'0')) for s in suites) for k in fields]
+          print('FAQ_TOTAL',dict(zip(fields,counts)))
+          for s in suites:
+              print(s.get('name'),s.get('tests'))
+              for l in (s.findtext('system-out') or '').splitlines():
+                  if l.startswith('FAQ_'): print(l)
+              for case in s.findall('testcase'):
+                  for fail in case.findall('failure'): print(case.get('name'),fail.get('message','')[:500])
+          assert len(suites)==2 and counts==[4,0,0,0]
+          PY
+          exit "$rc"
