@@ -1,0 +1,72 @@
+name: Check bilingual titles when revisiting bundled public samples
+on:
+  push:
+    branches: [qa/public-preview-bilingual-bookmark-audit]
+    paths: ['.github/workflows/public-preview-bilingual-bookmark.yml']
+permissions:
+  contents: read
+jobs:
+  catalogue:
+    if: github.repository == 'immoazzem/Seerahpori' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 80f4683fdd99b4023708f3e4f146ca24be5e506c
+          persist-credentials: false
+      - name: Execute the actual bundled catalogue and bookmark/title functions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "80f4683fdd99b4023708f3e4f146ca24be5e506c"
+          test "$(git rev-parse HEAD:app/src/main)" = "e5e2499033893e1603d32d6e17f6eea727ee86fd"
+          command -v kotlinc
+          kotlinc -version
+          java -version
+          cat > "$RUNNER_TEMP/Audit.kt" <<'KT'
+          package dev.mh.seerahpori
+          
+          fun main() {
+              val shape = mapOf("seerah-shikkha" to 5, "quran-shikhi" to 10, "ummul-muminin-11" to 5)
+              check(courses.size == shape.size && courses.associate { it.slug to it.samples.size } == shape)
+              // A known visible title in each course provides independent literal expectations.
+              val anchors = mapOf(
+                  "8d85ac0f-3ee5-49fb-8fb2-5741e9a69cef" to Triple("seerah-shikkha","ভূমিকা","Introduction"),
+                  "01a21c39-998c-711a-9635-31efe0ce38d4" to Triple("quran-shikhi","ইখফা ও গুন্নাহ","Ikhfa and nasal resonance"),
+                  "01a14455-c649-72f9-a5c9-20cd9d3f3941" to Triple("ummul-muminin-11","হিজরতের কঠিন দিনগুলো","The hardship of migration"))
+              for ((id, a) in anchors) {
+                  val target="https://www.seerahpori.com/courses/"+a.first+"/preview/"+id
+                  check(localizedTitle(target,false)==a.second && localizedTitle(target,true)==a.third)
+              }
+              val ids=mutableSetOf<String>(); val bookmarks=mutableSetOf<String>()
+              var courseChecks=0; var sampleChecks=0; var cross=0; var missing=0
+              for (course in courses) {
+                  val root="https://www.seerahpori.com/courses/"+course.slug
+                  check(course.url==root && localizedTitle(root,true)==course.en && localizedTitle(root,false)==course.bn)
+                  courseChecks++
+                  for (s in course.samples) {
+                      check(ids.add(s.id))
+                      val expected=root+"/preview/"+s.id
+                      check(course.preview(s)==expected)
+                      val bookmark=checkNotNull(Site.studyLink(expected+"?utm_source=qa#public-marker"))
+                      check(bookmark==expected && bookmarks.add(bookmark) && Site.studyLink(bookmark)==bookmark)
+                      check(s.bn.any { it in 'ঀ'..'৿' } && s.en.any { it in 'A'..'Z' || it in 'a'..'z' } && s.en!=s.bn)
+                      check(localizedTitle(bookmark,false)==s.bn && localizedTitle(bookmark,true)==s.en)
+                      sampleChecks++
+                      for (other in courses.filter { it.slug!=course.slug }) {
+                          val wrong=other.url+"/preview/"+s.id
+                          check(localizedTitle(wrong,false)==null && localizedTitle(wrong,true)==null)
+                          cross++
+                      }
+                  }
+                  val absent=root+"/preview/00000000-0000-0000-0000-000000000000"
+                  check(localizedTitle(absent,false)==null && localizedTitle(absent,true)==null);missing++
+                  println("COURSE "+course.slug+" bundled_samples="+course.samples.size)
+              }
+              check(listOf(courseChecks,sampleChecks,cross,missing)==listOf(3,20,40,3))
+              println("CATALOGUE anchors=3 course_pairs=3 public_preview_round_trips=20 distinct_keys="+bookmarks.size+" wrong_course_pairs=40 unknown_pairs=3")
+          }
+          KT
+          kotlinc app/src/main/java/dev/mh/seerahpori/Course.kt "$RUNNER_TEMP/Audit.kt" -include-runtime -d "$RUNNER_TEMP/audit.jar"
+          java -jar "$RUNNER_TEMP/audit.jar"
