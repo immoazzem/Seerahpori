@@ -68,6 +68,31 @@ class SeerahFaqGenerationJourneyTest {
             assertEquals(n,reads.get());assertEquals(n,returns.get())
             println("FAQ_GENERATION rendered=$n regular="+(120+n)+" detail="+reads.get()+"/"+returns.get())
         }
+        // An absent semantics node at one position says nothing about an offscreen lazy item.
+        // Start at the top, check overlapping viewports, and fail closed if scrolling stalls.
+        fun scanPreview(generation:Int, inspect:()->Unit):Int {
+            tag(list).performScrollToIndex(0)
+            ui.waitForIdle()
+            val price="Regular course price: ৳"+(120+generation)
+            tag("campaign-regular-cost").assertTextEquals(price)
+            fun offset():Pair<Float,Float> {
+                val range=tag(list).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+                return range.value() to range.maxValue()
+            }
+            var samples=0
+            while(true) {
+                samples++;assertTrue("bounded exhaustive list scan",samples<=64)
+                inspect()
+                val (y,max)=offset()
+                if(y>=max) break
+                val step=tag(list).fetchSemanticsNode().boundsInRoot.height/3f
+                assertTrue(step>0f)
+                tag(list).performSemanticsAction(SemanticsActions.ScrollBy){it(0f,step)}
+                ui.waitForIdle()
+                assertTrue("must advance, not mistake a stuck list for its end",offset().first>y)
+            }
+            return samples
+        }
         tag("home-list").performScrollToNode(hasText("Scholarships"))
         ui.onNodeWithText("Scholarships").performClick();await("public-discovery-list")
         ui.onNodeWithText("Give").assertExists()
@@ -75,39 +100,40 @@ class SeerahFaqGenerationJourneyTest {
         tag("public-discovery-list").performScrollToNode(hasTestTag(open));tag(open).performClick()
         witness(1)
         scroll(aa);tag(aa).assertTextEquals("Sample answer A").assertIsDisplayed()
-        scroll(qb);tag(qb).performClick()
+        scroll(qb);tag(qb).assertTextContains("Sample question B",substring=true).assertIsDisplayed()
+        tag(qb).performClick()
         scroll(ab);tag(ab).assertTextEquals("Sample answer B").assertIsDisplayed()
         scroll(qa);tag(qa).assertTextContains("Sample question A  +")
         tag(aa).assertDoesNotExist()
         ui.onNodeWithContentDescription("Refresh").performClick()
         witness(2)
         scroll(aa);tag(aa).assertTextEquals("Revised public answer A").assertIsDisplayed()
+        // The second document drops B but keeps A. A question can go stale with its answer
+        // collapsed, so check the question itself, not just its hidden answer or old ordinal.
+        var sawRevisedA=false
+        val revisedSamples=scanPreview(2) {
+            ui.onNodeWithTag(qb,useUnmergedTree=true).assertDoesNotExist()
+            ui.onNodeWithTag(ab,useUnmergedTree=true).assertDoesNotExist()
+            for(label in listOf("Sample question B","Sample answer B","Sample answer A"))
+                ui.onNodeWithText(label,substring=true,useUnmergedTree=true).assertDoesNotExist()
+            if(one(aa)) {
+                tag(aa).assertTextEquals("Revised public answer A")
+                sawRevisedA=true
+            }
+        }
+        assertTrue("the scan must encounter the remaining FAQ",sawRevisedA)
+        assertEquals(2,reads.get());assertEquals(2,returns.get())
+        println("FAQ_REVISED end-of-list samples=$revisedSamples remaining=A removed=B")
         scroll("campaign-count-5");tag("campaign-count-5").performClick()
         scroll("campaign-donor");tag("campaign-donor").assertTextEquals("Your share: ৳85")
         ui.onNodeWithContentDescription("Refresh").performClick()
         witness(3)
         scroll("campaign-donor");tag("campaign-donor").assertTextEquals("Your share: ৳17")
         tag("campaign-publisher").assertTextEquals("Publisher share: ৳23")
-        // Check the whole list rather than accepting "absent" when a lazy item is offscreen.
-        tag(list).performScrollToIndex(0)
-        tag("campaign-regular-cost").assertTextEquals("Regular course price: ৳123")
-        var samples=0
-        fun offset():Pair<Float,Float>{
-            val range=tag(list).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
-            return range.value() to range.maxValue()
-        }
-        while(true) {
-            samples++;assertTrue("bounded exhaustive list scan", samples<=64)
+        val samples=scanPreview(3) {
             for(k in listOf(qa,qb,aa,ab)) tag(k).assertDoesNotExist()
             for(label in listOf(heading,"Sample answer A","Sample answer B","Revised public answer A"))
                 ui.onNodeWithText(label).assertDoesNotExist()
-            val (y,max)=offset()
-            if(y>=max) break
-            val step=tag(list).fetchSemanticsNode().boundsInRoot.height/3f
-            assertTrue(step>0f)
-            tag(list).performSemanticsAction(SemanticsActions.ScrollBy){it(0f,step)}
-            ui.waitForIdle()
-            assertTrue("must advance, not mistake a stuck list for its end",offset().first>y)
         }
         ui.onNodeWithText("Preview of the published presets only",substring=true).assertIsDisplayed()
         println("FAQ_WITHDRAWAL end-of-list samples=$samples donor=17 publisher=23")
