@@ -1,7 +1,7 @@
-name: Check read-only free e-book price summary
+name: Diagnose the guest free e-book preview
 on:
   push:
-    branches: [qa/free-ebook-claim-summary]
+    branches: [qa/free-ebook-guest-checkpoints]
     paths:
       - '.github/workflows/free-ebook-claim-summary.yml'
       - 'app/src/main/**'
@@ -30,13 +30,19 @@ jobs:
               systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2'
           } }
           GRADLE
-          ./gradlew --init-script "$RUNNER_TEMP/seerah-robolectric.init.gradle" :app:testDebugUnitTest --tests 'dev.mh.seerahpori.FreeBookSummary*Test'
           node --test tools/media-panel.test.cjs tools/lesson-tools.test.cjs
+          status=0
+          ./gradlew --init-script "$RUNNER_TEMP/seerah-robolectric.init.gradle" :app:testDebugUnitTest --tests 'dev.mh.seerahpori.FreeBookSummary*Test' || status=$?
           python3 - <<'PY'
           import pathlib, xml.etree.ElementTree as ET
           reports=[ET.parse(p).getroot() for p in pathlib.Path('app/build/test-results/testDebugUnitTest').glob('TEST-*FreeBookSummary*Test.xml')]
           result={k:sum(int(s.get(k,'0')) for s in reports) for k in ('tests','failures','errors','skipped')}
           print('Targeted free book summary tests:',result,flush=True)
-          assert len(reports)==2 and result=={'tests':4,'failures':0,'errors':0,'skipped':0}
+          for s in reports:
+              for c in s.findall('testcase'):
+                  print("CASE", c.get('name'), 'FAIL' if c.find('failure') is not None else 'PASS')
+              for line in (s.findtext('system-out') or '').splitlines():
+                  if 'FREEQA' in line: print(line,flush=True)
+          assert len(reports)==2 and result=={'tests':5,'failures':0,'errors':0,'skipped':0}
           PY
-
+          exit "$status"
