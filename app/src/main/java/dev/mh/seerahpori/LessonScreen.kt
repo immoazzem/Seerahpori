@@ -211,6 +211,16 @@ fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:
                                     modifier=Modifier.fillMaxWidth().testTag("seek").semantics { contentDescription=seekLabel },
                                     onValueChangeFinished={drag?.let { seek(it.toInt()) };drag=null})
                             }
+                            if(panel==Panel.NativeReady && Student.preview(link)!=null) p.quality?.let { quality ->
+                                val limit=quality.limit
+                                val size=quality.reported
+                                Label(tr("রেজোলিউশনের সীমা: "+(limit?.bengaliDigits() ?: "নির্দিষ্ট সীমা নেই"),
+                                    "Resolution limit: "+(limit ?: "No fixed limit")),13,color=Muted,
+                                    modifier=Modifier.testTag("quality-limit"))
+                                Label(tr("প্লেয়ারের দেখানো মাপ: "+(size?.bengaliDigits() ?: "মাপ পাওয়া যায়নি"),
+                                    "Player-reported size: "+(size ?: "Not reported")),13,color=Muted,
+                                    modifier=Modifier.testTag("quality-reported"))
+                            }
                             val level=p.lessonVolume
                             if(panel==Panel.NativeReady && level!=null && setLessonVolume!=null) {
                                 val name=tr("ক্লাসের ভলিউম","Lesson volume")

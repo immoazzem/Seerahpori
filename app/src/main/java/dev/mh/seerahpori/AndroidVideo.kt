@@ -56,6 +56,18 @@ internal class AndroidVideo(
         }
     }
 
+    // Optional observation only. Never set a track override or touch the media to measure size.
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun qualityReadout():LessonQualityReadout? {
+        if(!publicLessonVolume || closed || inAd) return null
+        return try {
+            val surface=controller ?: return null
+            val player=surface.player ?: return null
+            if(surface.bunnyPlayer?.currentPlayer!==player) return null
+            LessonQualityReadout.from(player)
+        } catch(_:RuntimeException) { null } // Telemetry unavailability must not stop the lesson.
+    }
+
     private fun volumePercent():Int? {
         val gain=volumePlayer()?.getVolume()?.takeIf { it.isFinite() && it in 0f..1f } ?: return null
         if(gain>0f) lastAudible=gain
@@ -103,7 +115,7 @@ internal class AndroidVideo(
             duration=duration, rate=view.playbackSpeed, playing=view.isPlaying(), ended=view.isEnded(),
             connected=!inAd && duration>0 && pendingSeek==0,
             visible=(inAd || hasPicture) && view.isAttachedToWindow && view.visibility==View.VISIBLE,
-            lessonVolume=volumePercent()
+            lessonVolume=volumePercent(), quality=qualityReadout()
         )
     }
 
