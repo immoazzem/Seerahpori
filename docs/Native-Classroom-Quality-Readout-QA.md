@@ -1,6 +1,6 @@
 # Public classroom: resolution limit vs. player report
 
-**Verdict: candidate unverified; CLS-05 remains Partial.** A ceiling on track selection is not a promise about the displayed picture. The candidate source for the public native classroom shows the effective resolution limit separately from the size Media3 reports. For example, “Resolution limit: 426 × 240” and “Player-reported size: 640 × 360” can both be true. An unrestricted ceiling is called “No fixed limit,” not proof of a particular menu tap or an active high rendition. An unknown picture size is “Not reported,” never borrowed from the limit. The Bengali labels localize the numbers too.
+**Verdict: focused API 35 host readout passes; CLS-05 remains Partial.** A ceiling on track selection is not a promise about the displayed picture. The candidate source for the public native classroom shows the effective resolution limit separately from the size Media3 reports. For example, “Resolution limit: 426 × 240” and “Player-reported size: 640 × 360” can both be true. An unrestricted ceiling is called “No fixed limit,” not proof of a particular menu tap or an active high rendition. An unknown picture size is “Not reported,” never borrowed from the limit. The Bengali labels localize the numbers too.
 
 ## Boundaries
 
@@ -14,4 +14,16 @@
 
 The proposed API 35 Robolectric tests exercise production LessonScreen using a scripted Media3 Player: English uncapped → mismatch → agreement → uncapped with retained reported size → unknown; embedded-panel withdrawal; Bengali mismatch → cast withdrawal. Their presence in source is not runtime proof. No selector, SDK state or playback setter was changed. The previous v0.4 working playback baseline has not been rerun on this candidate. Do not merge or distribute based on this gate.
 
-Next: verify the blocked buildscript coordinates are accessible from the authorized build environment after the service condition changes; then run the focused host gate. Independently, a physical S24 or authorized running AVD must still exercise the public SDK menu, actual publisher lesson and return to Auto. A passing UI readout test would not settle the decoded output or account playback.
+At the time of the blocked run, the next step was to verify the blocked buildscript coordinates are accessible from the authorized build environment after the service condition changes; then run the focused host gate. Independently, a physical S24 or authorized running AVD must still exercise the public SDK menu, actual publisher lesson and return to Auto. A passing UI readout test would not settle the decoded output or account playback.
+
+## January 1 follow-up: focused host gate passed
+
+At 21:31 Dhaka, [run 53158832635, job 164614508912](https://github.com/immoazzem/Seerahpori/actions/runs/53158832635/job/164614508912) passed on standard public Ubuntu 24.04. Workflow branch `qa/classroom-quality-same-origin-gate`, controller `f941f4da980a53ad243325bf22d3b3ed6a92877d`; its checkout pinned the original product and test source `626d5135d6307a0d0a1aeba95ffedb95c4cb852a` and verified the production tree `e5e2499033893e1603d32d6e17f6eea727ee86fd`. No application source, test source, playback controls, selection behavior or repository configuration changed for this follow-up.
+
+The runner made one sequential GET for each of the 48 exact POM URLs from the earlier failure. All returned HTTP 200, no redirects, valid Maven project XML, on the original Maven Central origin. No mirror was changed. Then **2/2 API 35 Robolectric/Compose tests** and **27/27 JavaScript checks** passed, no failures, errors or skips. The workflow published zero artifacts.
+
+- English: uncapped/640×360 → cap 426×240/report 640×360 → cap and report agree → uncapped with the last reported 426×240 → unknown size shown as “Not reported.” Switching to the embedded panel removes both labels.
+- Bengali: the differing cap and reported dimensions appear independently using Bengali digits; switching the scripted player to remote removes both labels. The scripted player rejects all methods other than the three observation getters. Scope: production LessonScreen and the Media3-to-readout mapping, not the physical player or SDK controls.
+- Source-only guards (not new dynamic proof): AndroidVideo suppresses the readout for a missing/mismatched attached SDK player, ads and closed sessions; the screen is gated by a connected native public preview. Partial maxima are not guessed. No claim that a rendition was selected or actually decoded at the reported size.
+
+Next: verify the stock SDK quality menu and real player attachment on S24 or an authorized running AVD using a public lesson, including return to Auto. No installation, signed-in lesson, device playback, network quality, general website parity, release or v0.4 upgrade was verified. The 83-task parity register is unchanged.
