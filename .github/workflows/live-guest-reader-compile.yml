@@ -1,0 +1,53 @@
+name: Compile staged native guest reader (no device)
+on:
+  push:
+    branches: [qa/live-guest-reader-compile]
+    paths:
+      - '.github/workflows/live-guest-reader-compile.yml'
+      - 'tools/qa/LiveAnonymousBundleGate.kt'
+permissions:
+  contents: read
+jobs:
+  compile:
+    if: github.repository == 'immoazzem/Seerahpori' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Pin consumer app and stage QA source
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "head=$(git rev-parse HEAD) app=$(git rev-parse HEAD:app) main=$(git rev-parse HEAD:app/src/main)"
+          test "$(git rev-parse HEAD:app)" = 08b79ed277127d8017fc40d0aa42f23361a6cbd5
+          test "$(git rev-parse HEAD:app/src/main)" = 771896bb6b133329a21e237fde70f486b6b6ac6a
+          source=tools/qa/LiveAnonymousBundleGate.kt
+          dest=app/src/androidTest/java/dev/mh/seerahpori/LiveAnonymousBundleGate.kt
+          echo "qa source blob=$(git hash-object "$source")"
+          test ! -e "$dest"; cp "$source" "$dest"; cmp "$source" "$dest"
+      - name: Assemble debug instrumentation; inspect packaged test, without invoking it
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+          bash gradlew --console=plain :app:assembleDebugAndroidTest
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import re
+          files=list(Path('app/build/outputs/apk/androidTest/debug').glob('*.apk'))
+          assert len(files)==1,files
+          with ZipFile(files[0]) as archive:
+              dex=[p for p in archive.namelist() if re.fullmatch(r'classes(?:[0-9]+)?\.dex',p)]
+              assert dex and 'AndroidManifest.xml' in archive.namelist()
+              ds=[archive.read(p) for p in dex]
+              exact=b'Ldev/mh/seerahpori/LiveAnonymousBundleGate;'
+              method=b'guestReadsBothPublisherGuidesAndReturnsHome'
+              assert any(exact in d and method in d for d in ds)
+              print('Instrumentation archive:',files[0].name,'bytes:',files[0].stat().st_size,'dex files:',len(dex))
+              print('Packaged class and guest test method found. Runtime journeys executed: 0. No device, publisher read or upload.')
+          PY
