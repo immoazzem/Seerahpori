@@ -137,7 +137,7 @@ The [native scholarship comparison](Native-Scholarship-Cost-Breakdown-QA.md) dis
 
 | ID | User task | Status | Current behavior or next check |
 | --- | --- | --- | --- |
-| BUY-01 | Course checkout | Planned | Handle guests, existing learners without access and enrolled learners separately. |
+| BUY-01 | Course checkout | Planned | The [native guest account-access guide](Native-Course-Enrollment-Access-Guide-QA.md) previews the publisher’s mobile and overseas email sign-in instructions before enrollment. It accepts no personal details. Actual checkout, existing-account reconciliation, payment and access remain unverified. |
 | BUY-02 | Bundle checkout | Planned | Review the included courses, applicable extras, duplicate ownership and the final amount. |
 | BUY-03 | E-book checkout | Planned | Distinguish owned titles, free claims, paid digital books and print orders. |
 | BUY-04 | Apply a coupon | Planned | Check invalid and expired codes, removal and server-confirmed totals. |
