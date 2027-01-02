@@ -39,7 +39,7 @@ jobs:
           PY
           kotlinc -cp "$work/json.jar" "$src/Course.kt" "$src/StudyStore.kt" "$src/PrivateStudySession.kt" "$work/Routes.kt" qa/bookmark-migration-recovery/Context.kt qa/bookmark-acknowledged-writer/Looper.kt qa/bookmark-migration-recovery/Migration.kt -include-runtime -d "$work/test.jar"
           failures=0
-          for case in happy-save happy-delete crash-prepared-before crash-prepared-after crash-copy-before crash-copy-after crash-cleanup-before crash-cleanup-after crash-mutation-before crash-mutation-after fail-prepared fail-copy fail-cleanup fail-cleanup-flush fail-mutation done-missing done-corrupt done-wrong-type prepared-conflict done-downgrade unmarked-divergent authoritative-empty malformed-legacy wrong-marker fresh-empty; do
+          for case in happy-save happy-delete crash-prepared-before crash-prepared-after crash-copy-before crash-copy-after crash-cleanup-before crash-cleanup-after crash-mutation-before crash-mutation-after fail-prepared fail-copy fail-cleanup fail-cleanup-flush fail-mutation done-missing done-corrupt done-wrong-type prepared-conflict done-downgrade unmarked-divergent authoritative-empty malformed-legacy wrong-marker fresh-empty held-user-save concurrent-first-migration migrate-remove-both; do
             set +e
             java -cp "$work/test.jar:$work/json.jar" dev.mh.seerahpori.MigrationKt "$work/fixtures" writer "$case"
             writer_rc=$?
@@ -55,5 +55,5 @@ jobs:
               failures=$((failures+1))
             fi
           done
-          echo "migration cases=25 failures=$failures"
+          echo "migration cases=28 failures=$failures"
           test "$failures" = 0

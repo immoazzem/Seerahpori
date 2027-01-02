@@ -57,15 +57,17 @@ class BookmarkDurabilityDeviceTest {
         }
     })
     private fun row(page:Page)=JSONObject().put("link",page.link).put("title",page.title).put("note",page.note)
-    private fun seed(prefs:SharedPreferences):String {
-        assertTrue("New test alias required; do not overwrite previous fixture",prefs.all.isEmpty())
+    private fun seedCompletedMigration(prefs:SharedPreferences,bookmarks:SharedPreferences):String {
+        assertTrue("New test aliases required; do not overwrite previous fixtures",prefs.all.isEmpty()&&bookmarks.all.isEmpty())
         val state=JSONArray()
             .put(row(original).put("extension","selected-extra"))
             .put(JSONObject().put("kind","future-record").put("payload","opaque-neighbor"))
             .put(row(neighbor).put("extension","neighbor-extra"))
             .toString()
-        // Test thread, deliberately acknowledged seed before running the mutation gate.
-        assertTrue(prefs.edit().putString("saved",state).putInt("seconds:"+b,29).putBoolean("english",true).commit())
+        // Seed a completed migration on the test worker so the held gate isolates
+        // the REQUESTED mutation, not the preceding unchanged migration copy.
+        assertTrue(bookmarks.edit().putString("saved",state).commit())
+        assertTrue(prefs.edit().putString("bookmark-migration-v1","done").putInt("seconds:"+b,29).putBoolean("english",true).commit())
         return state
     }
     private fun markerWrite(name:String,value:String) {
@@ -153,7 +155,7 @@ class BookmarkDurabilityDeviceTest {
         val prefs=disk()
         val bookmarks=target()
         assertTrue(bookmarks.all.isEmpty())
-        seed(prefs)
+        seedCompletedMigration(prefs,bookmarks)
         markerWrite("writerPid",Process.myPid().toString())
         if(mode=="normal") {
             assertTrue(write(prefs,bookmarks,action))
@@ -192,15 +194,14 @@ class BookmarkDurabilityDeviceTest {
         val outcomes=mutableListOf<Boolean>()
         for(which in listOf("save","delete")) {
             val prefs=disk(id+"_"+which)
-            val before=seed(prefs)
             val bookmarks=target(id+"_"+which)
-            assertTrue(bookmarks.all.isEmpty())
+            val before=seedCompletedMigration(prefs,bookmarks)
             val gate=GatePrefs(bookmarks,true,{},{error("A failed write must not reach disk release")})
             outcomes.add(write(prefs,gate,which))
             assertNotEquals("Injected failure must exercise a changed in-memory candidate",before,gate.memory)
             assertFalse(gate.diskConfirmed)
-            assertEquals("Legacy backing must remain unchanged",before,prefs.getString("saved",null))
-            assertNull("Failed isolated target must remain absent",bookmarks.getString("saved",null))
+            assertNull("Completed legacy shadow must remain absent",prefs.getString("saved",null))
+            assertEquals("Failed target backing must remain prior",before,bookmarks.getString("saved",null))
             assertEquals(29,prefs.getInt("seconds:"+b,-1))
         }
         // Distinct from the backing assertion: commit(false) can leave the candidate

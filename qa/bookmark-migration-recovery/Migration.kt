@@ -2,6 +2,12 @@ package dev.mh.seerahpori
 
 import android.content.Context
 import android.content.Prefs
+import android.content.Gate
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -110,6 +116,54 @@ private fun writer(f:Fixture,tag:String) {
             } else expect("$tag-unrelated-untouched",f.prefsOld())
             expect("$tag-original-still-somewhere",f.shadow()==original || f.snapshot(listOf(oldA,oldB)))
         }
+        "held-user-save" -> {
+            f.seed("done",null,original)
+            val gate=Gate("hold");f.target.gate=gate
+            val s=f.store()
+            val result=AtomicReference<Boolean?>()
+            val done=CountDownLatch(1)
+            val writer=Thread { try { result.set(s.save(newA)) } finally {done.countDown()} }.apply {isDaemon=true;start()}
+            check(gate.pending.await(5,TimeUnit.SECONDS))
+            try {
+                expect("held-mutation-no-ack",!done.await(200,TimeUnit.MILLISECONDS))
+                expect("held-mutation-old-disk",f.actual()==original)
+                val observed=AtomicReference<List<Page>?>()
+                val probe=Thread {observed.set(f.store().all())}.apply {isDaemon=true;start()}
+                probe.join(800)
+                expect("held-mutation-visible-old-without-block",!probe.isAlive&&observed.get()==listOf(oldA,oldB))
+            } finally {gate.release.countDown()}
+            writer.join(10000)
+            expect("held-mutation-ack-after-commit",!writer.isAlive&&result.get()==true&&f.snapshot(listOf(newA,oldB)))
+        }
+        "concurrent-first-migration" -> {
+            f.seed()
+            val staged=CountDownLatch(1);val release=CountDownLatch(1)
+            val attempts=AtomicInteger()
+            f.target.commitHook={ops,phase->
+                if(phase=="after-memory"&&"saved" in ops) {
+                    attempts.incrementAndGet()
+                    if(ops["saved"]=="s:"+original) {staged.countDown();check(release.await(10,TimeUnit.SECONDS))}
+                }
+                true
+            }
+            val one=f.store();val two=f.store()
+            val result1=AtomicReference<Boolean?>();val result2=AtomicReference<Boolean?>()
+            val first=Thread {result1.set(one.save(newA))}.apply {isDaemon=true;start()}
+            check(staged.await(5,TimeUnit.SECONDS))
+            val entering=CountDownLatch(1)
+            val second=Thread {entering.countDown();result2.set(two.save(newB))}.apply {isDaemon=true;start()}
+            check(entering.await(5,TimeUnit.SECONDS));Thread.sleep(200)
+            expect("concurrent-migration-only-copy-staged",attempts.get()==1&&f.marker()=="prepared"&&f.actual()==null)
+            release.countDown();first.join(10000);second.join(10000)
+            expect("concurrent-migration-both-confirmed",!first.isAlive&&!second.isAlive&&result1.get()==true&&result2.get()==true)
+            expect("concurrent-migration-lossless-both-edits",f.marker()=="done"&&f.shadow()==null&&f.snapshot(listOf(newA,newB)))
+        }
+        "migrate-remove-both" -> {
+            f.seed();val s=f.store()
+            expect("remove-both-confirmed",s.remove(a)&&s.remove(b)&&s.all().isEmpty())
+            val arr=JSONArray(f.actual())
+            expect("remove-both-opaque-remain-and-shadow-gone",arr.length()==2&&f.marker()=="done"&&f.shadow()==null)
+        }
         "done-missing" -> f.seed("done",original,null)
         "done-corrupt" -> f.seed("done",original,"[{malformed target")
         "done-wrong-type" -> {
@@ -167,6 +221,9 @@ private fun reader(f:Fixture,tag:String,writerCode:Int) {
             expect("$tag-cold-confirmed-user-edit",s.all()==listOf(newA,oldB)&&f.snapshot(listOf(newA,oldB)))
             expect("$tag-no-legacy-shadow",f.marker()=="done"&&f.shadow()==null)
         }
+        "held-user-save" -> expect("$tag-cold-only-confirmed",s.all()==listOf(newA,oldB)&&f.marker()=="done"&&f.shadow()==null&&f.snapshot(listOf(newA,oldB)))
+        "concurrent-first-migration" -> expect("$tag-cold-both-confirmed",s.all().toSet()==setOf(newA,newB)&&f.marker()=="done"&&f.shadow()==null&&f.snapshot(listOf(newA,newB)))
+        "migrate-remove-both" -> expect("$tag-cold-no-resurrection",s.all().isEmpty()&&f.marker()=="done"&&f.shadow()==null&&JSONArray(f.actual()).length()==2)
         "done-missing","done-corrupt","done-wrong-type","wrong-marker" -> {
             blocked(emptyList())
             expect("$tag-preserved-stale-legacy",f.shadow()==original)

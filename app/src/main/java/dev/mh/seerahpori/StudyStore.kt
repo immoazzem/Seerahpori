@@ -12,10 +12,18 @@ internal class BookmarkShelfWriteRefused : RuntimeException()
 
 // Android's preference map may contain an unconfirmed candidate even after commit(false).
 // Shared by StudyStore instances using the same process-cached preference object.
-private class BookmarkLedger(initial:String?) {
+private const val BOOKMARK_MIGRATION_MARKER="bookmark-migration-v1"
+private enum class BookmarkMigration { Legacy, Prepared, Ready, Blocked }
+private class BookmarkLedger(initial:String?,migration:BookmarkMigration) {
     @Volatile var confirmed=initial
-    var unresolved=false // only under the writer lock (this object)
+    var phase=migration // only under the writer lock (this object)
+    var unresolved=false
 }
+private fun bookmarkArray(raw:String?):JSONArray? = runCatching {
+    val tokens=org.json.JSONTokener(raw ?: return null)
+    val data=JSONArray(tokens)
+    data.takeIf { tokens.nextClean() == '\u0000' }
+}.getOrNull()
 
 class StudyStore(context: Context) {
     private val prefs = context.getSharedPreferences("shelf", Context.MODE_PRIVATE)
@@ -27,14 +35,35 @@ class StudyStore(context: Context) {
     }
     private val bookmarks=synchronized(bookmarkLedgers) {
         bookmarkLedgers.getOrPut(bookmarkPrefs) {
-            // Once a new-format value exists (even an empty array), never fall back
-            // to the legacy shelf. An unreadable new value is a real failure.
-            BookmarkLedger(runCatching {
-                if(bookmarkPrefs.contains("saved")) bookmarkPrefs.getString("saved",null)
-                else prefs.getString("saved","[]")
-            }.getOrNull())
+            initialBookmarks()
         }
     }
+    private fun legacyRaw():String?=runCatching { prefs.getString("saved","[]") }.getOrNull()
+    private fun marker():String?=runCatching { prefs.getString(BOOKMARK_MIGRATION_MARKER,null) }.getOrNull()
+    private fun initialBookmarks():BookmarkLedger {
+        val legacy=legacyRaw()
+        val target=runCatching { bookmarkPrefs.getString("saved",null) }.getOrNull()
+        val validTarget=target?.takeIf { bookmarkArray(it)!=null }
+        val hasTarget=bookmarkPrefs.contains("saved") || bookmarkPrefs.all.isNotEmpty()
+        if(!prefs.contains(BOOKMARK_MIGRATION_MARKER)) {
+            // An unmarked but present target has ambiguous provenance (e.g. partial
+            // restore or earlier candidate). Keep both copies; do not allow edits.
+            if(hasTarget) return BookmarkLedger(validTarget,BookmarkMigration.Blocked)
+            return BookmarkLedger(legacy?.takeIf { bookmarkArray(it)!=null },
+                if(bookmarkArray(legacy)!=null) BookmarkMigration.Legacy else BookmarkMigration.Blocked)
+        }
+        // Any marker means a migration attempt once existed. Missing/corrupt target
+        // cannot silently resurrect legacy data, including after a partial restore.
+        if(validTarget==null) return BookmarkLedger(null,BookmarkMigration.Blocked)
+        return when(marker()) {
+            "prepared" -> BookmarkLedger(validTarget,
+                if(legacy==validTarget) BookmarkMigration.Prepared else BookmarkMigration.Blocked)
+            "done" -> BookmarkLedger(validTarget,
+                if(!prefs.contains("saved")) BookmarkMigration.Ready else BookmarkMigration.Blocked)
+            else -> BookmarkLedger(validTarget,BookmarkMigration.Blocked)
+        }
+    }
+
     var english: Boolean
         get() = prefs.getBoolean("english", false)
         set(value) { prefs.edit().putBoolean("english", value).apply() }
@@ -103,12 +132,7 @@ class StudyStore(context: Context) {
 
     // A missing shelf is empty; an unreadable shelf is not. Never expose the
     // process-cached candidate until the writer confirms its disk publication.
-    private fun shelfData(): JSONArray? = runCatching {
-        val raw = bookmarks.confirmed ?: return null
-        val tokens = org.json.JSONTokener(raw)
-        val data = JSONArray(tokens)
-        data.takeIf { tokens.nextClean() == '\u0000' }
-    }.getOrNull()
+    private fun shelfData(): JSONArray? = bookmarkArray(bookmarks.confirmed)
 
     fun all(): List<Page> = shelfData()?.let { data ->
         (0 until data.length()).mapNotNull { decode(data.optJSONObject(it)) }
@@ -123,7 +147,7 @@ class StudyStore(context: Context) {
         if(Looper.myLooper()==Looper.getMainLooper()) return false
         val link = Site.studyLink(page.link) ?: return false
         return synchronized(bookmarks) {
-            if(bookmarks.unresolved) return@synchronized false
+            if(bookmarks.unresolved || bookmarks.phase==BookmarkMigration.Blocked) return@synchronized false
             val data = shelfData() ?: return@synchronized false
             val item = page.copy(link = link, title = page.title.trim().take(120), note = page.note.trim().take(5000))
             val existing = (0 until data.length()).firstOrNull { data.matches(it, link) }
@@ -138,7 +162,7 @@ class StudyStore(context: Context) {
         if(Looper.myLooper()==Looper.getMainLooper()) return false
         val clean = Site.studyLink(link) ?: return false
         return synchronized(bookmarks) {
-            if(bookmarks.unresolved) return@synchronized false
+            if(bookmarks.unresolved || bookmarks.phase==BookmarkMigration.Blocked) return@synchronized false
             val data = shelfData() ?: return@synchronized false
             if ((0 until data.length()).none { data.matches(it, clean) }) return@synchronized true
             val arr = JSONArray()
@@ -147,15 +171,59 @@ class StudyStore(context: Context) {
         }
     }
 
-    // Under bookmarks writer lock, on a worker. Do not write back a guessed
-    // rollback after a negative/exceptional result. Keep the confirmed snapshot and
-    // refuse subsequent bookmark writes in this process until a cold read.
+    private fun failedBookmarkWrite():Boolean {
+        bookmarks.unresolved=true
+        return false
+    }
+    private fun commitConfirmed(write:()->Boolean):Boolean =
+        try { write() } catch(_:Exception) { false }
+
+    // Finish a *copy of the prior confirmed snapshot* before applying the user's
+    // requested edit. Three separate positive commits, no cross-file atomicity
+    // claim. On uncertainty preserve existing data; a cold process can only
+    // resume when the prepared copies are both present and byte-identical.
+    private fun ensureBookmarkMigration():Boolean {
+        if(bookmarks.unresolved || bookmarks.phase==BookmarkMigration.Blocked) return false
+        if(bookmarks.phase==BookmarkMigration.Ready) {
+            if(marker()!="done" || prefs.contains("saved")) return failedBookmarkWrite()
+            return true
+        }
+        val prior=bookmarks.confirmed ?: return failedBookmarkWrite()
+        if(bookmarks.phase==BookmarkMigration.Legacy) {
+            if(prefs.contains(BOOKMARK_MIGRATION_MARKER) || bookmarkPrefs.all.isNotEmpty() ||
+                legacyRaw()!=prior) return failedBookmarkWrite()
+            // Marker first, leave legacy untouched. A missing target after this
+            // boundary is ambiguous and deliberately blocked on cold reopen.
+            if(!commitConfirmed { prefs.edit().putString(BOOKMARK_MIGRATION_MARKER,"prepared").commit() })
+                return failedBookmarkWrite()
+            // Copy the exact raw original (not the new user mutation).
+            if(!commitConfirmed { bookmarkPrefs.edit().putString("saved",prior).commit() })
+                return failedBookmarkWrite()
+            bookmarks.phase=BookmarkMigration.Prepared
+        }
+        // Only finalize an unchanged prepared copy. A modified legacy shelf,
+        // including an old-version writer, must be reconciled rather than removed.
+        if(marker()!="prepared" || legacyRaw()!=prior ||
+            runCatching { bookmarkPrefs.getString("saved",null) }.getOrNull()!=prior)
+            return failedBookmarkWrite()
+        // Same legacy-file edit, after a positive copy commit or cold recovered copy.
+        // A negative result may have changed the cached map, so acknowledge no
+        // user edit. Later unrelated legacy writes cannot erase the copied target.
+        if(!commitConfirmed {
+            prefs.edit().remove("saved").putString(BOOKMARK_MIGRATION_MARKER,"done").commit()
+        }) return failedBookmarkWrite()
+        bookmarks.phase=BookmarkMigration.Ready
+        return true
+    }
+
+    // Under bookmarks writer lock, on a worker. Never guess rollback after a
+    // negative result; publish the requested change only after confirmation.
     private fun writeBookmarks(arr: JSONArray):Boolean {
+        if(!ensureBookmarkMigration()) return false
         val candidate=arr.toString()
-        val confirmed=try {
-            bookmarkPrefs.edit().putString("saved",candidate).commit()
-        } catch(_:Exception) { false }
-        if(confirmed) bookmarks.confirmed=candidate else bookmarks.unresolved=true
-        return confirmed
+        if(!commitConfirmed { bookmarkPrefs.edit().putString("saved",candidate).commit() })
+            return failedBookmarkWrite()
+        bookmarks.confirmed=candidate
+        return true
     }
 }
