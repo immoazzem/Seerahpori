@@ -1,0 +1,46 @@
+name: Public bookmark shelf round-trip (host)
+on:
+  push:
+    branches: [qa/public-bookmark-shelf-roundtrip]
+    paths:
+      - '.github/workflows/public-bookmark-shelf-roundtrip.yml'
+      - 'qa/public-bookmark-roundtrip/**'
+permissions:
+  contents: read
+jobs:
+  bookmarks:
+    if: github.repository == 'immoazzem/Seerahpori' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Check inputs and execute the actual bookmark store in seven cold JVMs
+        shell: bash
+        run: |
+          set -euo pipefail
+          src=app/src/main/java/dev/mh/seerahpori
+          work="$RUNNER_TEMP/bookmark-shelf"
+          mkdir -p "$work"
+          echo "tested=$(git rev-parse HEAD) main_tree=$(git rev-parse HEAD:app/src/main)"
+          test "$(git rev-parse HEAD:app/src/main)" = 3de2b3ada20e83ae895299ee57fc2ed24156486f
+          kotlinc -version; java -version
+          grep -Fq 'if (remove) store.remove(page.link) else store.save(page)' "$src/MainActivity.kt"
+          grep -Fq 'private fun refresh() { saved = store.all();' "$src/MainActivity.kt"
+          # One fixed 18,279-byte Android JSON parser; no dependency resolution or toolchain install.
+          curl --fail --silent --show-error --max-time 20 --max-filesize 18279 -o "$work/json.jar" 'https://repo.maven.apache.org/maven2/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar'
+          test "$(wc -c < "$work/json.jar")" = 18279
+          echo "dfb7bae2f404cfe0b72b4d23944698cb716b7665171812a0a4d0f5926c0fac79  $work/json.jar" | sha256sum --check
+          python3 - "$src/Student.kt" "$work/Routes.kt" <<'PY'
+          from pathlib import Path
+          import sys
+          st=Path(sys.argv[1]).read_text()
+          body=st[st.index('    private val lessonPath='):st.index('    fun slug(link')]
+          media=next(l for l in st.splitlines() if l.startswith('    fun isMedia(link:'))
+          Path(sys.argv[2]).write_text('package dev.mh.seerahpori\nimport java.net.URI\nobject Student {\n'+body+media+'\n}\nenum class LibraryState{Checking,SignedOut}\ndata class Library(val state:LibraryState=LibraryState.Checking)\n')
+          PY
+          kotlinc -cp "$work/json.jar" "$src/Course.kt" "$src/StudyStore.kt" "$src/PrivateStudySession.kt" "$work/Routes.kt" qa/preview-checkpoint-reopen/Context.kt qa/public-bookmark-roundtrip/Run.kt -include-runtime -d "$work/test.jar"
+          for phase in create reopen-and-edit changed-title-and-limits remove-one reset-history remove-last reopen-empty; do
+            java -cp "$work/test.jar:$work/json.jar" dev.mh.seerahpori.RunKt "$phase" "$work/shelf.properties"
+          done
