@@ -1,0 +1,45 @@
+name: Bookmark shelf preservation (host)
+on:
+  push:
+    branches: [qa/bookmark-shelf-preservation]
+    paths:
+      - '.github/workflows/bookmark-shelf-preservation.yml'
+      - 'qa/bookmark-shelf-preservation/**'
+      - 'app/src/main/java/dev/mh/seerahpori/StudyStore.kt'
+      - 'app/src/main/java/dev/mh/seerahpori/MainActivity.kt'
+permissions:
+  contents: read
+jobs:
+  preservation:
+    if: github.repository == 'immoazzem/Seerahpori' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Actual bookmark data preservation, then seven previous cold CRUD checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          src=app/src/main/java/dev/mh/seerahpori
+          work="$RUNNER_TEMP/bookmark-preservation"; mkdir -p "$work"
+          echo "tested=$(git rev-parse HEAD) main_tree=$(git rev-parse HEAD:app/src/main)"
+          kotlinc -version; java -version
+          grep -Fq 'store.remove(page.link) else store.save(page)' "$src/MainActivity.kt"
+          curl --fail --silent --show-error --max-time 20 --max-filesize 18279 -o "$work/json.jar" 'https://repo.maven.apache.org/maven2/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar'
+          test "$(wc -c < "$work/json.jar")" = 18279
+          echo "dfb7bae2f404cfe0b72b4d23944698cb716b7665171812a0a4d0f5926c0fac79  $work/json.jar" | sha256sum --check
+          python3 - "$src/Student.kt" "$work/Routes.kt" <<'PY'
+          from pathlib import Path
+          import sys
+          st=Path(sys.argv[1]).read_text()
+          body=st[st.index('    private val lessonPath='):st.index('    fun slug(link')]
+          media=next(l for l in st.splitlines() if l.startswith('    fun isMedia(link:'))
+          Path(sys.argv[2]).write_text('package dev.mh.seerahpori\nimport java.net.URI\nobject Student {\n'+body+media+'\n}\nenum class LibraryState{Checking,SignedOut}\ndata class Library(val state:LibraryState=LibraryState.Checking)\n')
+          PY
+          kotlinc -cp "$work/json.jar" "$src/Course.kt" "$src/StudyStore.kt" "$src/PrivateStudySession.kt" "$work/Routes.kt" qa/preview-checkpoint-reopen/Context.kt qa/bookmark-shelf-preservation/Preservation.kt qa/public-bookmark-roundtrip/Run.kt -include-runtime -d "$work/test.jar"
+          java -cp "$work/test.jar:$work/json.jar" dev.mh.seerahpori.PreservationKt "$work/malformed"
+          for phase in create reopen-and-edit changed-title-and-limits remove-one reset-history remove-last reopen-empty; do
+            java -cp "$work/test.jar:$work/json.jar" dev.mh.seerahpori.RunKt "$phase" "$work/shelf.properties"
+          done
