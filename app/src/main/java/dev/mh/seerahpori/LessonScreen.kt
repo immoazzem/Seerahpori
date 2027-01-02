@@ -91,7 +91,7 @@ private fun VideoTile(media:View?,panel:Panel,retry:()->Unit,action:(MediaAction
 @Composable
 fun LessonScreen(link:String,book:Syllabus?,listError:Boolean,media:View?,panel:Panel,p:Playback,
                  resumeAt:Int,saved:Page?,close:()->Unit,select:(String)->Unit,retry:()->Unit,
-                 action:(MediaAction)->Unit,save:(Page,Boolean)->Unit,
+                 action:(MediaAction)->Unit,save:suspend (Page,Boolean)->Unit,
                  resources:List<StudyDocument> = emptyList(), signIn:()->Unit={},
                  tools:List<LessonTool> = emptyList(),openQuiz:Boolean=false,consume:()->Unit={},
                  refresh:(()->Unit)?=null,updating:Boolean=false,seek:((Int)->Unit)?=null,

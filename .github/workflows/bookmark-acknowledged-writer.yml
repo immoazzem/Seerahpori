@@ -43,3 +43,5 @@ jobs:
           PY
           kotlinc -cp "$work/json.jar" "$src/Course.kt" "$src/StudyStore.kt" "$src/PrivateStudySession.kt" "$work/Routes.kt" qa/bookmark-acknowledged-writer/{Context,Looper,Ack}.kt -include-runtime -d "$work/test.jar"
           java -cp "$work/test.jar:$work/json.jar" dev.mh.seerahpori.AckKt "$work/fixtures"
+
+          java -cp "$work/test.jar:$work/json.jar" dev.mh.seerahpori.AckKt "$work/fixtures" cold

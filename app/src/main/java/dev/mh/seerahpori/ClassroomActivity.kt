@@ -115,7 +115,10 @@ class ClassroomActivity : ComponentActivity() {
                 { if(nativeFullscreen || fullView!=null) leaveFullscreen() else finish() },::select,
                 { if(panel==Panel.Login) requestSignIn() else openLesson(selected,embeddedOnly) },
                 ::command,{ item,remove ->
-                    if(remove) store.remove(item.link) else store.save(item)
+                    val confirmed=withContext(Dispatchers.IO) {
+                        if(remove) store.remove(item.link) else store.save(item)
+                    }
+                    if(!confirmed) throw BookmarkShelfWriteRefused()
                     saved=store.all().find { it.link==selected }
                 },resources,::requestSignIn,lessonTools,
                 quizTarget==selected,{quizTarget=null},::refreshProgress,updating,::seek,nativeFullscreen || floatingVideo,::changeLessonVolume,previewCourse,::showPublicOutline,::showPreviewCourseDetails)

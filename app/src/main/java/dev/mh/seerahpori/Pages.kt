@@ -1,5 +1,8 @@
 package dev.mh.seerahpori
 
+import android.widget.Toast
+import kotlinx.coroutines.launch
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -10,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -132,46 +136,60 @@ fun SavedPage(saved: List<Page>, open: (String) -> Unit, edit: (Page) -> Unit, e
 }
 
 @Composable
-fun EditPage(page: Page, existing: Boolean, close: () -> Unit, commit: (Page, Boolean) -> Unit) {
+fun EditPage(page: Page, existing: Boolean, close: () -> Unit, commit: suspend (Page, Boolean) -> Unit) {
     var title by rememberSaveable(page.link) { mutableStateOf(page.title) }
     var note by rememberSaveable(page.link) { mutableStateOf(page.note) }
     var removing by rememberSaveable { mutableStateOf(false) }
+    var pending by remember { mutableStateOf(false) }
+    val scope=rememberCoroutineScope()
+    val context=LocalContext.current
+    fun submit(item:Page,remove:Boolean) {
+        if(pending) return
+        pending=true
+        scope.launch {
+            try { commit(item,remove) }
+            catch(_:BookmarkShelfWriteRefused) {
+                Toast.makeText(context,tr("সংরক্ষিত নোট নিরাপদে বদলানো যাচ্ছে না। আগের নিশ্চিত তথ্য রাখা হয়েছে।","Saved notes could not be safely changed. Previous confirmed data is retained."),Toast.LENGTH_LONG).show()
+            } finally { pending=false }
+        }
+    }
+    val closeWhenReady:()->Unit={ if(!pending) close() }
     androidx.activity.compose.BackHandler {
-        if (removing) removing = false else close()
+        if(!pending) { if (removing) removing = false else close() }
     }
     Surface(Modifier.fillMaxSize(),color = Backdrop) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().background(Paper).padding(horizontal = 8.dp,vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                IconAction(Glyph.CLOSE,tr("বাতিল","Cancel"), onClick = close)
+                IconAction(Glyph.CLOSE,tr("বাতিল","Cancel"), onClick = closeWhenReady)
                 Label(tr("পাঠ ও নোট","Bookmark and notes"),17,FontWeight.Bold,modifier = Modifier.weight(1f))
-                Button(onClick = { commit(page.copy(title = title,note = note),false) },enabled = title.isNotBlank(),
+                Button(onClick = { submit(page.copy(title = title,note = note),false) },enabled = !pending && title.isNotBlank(),
                     contentPadding = PaddingValues(horizontal = 16.dp,vertical = 9.dp)) {
-                    Label(tr("সংরক্ষণ","Save"),14,FontWeight.Bold, MaterialTheme.colorScheme.onPrimary)
+                    Label(if(pending) tr("সংরক্ষণ চলছে…","Saving…") else tr("সংরক্ষণ","Save"),14,FontWeight.Bold, MaterialTheme.colorScheme.onPrimary)
                 }
             }
             HorizontalDivider(color = Line)
             Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Label(tr("শিরোনাম","Title"),15,FontWeight.SemiBold)
-                OutlinedTextField(title,{ title = it.take(120) }, modifier = Modifier.fillMaxWidth(),
+                OutlinedTextField(title,{ title = it.take(120) }, enabled=!pending,modifier = Modifier.fillMaxWidth(),
                     maxLines = 3,shape = RoundedCornerShape(16.dp))
                 Label(tr("নিজের নোট","Personal notes"),15,FontWeight.SemiBold)
-                OutlinedTextField(note,{ note = it.take(5000) },
+                OutlinedTextField(note,{ note = it.take(5000) },enabled=!pending,
                     modifier = Modifier.fillMaxWidth().testTag("notes"),minLines = 7,maxLines = 12,
                     placeholder = { Label(tr("যা শিখলেন লিখে রাখুন…","What would you like to remember?"),15,color = Muted) },
                     shape = RoundedCornerShape(16.dp))
                 Label(tr("শুধু এই ফোনে সংরক্ষিত থাকবে।","Saved on this device only."),13,color=Muted)
                 if (existing) {
-                    if (!removing) TextButton(onClick = { removing = true }) {
+                    if (!removing) TextButton(onClick = { removing = true },enabled=!pending) {
                         Mark(Glyph.TRASH,MaterialTheme.colorScheme.error,18)
                         Spacer(Modifier.width(8.dp))
                         Label(tr("মুছে ফেলুন","Remove bookmark"),14,FontWeight.SemiBold,MaterialTheme.colorScheme.error)
                     } else {
                         Label(tr("এই পাতার নোটও মুছে যাবে।","This will also delete the note for this page."),15)
                         Row {
-                            TextButton(onClick = { removing = false }) { Label(tr("বাতিল","Cancel"),15,FontWeight.Medium,Muted) }
-                            TextButton(onClick = { commit(page,true) }) {
+                            TextButton(onClick = { removing = false },enabled=!pending) { Label(tr("বাতিল","Cancel"),15,FontWeight.Medium,Muted) }
+                            TextButton(onClick = { submit(page,true) },enabled=!pending) {
                                 Label(tr("মুছুন","Delete"),15,FontWeight.Bold,MaterialTheme.colorScheme.error)
                             }
                         }

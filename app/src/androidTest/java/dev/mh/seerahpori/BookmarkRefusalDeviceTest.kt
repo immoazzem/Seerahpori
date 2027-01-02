@@ -43,6 +43,7 @@ class BookmarkRefusalDeviceTest {
         assertEquals("dev.mh.seerahpori",ctx.packageName)
         val prefs=ctx.getSharedPreferences("shelf",Context.MODE_PRIVATE)
         assertTrue("Fresh isolated test installation required; never overwrite an existing shelf",prefs.all.isEmpty())
+        assertTrue("Fresh isolated bookmark namespace required",ctx.getSharedPreferences("bookmarks-v1",Context.MODE_PRIVATE).all.isEmpty())
         var noCookie=false
         inst.runOnMainSync { noCookie=CookieManager.getInstance().getCookie(Site.DASHBOARD).isNullOrBlank() }
         assertTrue("No actual account permitted",noCookie)
@@ -81,7 +82,7 @@ class BookmarkRefusalDeviceTest {
                 val proposedNote="Uncommitted draft\nবাংলা নোট"
                 title.performTextReplacement(proposedTitle)
                 note.performTextReplacement(proposedNote)
-                val notice="Saved notes could not be safely changed. Previous data is unchanged."
+                val notice="Saved notes could not be safely changed. Previous confirmed data is retained."
                 // Compose can prove the visible editor; a Toast belongs to another
                 // UI surface. Require its exact accessibility announcement separately.
                 val event=runCatching {

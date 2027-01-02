@@ -62,6 +62,23 @@ private class Worker(block:()->Boolean) {
 }
 fun main(args:Array<String>) {
     val root=File(args[0]).apply { mkdirs() }
+    if(args.getOrNull(1)=="cold") {
+        fun open(tag:String)=StudyStore(Context(File(root,tag+".prefs")))
+        observe("cold-deferred-save",open("deferred-save").all()==listOf(newA,oldB))
+        observe("cold-deferred-delete",open("deferred-delete").all()==listOf(oldB))
+        for(which in listOf("save","delete"))for(mode in listOf("first","existing")) {
+            val app=open("failure-$which-$mode")
+            observe("cold-failed-$which-$mode-prior",app.all()==listOf(oldA,oldB))
+            observe("cold-failed-$which-$mode-unrelated",!app.english && app.position(b)==44)
+        }
+        observe("cold-concurrent-both",open("concurrent").all().toSet()==setOf(newA,newB))
+        observe("cold-empty-not-legacy-fallback",open("remove-all").all().isEmpty())
+        observe("cold-malformed-target-not-legacy-fallback",open("malformed-target").all().isEmpty())
+        observe("cold-canonical-remaining-note",open("regression-crud").all()==listOf(newA))
+        println("cold assertions=$total failures=$failed")
+        check(failed==0)
+        return
+    }
     for(which in listOf("save","delete")) {
         val f=Fixture(root,"deferred-"+which)
         val app=f.store()
@@ -146,6 +163,31 @@ fun main(args:Array<String>) {
     observe("legacy-migrate-deletes-both",m.remove(a) && m.remove(b) && m.all().isEmpty())
     val result=runCatching { JSONArray(migration.target.diskString("saved",null)).length()==1 }.getOrDefault(false)
     observe("empty-visible-is-not-fallback-opaque-still-present",result && migration.legacy.diskString("saved",null)==migration.original)
+    val wrongLegacy=Fixture(root,"wrong-legacy")
+    check(wrongLegacy.legacy.edit().putInt("saved",761).commit())
+    val wrongLegacyStore=wrongLegacy.store()
+    observe("wrong-type-legacy-refused",wrongLegacyStore.all().isEmpty() && !wrongLegacyStore.remove(a) &&
+        wrongLegacy.legacy.diskInt("saved",0)==761 && wrongLegacy.target.diskString("saved",null)==null)
+    val wrongTarget=Fixture(root,"wrong-target")
+    check(wrongTarget.target.edit().putInt("saved",761).commit())
+    val wrongTargetStore=wrongTarget.store()
+    observe("wrong-type-target-not-fallback",wrongTargetStore.all().isEmpty() && !wrongTargetStore.save(newA) &&
+        wrongTarget.target.diskInt("saved",0)==761 && wrongTarget.legacy.diskString("saved",null)==wrongTarget.original)
+
+    val crud=Fixture(root,"regression-crud")
+    val seed=JSONArray(crud.original).put("opaque scalar").toString()
+    check(crud.legacy.edit().putString("saved",seed).commit())
+    val notes=crud.store()
+    observe("legacy-canonical-edit-no-duplicate",notes.save(newA.copy(link=a+"?view=summary#fixture")) && notes.all()==listOf(newA,oldB))
+    observe("legacy-bengali-exact-lossless",crud.snapshot(crud.target,listOf(newA,oldB)))
+    val limited=Page(b,"T".repeat(120),"x".repeat(5000))
+    observe("bounded-edit",notes.save(Page(b,"T".repeat(121),"x".repeat(5001))) && notes.all()==listOf(limited,newA))
+    notes.resetPrivateHistory()
+    observe("history-reset-keeps-bookmarks",notes.all()==listOf(limited,newA))
+    observe("remove-one-and-repeat",notes.remove(b) && notes.remove(b) && notes.all()==listOf(newA))
+    val remaining=JSONArray(crud.target.diskString("saved",null))
+    observe("opaque-scalar-remains", (0 until remaining.length()).any { remaining.opt(it)=="opaque scalar" })
+    observe("neighbor-prefs-prior-intact",notes.english && notes.position(b)==29 && crud.legacy.diskString("saved",null)==seed)
     println("assertions=$total failures=$failed")
     check(failed==0) { "$failed/$total acknowledgment assertions failed" }
 }

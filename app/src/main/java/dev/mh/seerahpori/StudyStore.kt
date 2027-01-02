@@ -1,13 +1,40 @@
 package dev.mh.seerahpori
 
 import android.content.Context
+import android.os.Looper
+import java.util.WeakHashMap
 import org.json.JSONArray
 import org.json.JSONObject
 
 data class Page(val link: String, val title: String, val note: String = "")
 
+internal class BookmarkShelfWriteRefused : RuntimeException()
+
+// Android's preference map may contain an unconfirmed candidate even after commit(false).
+// Shared by StudyStore instances using the same process-cached preference object.
+private class BookmarkLedger(initial:String?) {
+    @Volatile var confirmed=initial
+    var unresolved=false // only under the writer lock (this object)
+}
+
 class StudyStore(context: Context) {
     private val prefs = context.getSharedPreferences("shelf", Context.MODE_PRIVATE)
+    // Separate namespace prevents unrelated playback/language writes from flushing a
+    // failed bookmark candidate in the SharedPreferences in-memory map.
+    private val bookmarkPrefs=context.getSharedPreferences("bookmarks-v1",Context.MODE_PRIVATE)
+    companion object {
+        private val bookmarkLedgers=WeakHashMap<Any,BookmarkLedger>()
+    }
+    private val bookmarks=synchronized(bookmarkLedgers) {
+        bookmarkLedgers.getOrPut(bookmarkPrefs) {
+            // Once a new-format value exists (even an empty array), never fall back
+            // to the legacy shelf. An unreadable new value is a real failure.
+            BookmarkLedger(runCatching {
+                if(bookmarkPrefs.contains("saved")) bookmarkPrefs.getString("saved",null)
+                else prefs.getString("saved","[]")
+            }.getOrNull())
+        }
+    }
     var english: Boolean
         get() = prefs.getBoolean("english", false)
         set(value) { prefs.edit().putBoolean("english", value).apply() }
@@ -74,10 +101,10 @@ class StudyStore(context: Context) {
         edit.apply()
     }
 
-    // A missing shelf is empty; an unreadable shelf is not. Never rewrite an
-    // unreadable root or reconstruct the JSON solely from the displayed Page rows.
+    // A missing shelf is empty; an unreadable shelf is not. Never expose the
+    // process-cached candidate until the writer confirms its disk publication.
     private fun shelfData(): JSONArray? = runCatching {
-        val raw = prefs.getString("saved", "[]") ?: return null
+        val raw = bookmarks.confirmed ?: return null
         val tokens = org.json.JSONTokener(raw)
         val data = JSONArray(tokens)
         data.takeIf { tokens.nextClean() == '\u0000' }
@@ -90,29 +117,45 @@ class StudyStore(context: Context) {
     private fun JSONArray.matches(index: Int, link: String) =
         Site.studyLink(optJSONObject(index)?.optString("link")) == link
 
+    // Callers run these synchronous disk-confirming methods on a worker.
+    // A worker serializes edits from both activities; UI readback never takes its lock.
     fun save(page: Page): Boolean {
+        if(Looper.myLooper()==Looper.getMainLooper()) return false
         val link = Site.studyLink(page.link) ?: return false
-        val data = shelfData() ?: return false
-        val item = page.copy(link = link, title = page.title.trim().take(120), note = page.note.trim().take(5000))
-        // Preserve unknown fields on the selected row as well as every untouched row.
-        val existing = (0 until data.length()).firstOrNull { data.matches(it, link) }
-            ?.let { data.optJSONObject(it) }
-        val arr = JSONArray().put(existing?.put("link", item.link)?.put("title", item.title)?.put("note", item.note) ?: item.json())
-        for (i in 0 until data.length()) if (!data.matches(i, link)) arr.put(data.opt(i))
-        write(arr)
-        return true
+        return synchronized(bookmarks) {
+            if(bookmarks.unresolved) return@synchronized false
+            val data = shelfData() ?: return@synchronized false
+            val item = page.copy(link = link, title = page.title.trim().take(120), note = page.note.trim().take(5000))
+            val existing = (0 until data.length()).firstOrNull { data.matches(it, link) }
+                ?.let { data.optJSONObject(it) }
+            val arr = JSONArray().put(existing?.put("link", item.link)?.put("title", item.title)?.put("note", item.note) ?: item.json())
+            for (i in 0 until data.length()) if (!data.matches(i, link)) arr.put(data.opt(i))
+            writeBookmarks(arr)
+        }
     }
 
     fun remove(link: String): Boolean {
+        if(Looper.myLooper()==Looper.getMainLooper()) return false
         val clean = Site.studyLink(link) ?: return false
-        val data = shelfData() ?: return false
-        if ((0 until data.length()).none { data.matches(it, clean) }) return true
-        val arr = JSONArray()
-        for (i in 0 until data.length()) if (!data.matches(i, clean)) arr.put(data.opt(i))
-        write(arr)
-        return true
+        return synchronized(bookmarks) {
+            if(bookmarks.unresolved) return@synchronized false
+            val data = shelfData() ?: return@synchronized false
+            if ((0 until data.length()).none { data.matches(it, clean) }) return@synchronized true
+            val arr = JSONArray()
+            for (i in 0 until data.length()) if (!data.matches(i, clean)) arr.put(data.opt(i))
+            writeBookmarks(arr)
+        }
     }
-    private fun write(arr: JSONArray) {
-        prefs.edit().putString("saved", arr.toString()).apply()
+
+    // Under bookmarks writer lock, on a worker. Do not write back a guessed
+    // rollback after a negative/exceptional result. Keep the confirmed snapshot and
+    // refuse subsequent bookmark writes in this process until a cold read.
+    private fun writeBookmarks(arr: JSONArray):Boolean {
+        val candidate=arr.toString()
+        val confirmed=try {
+            bookmarkPrefs.edit().putString("saved",candidate).commit()
+        } catch(_:Exception) { false }
+        if(confirmed) bookmarks.confirmed=candidate else bookmarks.unresolved=true
+        return confirmed
     }
 }

@@ -44,10 +44,16 @@ class BookmarkDurabilityDeviceTest {
     }
     private fun disk(alias:String=id):SharedPreferences =
         ctx.getSharedPreferences("qa_bookmark_durability_"+alias,Context.MODE_PRIVATE)
-    private fun store(prefs:SharedPreferences)=StudyStore(object:ContextWrapper(ctx) {
+    private fun target(alias:String=id):SharedPreferences =
+        ctx.getSharedPreferences("qa_bookmark_durability_target_"+alias,Context.MODE_PRIVATE)
+    private fun store(prefs:SharedPreferences,bookmarks:SharedPreferences)=StudyStore(object:ContextWrapper(ctx) {
         override fun getSharedPreferences(name:String?,mode:Int):SharedPreferences {
-            check(name=="shelf" && mode==Context.MODE_PRIVATE)
-            return prefs
+            check(mode==Context.MODE_PRIVATE)
+            return when(name) {
+                "shelf" -> prefs
+                "bookmarks-v1" -> bookmarks
+                else -> error("Unexpected preference namespace")
+            }
         }
     })
     private fun row(page:Page)=JSONObject().put("link",page.link).put("title",page.title).put("note",page.note)
@@ -67,15 +73,15 @@ class BookmarkDurabilityDeviceTest {
         tmp.writeText(value)
         check(tmp.renameTo(File(marker,name))) { "Cannot publish test marker "+name }
     }
-    private fun write(prefs:SharedPreferences,which:String)=
-        if(which=="save") store(prefs).save(changed) else store(prefs).remove(a)
+    private fun write(prefs:SharedPreferences,bookmarks:SharedPreferences,which:String)=
+        if(which=="save") store(prefs,bookmarks).save(changed) else store(prefs,bookmarks).remove(a)
 
-    private fun assertColdPayload(prefs:SharedPreferences,which:String) {
-        val raw=JSONArray(prefs.getString("saved",null))
+    private fun assertColdPayload(prefs:SharedPreferences,bookmarks:SharedPreferences,which:String) {
+        val raw=JSONArray(bookmarks.getString("saved",null))
         val rows=(0 until raw.length()).mapNotNull { raw.optJSONObject(it) }
         assertTrue(rows.any { it.optString("payload")=="opaque-neighbor" })
         assertEquals("neighbor-extra",rows.single { it.optString("link")==b }.optString("extension"))
-        val shelf=store(prefs)
+        val shelf=store(prefs,bookmarks)
         assertEquals(29,shelf.position(b))
         assertTrue(shelf.english)
         when(which) {
@@ -145,21 +151,23 @@ class BookmarkDurabilityDeviceTest {
         val dir=marker
         assertTrue("Fresh marker directory required",dir.mkdir())
         val prefs=disk()
+        val bookmarks=target()
+        assertTrue(bookmarks.all.isEmpty())
         seed(prefs)
         markerWrite("writerPid",Process.myPid().toString())
         if(mode=="normal") {
-            assertTrue(write(prefs,action))
+            assertTrue(write(prefs,bookmarks,action))
             // Separate ordinary-reopen control; NOT evidence of ack-before-disk durability.
             assertTrue(prefs.edit().putBoolean("orderlyFlush",true).commit())
             markerWrite("ack","true true")
             return
         }
-        val gate=GatePrefs(prefs,false,{ markerWrite("pending",it) },{
+        val gate=GatePrefs(bookmarks,false,{ markerWrite("pending",it) },{
             val deadline=System.nanoTime()+30_000_000_000L
             while(!File(dir,"release").exists() && System.nanoTime()<deadline) Thread.sleep(20)
             check(File(dir,"release").exists()) { "Controller failed to release synchronous write" }
         })
-        val accepted=write(gate,action)
+        val accepted=write(prefs,gate,action)
         markerWrite("ack",accepted.toString()+" "+gate.diskConfirmed.toString())
         // Do not finish instrumentation or an Activity lifecycle to accidentally flush.
         // A controller that never kills us produces an explicit test failure.
@@ -176,7 +184,7 @@ class BookmarkDurabilityDeviceTest {
         assertTrue("Only an accepted mutation is eligible for the crash promise",File(marker,"ack").readText().startsWith("true "))
         val prefs=disk()
         if(mode=="normal") assertTrue("Ordinary flush control missing",prefs.getBoolean("orderlyFlush",false))
-        assertColdPayload(prefs,action)
+        assertColdPayload(prefs,target(),action)
     }
 
     @Test fun diskFailureReportsNoAcknowledgmentForSaveAndDelete() {
@@ -185,11 +193,14 @@ class BookmarkDurabilityDeviceTest {
         for(which in listOf("save","delete")) {
             val prefs=disk(id+"_"+which)
             val before=seed(prefs)
-            val gate=GatePrefs(prefs,true,{},{error("A failed write must not reach disk release")})
-            outcomes.add(write(gate,which))
+            val bookmarks=target(id+"_"+which)
+            assertTrue(bookmarks.all.isEmpty())
+            val gate=GatePrefs(bookmarks,true,{},{error("A failed write must not reach disk release")})
+            outcomes.add(write(prefs,gate,which))
             assertNotEquals("Injected failure must exercise a changed in-memory candidate",before,gate.memory)
             assertFalse(gate.diskConfirmed)
-            assertEquals("Persistent backing must remain unchanged",before,prefs.getString("saved",null))
+            assertEquals("Legacy backing must remain unchanged",before,prefs.getString("saved",null))
+            assertNull("Failed isolated target must remain absent",bookmarks.getString("saved",null))
             assertEquals(29,prefs.getInt("seconds:"+b,-1))
         }
         // Distinct from the backing assertion: commit(false) can leave the candidate
