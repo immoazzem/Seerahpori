@@ -23,6 +23,23 @@ class AccountSessionStoreTest {
     }
     @After fun clearMemory() { store.resetPrivateHistory() }
 
+    @Test fun malformedPublicPositionDoesNotPreventOpeningOrDamageNeighbour() {
+        val prefs=ctx.getSharedPreferences("shelf",Context.MODE_PRIVATE)
+        val ticket=store.historyTicket()
+        val neighbour=courses.first().let { it.preview(it.samples[1]) }
+        val key="seconds:$publicLesson"
+        store.savePlaybackPosition(neighbour,26,ticket)
+        prefs.edit().putString(key,"73").commit()
+        assertEquals(0,StudyStore(ctx).playbackPosition(publicLesson,ticket))
+        for(value in listOf(-19,Int.MAX_VALUE)) {
+            prefs.edit().putInt(key,value).commit()
+            assertEquals(0,StudyStore(ctx).playbackPosition(publicLesson,ticket))
+        }
+        store.savePlaybackPosition(publicLesson,31,ticket)
+        assertEquals(31,StudyStore(ctx).playbackPosition(publicLesson,ticket))
+        assertEquals(26,StudyStore(ctx).playbackPosition(neighbour,ticket))
+    }
+
     @Test fun latePrivateRewindCannotEraseNewLearnerAndPublicRestartIsPerLesson() {
         val a=store.historyTicket()
         store.savePlaybackPosition(privateLesson,34,a)

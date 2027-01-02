@@ -60,7 +60,11 @@ class StudyStore(context: Context) {
         else if(Student.lesson(link)==link) PrivateStudySession.save(ticket,link,value)
     }
 
-    fun position(link:String)=prefs.getInt("seconds:$link",0)
+    // A restored or older shelf may contain a wrong type or an impossible seek target.
+    // Ignore only that checkpoint; the next ordinary save replaces it.
+    fun position(link:String):Int = try {
+        prefs.getInt("seconds:$link",0).takeIf { it in 0..86400 } ?: 0
+    } catch (_:ClassCastException) { 0 }
     fun savePosition(link:String,seconds:Int) {
         if(Student.isMedia(link)) prefs.edit().putInt("seconds:$link",seconds.coerceIn(0,86400)).apply()
     }
