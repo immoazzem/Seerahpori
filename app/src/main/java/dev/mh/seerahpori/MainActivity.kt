@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.*
 import android.os.Bundle
+import android.widget.Toast
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import android.webkit.WebView
@@ -25,9 +26,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+
+// The editor must retain its draft when the device shelf cannot be safely rewritten.
+private class BookmarkShelfWriteRefused : RuntimeException()
 
 class MainActivity internal constructor(private val readEnrollmentPage:(String)->org.jsoup.nodes.Document) : ComponentActivity() {
     // Android's launcher uses the standard no-argument constructor and the existing account transport.
@@ -72,7 +77,8 @@ class MainActivity internal constructor(private val readEnrollmentPage:(String)-
                     english = !english
                     store.english = english
                 }, { page, remove ->
-                    if (remove) store.remove(page.link) else store.save(page)
+                    val changed = if (remove) store.remove(page.link) else store.save(page)
+                    if (!changed) throw BookmarkShelfWriteRefused()
                     refresh()
                 }, ::clearSession,account.generation)
             }
@@ -140,6 +146,7 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
                   loadPublicCourseDetail:(String)->PublicCourseDetail = PublicCourseDetails::load,
                   readCampaignDocument:(String)->org.jsoup.nodes.Document=CampaignCounts::fetch,
                   loadLearning: () -> LearningGuide = PublicLearning::fetch) {
+    val bookmarkContext=LocalContext.current
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var detail by rememberSaveable { mutableIntStateOf(-1) }
     var guideDetails by rememberSaveable(detail) { mutableStateOf(false) }
@@ -246,8 +253,12 @@ internal fun Shell(saved: List<Page>, recent: Page?, clearing: Boolean, library:
         }
         edit?.let { page -> key(page.link,editorVisit) {
             EditPage(page, saved.any { it.link == page.link }, { editLink = null }) { updated, remove ->
-                change(updated, remove)
-                editLink = null
+                try {
+                    change(updated, remove)
+                    editLink = null
+                } catch (_: BookmarkShelfWriteRefused) {
+                    Toast.makeText(bookmarkContext,tr("সংরক্ষিত নোট নিরাপদে বদলানো যাচ্ছে না। আগের তথ্য অপরিবর্তিত আছে।","Saved notes could not be safely changed. Previous data is unchanged."),Toast.LENGTH_LONG).show()
+                }
             }
         } }
     }
