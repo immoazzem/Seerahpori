@@ -1,0 +1,31 @@
+name: Public preview checkpoint reopen (host)
+on:
+  push:
+    branches: [qa/public-preview-checkpoint-reopen]
+    paths:
+      - 'qa/preview-checkpoint-reopen/**'
+      - '.github/workflows/public-preview-checkpoint-reopen.yml'
+      - 'app/src/main/java/dev/mh/seerahpori/StudyStore.kt'
+permissions:
+  contents: read
+jobs:
+  reopen:
+    if: github.repository == 'immoazzem/Seerahpori' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Compile checkpoint route and execute six separate JVM phases
+        shell: bash
+        run: |
+          set -euo pipefail
+          kotlinc -version
+          java -version
+          source=app/src/main/java/dev/mh/seerahpori
+          tree="$(git rev-parse HEAD:app/src/main)"
+          mode=fixed
+          if test "$tree" = e5e2499033893e1603d32d6e17f6eea727ee86fd; then mode=baseline; fi
+          echo "mode=$mode source_tree=$tree head=$(git rev-parse HEAD)"
+          bash qa/preview-checkpoint-reopen/build.sh "$source" "$RUNNER_TEMP/preview-check" "$mode"
