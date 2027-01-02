@@ -74,20 +74,45 @@ class StudyStore(context: Context) {
         edit.apply()
     }
 
-    fun all(): List<Page> = runCatching {
-        val data = JSONArray(prefs.getString("saved", "[]"))
-        (0 until data.length()).mapNotNull { decode(data.optJSONObject(it)) }
-    }.getOrDefault(emptyList())
+    // A missing shelf is empty; an unreadable shelf is not. Never rewrite an
+    // unreadable root or reconstruct the JSON solely from the displayed Page rows.
+    private fun shelfData(): JSONArray? = runCatching {
+        val raw = prefs.getString("saved", "[]") ?: return null
+        val tokens = org.json.JSONTokener(raw)
+        val data = JSONArray(tokens)
+        data.takeIf { tokens.nextClean() == '\u0000' }
+    }.getOrNull()
 
-    fun save(page: Page) {
-        val link = Site.studyLink(page.link) ?: return
+    fun all(): List<Page> = shelfData()?.let { data ->
+        (0 until data.length()).mapNotNull { decode(data.optJSONObject(it)) }
+    }.orEmpty()
+
+    private fun JSONArray.matches(index: Int, link: String) =
+        Site.studyLink(optJSONObject(index)?.optString("link")) == link
+
+    fun save(page: Page): Boolean {
+        val link = Site.studyLink(page.link) ?: return false
+        val data = shelfData() ?: return false
         val item = page.copy(link = link, title = page.title.trim().take(120), note = page.note.trim().take(5000))
-        write(listOf(item) + all().filterNot { it.link == link })
+        // Preserve unknown fields on the selected row as well as every untouched row.
+        val existing = (0 until data.length()).firstOrNull { data.matches(it, link) }
+            ?.let { data.optJSONObject(it) }
+        val arr = JSONArray().put(existing?.put("link", item.link)?.put("title", item.title)?.put("note", item.note) ?: item.json())
+        for (i in 0 until data.length()) if (!data.matches(i, link)) arr.put(data.opt(i))
+        write(arr)
+        return true
     }
-    fun remove(link: String) = write(all().filterNot { it.link == link })
-    private fun write(entries: List<Page>) {
+
+    fun remove(link: String): Boolean {
+        val clean = Site.studyLink(link) ?: return false
+        val data = shelfData() ?: return false
+        if ((0 until data.length()).none { data.matches(it, clean) }) return true
         val arr = JSONArray()
-        entries.forEach { arr.put(it.json()) }
+        for (i in 0 until data.length()) if (!data.matches(i, clean)) arr.put(data.opt(i))
+        write(arr)
+        return true
+    }
+    private fun write(arr: JSONArray) {
         prefs.edit().putString("saved", arr.toString()).apply()
     }
 }
