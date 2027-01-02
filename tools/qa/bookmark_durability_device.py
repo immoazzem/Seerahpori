@@ -67,14 +67,18 @@ def main():
     def package_pids():
         return adb("shell", "pidof", PKG, check=False).stdout.split()
 
-    def kill_verified_writer(id):
+    def kill_verified_writer(id, require_live=False):
         pid = read_marker(id, "writerPid")
         if not pid or not pid.isdigit() or int(pid) <= 1:
             raise RuntimeError("No exact writer PID; will not guess a process to kill")
         # Only a PID explicitly published by this run, which still belongs to
         # the exact target package. Never use global force-stop or killall.
-        if pid in package_pids():
+        live = pid in package_pids()
+        if require_live and not live:
+            raise RuntimeError("Deferred writer is not alive at the required kill point")
+        if live:
             adb("shell", "run-as", PKG, "kill", "-9", pid)
+            print(f"Issued SIGKILL to exact writer PID {pid}", flush=True)
         end = time.monotonic() + 6
         while pid in package_pids() and time.monotonic() < end:
             time.sleep(0.1)
@@ -131,7 +135,7 @@ def main():
                     premature = ack == "true false"
                     if pending == "apply" and read_marker(id, "release") is not None:
                         raise RuntimeError("Deferred apply witness is contaminated by release")
-                writer_pid = kill_verified_writer(id)
+                writer_pid = kill_verified_writer(id, require_live=(mode == "deferred"))
                 # The intentionally SIGKILLed writer is not a test pass.
                 if writer.poll() is None:
                     writer.wait(timeout=15)
